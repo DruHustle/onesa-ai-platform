@@ -7,7 +7,7 @@ import { clearSession, restoreSession, signIn } from './src/auth';
 import { Client, type Fetch } from './src/client';
 import { ORIGIN, userSchema, type Credential, type User } from './src/protocol';
 import { Agents, Chat, Knowledge, Travel } from './src/screens';
-import { Busy, Button, Copy, failure, Heading, layout, Notice, palettes, Panel, Theme } from './src/ui';
+import { AccountAvatar, Busy, Button, Copy, failure, Heading, layout, Notice, palettes, Panel, Theme } from './src/ui';
 
 type Tab = 'Chat' | 'Knowledge' | 'Agents' | 'Travel';
 
@@ -52,7 +52,7 @@ function Application() {
       <Notice message={error} error />
       {busy && <Busy label="Checking your session…" />}
       {!credential && !busy && <Panel><Heading level={2}>{owner ? 'Sign in to resume' : 'Welcome to your AI workspace'}</Heading><Copy>Use your Onesa account for Chat, Knowledge, Agents and Travel.</Copy><Button onPress={() => void connect()}>Continue with Onesa</Button><Copy small muted>Sign-in opens your system browser. This app never asks for your password.</Copy><Button secondary onPress={() => void WebBrowser.openBrowserAsync(ORIGIN)}>Open web workspace</Button></Panel>}
-      {credential && <View style={layout.row}><Copy muted>{credential.user.email}</Copy><Button secondary disabled={busy} onPress={() => Alert.alert('Sign out of this app?', 'Unsaved drafts will be removed from this device. Your other Onesa sessions will remain signed in.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => void disconnect() }])}>Sign out</Button></View>}
+      {credential && <View style={layout.row}><AccountAvatar name={credential.user.display_name || credential.user.email} /><View style={{ flex: 1, minWidth: 100 }}><Copy muted small>{credential.user.email}</Copy></View><Button secondary disabled={busy} onPress={() => Alert.alert('Sign out of this app?', 'Unsaved drafts will be removed from this device. Your other Onesa sessions will remain signed in.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => void disconnect() }])}>Sign out</Button></View>}
       {owner && <View style={{ display: credential ? 'flex' : 'none' }} accessibilityElementsHidden={!credential} importantForAccessibility={credential ? 'auto' : 'no-hide-descendants'}><Workspace key={owner.id} client={api} user={owner} active={!!credential && !busy} /></View>}
     </ScrollView>
   </KeyboardAvoidingView></SafeAreaView></Theme.Provider>;

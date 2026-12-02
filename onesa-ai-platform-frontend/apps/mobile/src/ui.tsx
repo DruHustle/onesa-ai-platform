@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import { accountInitials } from './account-initials';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 export const palettes = {
@@ -16,6 +17,10 @@ export const layout = StyleSheet.create({
 });
 export function Copy({ children, muted = false, small = false }: { children: ReactNode; muted?: boolean; small?: boolean }) {
   const color = useTheme(); return <Text selectable style={[small ? layout.small : layout.text, { color: muted ? color.muted : color.text }]}>{children}</Text>;
+}
+export function AccountAvatar({ name }: { name: string }) {
+  const color = useTheme();
+  return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="account-avatar" style={{ width: 36, height: 36, flexShrink: 0, borderRadius: 18, backgroundColor: color.accent, justifyContent: 'center', alignItems: 'center' }}><Text style={{ color: color.onAccent, fontSize: 14, fontWeight: '700' }} allowFontScaling={false}>{accountInitials(name)}</Text></View>;
 }
 export function Heading({ children, level = 1 }: { children: ReactNode; level?: 1 | 2 }) {
   const color = useTheme(); return <Text accessibilityRole="header" style={[level === 1 ? layout.title : layout.subtitle, { color: color.text }]}>{children}</Text>;

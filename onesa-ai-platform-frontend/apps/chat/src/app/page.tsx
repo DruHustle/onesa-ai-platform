@@ -1,6 +1,7 @@
 "use client";
 import {useRecordPage, RecordPageControls, useRecordSelection} from "../lib/record-page";
 import ApplicationsNav from "../components/applications-nav";
+import { accountInitials } from "../lib/account-initials";
 import ProductionWorkspaceCue from "../components/production-workspace-cue";
 import DocumentationNav from "../components/documentation-nav";
 import IndustrialNav from "../components/industrial-nav";
@@ -565,7 +566,7 @@ export default function Chat() {
         </nav>
         <LanguageSelect />
         <div className="account">
-          <span>{user.display_name}</span>
+          <span className="account-name"><span className="account-avatar" aria-hidden="true">{accountInitials(user.display_name)}</span><span className="account-display-name">{user.display_name}</span></span>
           <button disabled={busy} onClick={logout}>
             {user.identity_mode === "onesa" ? (locale === "de" ? "Von Onesa abmelden" : "Sign out of Onesa") : copy.signOut}
           </button>
@@ -602,6 +603,7 @@ export default function Chat() {
               </button>
             </>
           )}
+          <Link href="/settings" prefetch={false} className="account-avatar account-avatar-link" aria-label={locale === "de" ? "Mein Konto öffnen" : "Open my account"} title={user.display_name}>{accountInitials(user.display_name)}</Link>
         </header>
         <p className="inference-status" role="status">
           {model ? <>
