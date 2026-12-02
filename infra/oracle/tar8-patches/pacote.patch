@@ -1,0 +1,125 @@
+--- a/lib/dir.js
++++ b/lib/dir.js
+@@ -1,3 +1,3 @@
+-const { resolve, join } = require('node:path')
+-const { mkdtemp, writeFile, rm } = require('node:fs/promises')
+-const { tmpdir } = require('node:os')
++const { resolve } = require('node:path')
++const { lstat } = require('node:fs/promises')
++const { Readable } = require('node:stream')
+@@ -85,6 +85,7 @@
+-        const { options, cleanup } = await this.#tarOptions()
+-        const source = tar.c(options, files)
+-        // the strip temp file must outlive content consumption, so clean up once the stream is done
+-        source.once('end', cleanup)
+-        source.once('error', cleanup)
+-        return source.on('error', er => stream.emit('error', er)).pipe(stream)
++        const { options, manifestEntry } = await this.#tarOptions()
++        const entries = manifestEntry
++          ? files.map(file => file === 'package.json' ? manifestEntry : file)
++          : files
++        const source = Readable.fromWeb(tar.c(options, entries))
++        stream.once('close', () => source.destroy())
++        return source.on('error', er => stream.destroy(er)).pipe(stream)
+@@ -97 +98 @@
+-  // When the packed package.json declares patchedDependencies, redirect it to a stripped copy so project-local patches never ship.
++  // Use an in-memory manifest entry so project-local patchedDependencies do not ship.
+@@ -105 +106 @@
+-      return { options, cleanup: () => {} }
++      return { options, manifestEntry: null }
+@@ -116,10 +117,5 @@
+-    // write the stripped copy to a temp dir, removing it if the write itself fails.
+-    const dir = await mkdtemp(join(tmpdir(), 'pacote-pack-'))
+-    const strippedPath = join(dir, 'package.json')
+-    try {
+-      await writeFile(strippedPath, stripped)
+-    } catch (er) {
+-      /* istanbul ignore next - writing to a freshly created temp dir is not deterministically failable */
+-      await rm(dir, { recursive: true, force: true })
+-      /* istanbul ignore next */
+-      throw er
++    // tar 8 plans hardlinks before onWriteEntry. A separate entry avoids
++    // sharing the stripped manifest's inode with any other packaged file.
++    const info = await lstat(resolve(this.resolved, 'package.json'))
++    if (!info.isFile()) {
++      throw new Error('The packed package.json must be a regular file')
+@@ -127,13 +123,7 @@
+-    const size = Buffer.byteLength(stripped)
+-
+-    // point only the top-level package.json entry at the stripped copy; every other file is untouched.
+-    // onWriteEntry runs before the tar header and the file's hardlink check, so size and nlink here are honored.
+-    options.onWriteEntry = (entry) => {
+-      if (entry.path === 'package.json') {
+-        entry.absolute = strippedPath
+-        entry.stat.size = size
+-        entry.stat.nlink = 1
+-      }
+-    }
+-
+-    return { options, cleanup: () => rm(dir, { recursive: true, force: true }) }
++    const manifestEntry = new tar.WriteEntry({
++      path: 'package.json',
++      mode: info.mode,
++      nlink: 1,
++      mtime: info.mtime,
++    }, stripped)
++    return { options, manifestEntry }
+--- a/lib/fetcher.js
++++ b/lib/fetcher.js
+@@ -388,22 +388,13 @@
+-  #extract (dest, tarball) {
+-    const extractor = tar.x(this.#tarxOptions({ cwd: dest }))
+-    const p = new Promise((resolve, reject) => {
+-      extractor.on('end', () => {
+-        resolve({
+-          resolved: this.resolved,
+-          integrity: this.integrity && String(this.integrity),
+-          from: this.from,
+-        })
+-      })
+-
+-      extractor.on('error', er => {
+-        log.warn('tar', er.message)
+-        log.silly('tar', er)
+-        reject(er)
+-      })
+-
+-      tarball.on('error', er => reject(er))
+-    })
+-
+-    tarball.pipe(extractor)
+-    return p
++  async #extract (dest, tarball) {
++    try {
++      await tar.x({ ...this.#tarxOptions({ cwd: dest }), input: tarball })
++      return {
++        resolved: this.resolved,
++        integrity: this.integrity && String(this.integrity),
++        from: this.from,
++      }
++    } catch (er) {
++      log.warn('tar', er.message)
++      log.silly('tar', er)
++      throw er
++    }
+--- a/lib/util/tar-create-options.js
++++ b/lib/util/tar-create-options.js
+@@ -19,3 +19,5 @@
+-  filter: (path, stat) => {
+-    if (isPackageBin(manifest, path)) {
+-      stat.mode |= 0o111
++  // tar 8 may refresh file metadata after its selection filter. Set the
++  // executable bits on the actual entry immediately before its header.
++  onWriteEntry: entry => {
++    if (isPackageBin(manifest, `package/${entry.path}`)) {
++      entry.mode |= 0o111
+@@ -23 +24,0 @@
+-    return true
+--- a/package.json
++++ b/package.json
+@@ -3 +3 @@
+-  "version": "22.0.1",
++  "version": "22.0.1+onesa.tar8.1",
+@@ -65 +65 @@
+-    "tar": "^7.4.3"
++    "tar": "8.0.5"

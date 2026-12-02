@@ -16,6 +16,7 @@ https.get(meta.url, response => {
     fs.mkdirSync('/opt/onesa-npm-code');
     const result = spawnSync('tar',['-xzf','/tmp/npm-code.tgz','--strip-components=1','--exclude=package/node_modules','-C','/opt/onesa-npm-code']);
     if (result.status !== 0) throw Error('npm source extraction');
+    require('/opt/npm-runtime/vendor/onesa-npm-tar8-12.2.1/apply.cjs')('/opt/onesa-npm-code');
     fs.symlinkSync('/opt/npm-runtime/node_modules','/opt/onesa-npm-code/node_modules');
     fs.unlinkSync('/tmp/npm-code.tgz');
   });

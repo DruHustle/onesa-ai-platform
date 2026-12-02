@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {createRequire} = require('node:module');
+const {execFileSync} = require('node:child_process');
 const {setTimeout: delay} = require('node:timers/promises');
 const {callableConsumer, compatiblePatterns, boundedPattern} = require('../glob_security.cjs');
 
@@ -33,7 +34,7 @@ test('scoped legacy and modern owner consumers execute the exact reviewed matche
   const glob = createRequire(nft.resolve('glob'));
   for (const consumer of [python, glob, runtime]) {
     assert.equal(consumer('minimatch/package.json').name, 'minimatch');
-    assert.equal(consumer('minimatch/package.json').version, '11.0.1');
+    assert.equal(consumer('minimatch/package.json').version, '11.0.8');
   }
   for (const entry of [legacy, python.resolve('minimatch'), glob.resolve('minimatch'), runtime.resolve('minimatch')]) {
     compatiblePatterns(entry);
@@ -62,9 +63,25 @@ test('actual NFT traces dynamic file assets with fixed glob while excluding nest
 });
 
 for (const [name, requireFrom] of [['Vercel NFT', nft], ['owner npm', runtime]]) {
+  test(`GHSA-qxr8-q827-836c: ${name} bounds ignored patterns before filesystem traversal`, t => {
+    const directory = fixture(t);
+    write(directory, 'owned.txt', 'synthetic');
+    const code = `
+      const assert = require('node:assert/strict');
+      const glob = require(process.argv[1]);
+      const ignore = Array.from({length: 14}, (_, i) => '**/../segment' + i + '/leaf' + i).join('/');
+      assert.throws(() => glob.sync('*', {cwd: process.argv[2], ignore: [ignore], platform: 'posix'}),
+        error => error instanceof RangeError && error.message === "optimizationLevel 2: too many patterns from '**/..'");
+      process.stdout.write('bounded ignore refused');
+    `;
+    const output = execFileSync(process.execPath,
+      ['--max-old-space-size=64', '-e', code, requireFrom.resolve('glob'), directory],
+      {encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024});
+    assert.equal(output, 'bounded ignore refused');
+  });
   for (const mode of ['promise', 'stream']) {
     test(`GHSA-3g3m-2fjr-6pw4: ${name} ${mode} stops filesystem work after cancellation`, async t => {
-      assert.equal(requireFrom('glob/package.json').version, '14.0.2');
+      assert.equal(requireFrom('glob/package.json').version, '14.0.6');
       // Use the package's actual public entry, including any bundled matcher.
       const glob = requireFrom('glob');
       const directory = fixture(t);
@@ -110,7 +127,7 @@ test('npm packlist keeps private and ignored files out while retaining explicit 
   for (const file of ['index.js', 'private/secret.txt', 'debug.log', 'keep.log', '.git/config']) write(directory, file, 'synthetic only');
   const Arborist = runtime('@npmcli/arborist');
   const tree = await new Arborist({path: directory}).loadActual();
-  const packlist = runtime('npm-packlist');
+  const packlist = createRequire(runtime.resolve('pacote/package.json'))('npm-packlist');
   const files = await packlist(tree);
   assert.ok(files.includes('package.json'));assert.ok(files.includes('index.js'));assert.ok(files.includes('keep.log'));
   for (const excluded of ['private/secret.txt', 'debug.log', '.git/config', '.npmignore']) assert.equal(files.includes(excluded), false, excluded);
