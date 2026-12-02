@@ -6,6 +6,19 @@ from repository_hygiene import secrets
 
 
 class RepositoryHygieneTests(unittest.TestCase):
+    def test_exact_ergo_mock_token_is_path_scoped(self):
+        path = "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py"
+        fixture = b'TOKEN = "fixture-only-ergo-token"\n'
+        self.assertNotIn("credential-assignment", secrets(fixture, path))
+        self.assertIn("credential-assignment", secrets(fixture, "app/config.py"))
+
+    def test_changed_ergo_mock_token_is_not_exempt(self):
+        path = "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py"
+        for value in (b"fixture-only-ergo-token-extra", b"fixture-only-ergo-token:tail"):
+            with self.subTest(length=len(value)):
+                assignment = b'TOKEN = "' + value + b'"\n'
+                self.assertIn("credential-assignment", secrets(assignment, path))
+
     def test_exact_historical_synthetic_fixture_is_path_scoped(self):
         path = "onesa-ai-platform-backend/tests/test_embedding_service.py"
         fixture = b'        embedding_api_key="synthetic-embedding-key",\n'
