@@ -230,6 +230,16 @@ class OpenAIModelClient:
     def completion_url(self) -> str:
         return "chat/completions"
 
+    def completion_payload(self, messages: Sequence[ModelMessage]) -> dict[str, Any]:
+        return {
+            "model": self.settings.model_name,
+            "messages": [m.model_dump() for m in messages],
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "max_tokens": self.settings.model_max_output_tokens,
+            "temperature": self.settings.model_temperature,
+        }
+
     async def stream(self, messages: Sequence[ModelMessage]) -> AsyncIterator[str]:
         try:
             async with (
@@ -237,14 +247,7 @@ class OpenAIModelClient:
                 client.stream(
                     "POST",
                     self.completion_url(),
-                    json={
-                        "model": self.settings.model_name,
-                        "messages": [m.model_dump() for m in messages],
-                        "stream": True,
-                        "stream_options": {"include_usage": True},
-                        "max_tokens": self.settings.model_max_output_tokens,
-                        "temperature": self.settings.model_temperature,
-                    },
+                    json=self.completion_payload(messages),
                 ) as response,
             ):
                 if response.status_code == 404:
