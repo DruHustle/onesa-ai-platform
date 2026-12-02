@@ -653,6 +653,6 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 /* Signed-in account avatar, using only existing session display names. */
 .account-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .account-display-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; flex: 0 0 32px; background: var(--accent); color: var(--on-accent, #fff); font-size: 13px; font-weight: 700; text-decoration: none; line-height: 1; }
+.account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; flex: 0 0 32px; background: var(--accent); color: var(--onesa-on-accent); font-size: 13px; font-weight: 700; text-decoration: none; line-height: 1; }
 .account-avatar-link { width: 44px; height: 44px; flex-basis: 44px; }
 .account-avatar-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
