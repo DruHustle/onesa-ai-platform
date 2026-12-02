@@ -164,15 +164,20 @@ test('libnpmdiff awaits both tarballs, filters files and supports installed-dire
 test('pacote propagates a remote input failure and never reports a completed extraction', async t => {
   const directory = fixture(t);
   const data = await archive([['package/package.json', JSON.stringify({name: 'onesa-input-fixture', version: '1.0.0'})]]);
+  const cache = path.join(directory, 'cache');
+  // Initialize the actual npm cache before sending a deliberately broken response.
+  // A no-store response exercises the remote extraction failure rather than a
+  // separate HTTP-cache write that can outlive the rejected extraction.
+  await runtime('cacache').put(cache, 'onesa-fixture-cache-init', Buffer.from('synthetic'));
   const server = http.createServer((_request, response) => {
-    response.writeHead(200, {'content-length': data.length});
+    response.writeHead(200, {'content-length': data.length, 'cache-control': 'no-store'});
     response.write(data.subarray(0, 20));
     setImmediate(() => response.destroy());
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {server.closeAllConnections();await new Promise(resolve => server.close(resolve));});
   await assert.rejects(pacote.extract(`http://127.0.0.1:${server.address().port}/broken.tgz`, path.join(directory, 'out'),
-    {cache: path.join(directory, 'cache'), fetchRetries: 0, fetchTimeout: 2000}));
+    {cache, fetchRetries: 0, fetchTimeout: 2000}));
   assert.equal(fs.existsSync(path.join(directory, 'out/package.json')), false);
 });
 

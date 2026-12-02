@@ -66,16 +66,24 @@ def reproduce(spec, upstream):
                 target.chmod(entry.mode & 0o777)
         assert count == spec["files"] and size == spec["expanded_bytes"]
         for entry in spec["licenses"]:
-            assert hashlib.sha256((directory / entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+            assert (
+                hashlib.sha256((directory / entry["path"]).read_bytes()).hexdigest()
+                == entry["sha256"]
+            )
         # The source patch is explicit, reviewed, and itself hash-bound.
-        subprocess.run(["git", "apply", "--unidiff-zero", "--check", str(patch)], cwd=directory, check=True)
+        subprocess.run(
+            ["git", "apply", "--unidiff-zero", "--check", str(patch)], cwd=directory, check=True
+        )
         subprocess.run(["git", "apply", "--unidiff-zero", str(patch)], cwd=directory, check=True)
         package = json.loads((directory / "package.json").read_text())
         assert package["name"] == spec["name"]
         assert package["version"] == spec["version_patched"]
         assert package["dependencies"]["tar"] == "8.0.5"
         for entry in spec["licenses"]:
-            assert hashlib.sha256((directory / entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+            assert (
+                hashlib.sha256((directory / entry["path"]).read_bytes()).hexdigest()
+                == entry["sha256"]
+            )
         return archive_bytes(directory)
 
 
