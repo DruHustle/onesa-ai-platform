@@ -55,7 +55,12 @@ class IdentityRestoreTests(unittest.TestCase):
         self,
     ):
         binding, plan, operation, bundle = bundle_fixture()
-        self.assertEqual(restore.validate(bundle, binding, operation, plan=plan), [])
+        for schema in r.IDENTITY_SCHEMAS:
+            plan["migration_revision"] = plan["expected_schema_revision"] = schema
+            with self.subTest(schema=schema):
+                self.assertEqual(
+                    restore.validate(bundle, binding, operation, plan=plan), []
+                )
         self.assertEqual(
             restore.fixture_tables(bundle)[:2], ["users", "shared_identities"]
         )
@@ -116,16 +121,51 @@ class IdentityRestoreTests(unittest.TestCase):
                 "ONESA_CYBERSECURITY_ENABLED": str(cyber).lower(),
             }
             with patch.object(r, "runtime_values", return_value=values):
-                for profile in ["twins", "cybersecurity"]:
-                    with self.subTest(twins=twins, cyber=cyber, profile=profile):
-                        if profile == expected:
-                            self.assertEqual(
-                                restore.restore_revision(plan, binding, profile),
-                                r.IDENTITY_SCHEMA,
-                            )
-                        else:
-                            with self.assertRaisesRegex(r.Refused, "SCHEMA_PROFILE"):
-                                restore.restore_revision(plan, binding, profile)
+                for schema in r.IDENTITY_SCHEMAS:
+                    plan["migration_revision"] = plan["expected_schema_revision"] = (
+                        schema
+                    )
+                    for profile in ["twins", "cybersecurity"]:
+                        with self.subTest(
+                            twins=twins, cyber=cyber, schema=schema, profile=profile
+                        ):
+                            if profile == expected:
+                                self.assertEqual(
+                                    restore.restore_revision(plan, binding, profile),
+                                    schema,
+                                )
+                            else:
+                                with self.assertRaisesRegex(
+                                    r.Refused, "SCHEMA_PROFILE"
+                                ):
+                                    restore.restore_revision(plan, binding, profile)
+
+    def test_restore_refuses_unreviewed_or_mismatched_identity_schema(self):
+        binding, plan, operation, bundle = bundle_fixture()
+        for migration, expected in [
+            ("head", "head"),
+            ("20261201_unreviewed", "20261201_unreviewed"),
+            (r.NATIVE_SESSION_SCHEMA, r.IDENTITY_SCHEMA),
+            (r.IDENTITY_SCHEMA, r.NATIVE_SESSION_SCHEMA),
+            (r.NATIVE_SESSION_SCHEMA, r.MAIL_PRESENTATION_SCHEMA),
+        ]:
+            plan["migration_revision"] = migration
+            plan["expected_schema_revision"] = expected
+            with (
+                self.subTest(migration=migration, expected=expected),
+                self.assertRaisesRegex(r.Refused, "EXACT_IDENTITY_RESTORE_PLAN"),
+            ):
+                restore.validate(bundle, binding, operation, plan=plan)
+            with (
+                patch.object(
+                    r,
+                    "runtime_values",
+                    return_value={"ONESA_CYBERSECURITY_ENABLED": "true"},
+                ),
+                self.subTest(migration=migration, expected=expected),
+                self.assertRaisesRegex(r.Refused, "EXACT_IDENTITY_RESTORE_SCHEMA"),
+            ):
+                restore.restore_revision(plan, binding, "cybersecurity")
 
 
 class RollbackTests(unittest.TestCase):

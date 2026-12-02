@@ -201,8 +201,12 @@ async def execute_admitted(
     allowed: set[str],
     tool_registry: ToolRegistry,
 ) -> dict[str, Any]:
+    # Planning, tools and the optional report share one operation budget. A new
+    # phase must not renew generation time beyond the existing admission lease.
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + request.app.state.settings.generation_timeout
     try:
-        async with asyncio.timeout(request.app.state.settings.generation_timeout):
+        async with asyncio.timeout_at(deadline):
             planner = (
                 BasicPlanner()
                 if request.app.state.settings.model_backend == "mock"
@@ -229,7 +233,9 @@ async def execute_admitted(
     steps: list[dict[str, Any]] = []
     status = "cancelled"
     try:
-        async with asyncio.timeout(10):
+        if loop.time() >= deadline:
+            raise TimeoutError("Agent operation deadline exceeded")
+        async with asyncio.timeout_at(min(deadline, loop.time() + 10)):
             for call in calls:
                 with Session(request.app.state.engine) as check:
                     current = check.get(AgentRun, row.id)
@@ -246,17 +252,27 @@ async def execute_admitted(
             and request.app.state.settings.model_backend != "mock"
         ):
             try:
-                async with asyncio.timeout(request.app.state.settings.generation_timeout):
-                    report = await synthesize_report(
-                        request.app.state.model_client, body.goal, steps
+                # The final tool may finish after cancellation or disconnection.
+                # Re-read before starting another provider request.
+                with Session(request.app.state.engine) as check:
+                    current = check.get(AgentRun, row.id)
+                    cancelled = current is None or current.status == "cancelled"
+                if cancelled or await request.is_disconnected():
+                    status = "cancelled"
+                else:
+                    if loop.time() >= deadline:
+                        raise TimeoutError("Agent operation deadline exceeded")
+                    async with asyncio.timeout_at(deadline):
+                        report = await synthesize_report(
+                            request.app.state.model_client, body.goal, steps
+                        )
+                    steps.append(
+                        {
+                            "tool": "work_report",
+                            "status": "completed",
+                            "result": {"text": report, "model_based": True},
+                        }
                     )
-                steps.append(
-                    {
-                        "tool": "work_report",
-                        "status": "completed",
-                        "result": {"text": report, "model_based": True},
-                    }
-                )
             except Exception:
                 # Completed tool evidence stays available when synthesis fails.
                 steps.append(

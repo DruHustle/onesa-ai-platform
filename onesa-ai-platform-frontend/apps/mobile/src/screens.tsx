@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { chatEvents } from '../../../packages/api-client/sse';
 import { Client } from './client.ts';
 import { agentRunsSchema, conversationListSchema, conversationSchema, detailSchema, documentsSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, messageText, modelsSchema, searchSchema, toolsSchema, tripSchema, tripsSchema, type Conversation, type Detail, type Model } from './protocol.ts';
+import { ChatActivity, LatestRead } from './screen-state.ts';
 import { Busy, Button, Copy, failure, Field, Heading, layout, Notice, Panel } from './ui';
 
 type ScreenProps = { client: Client; active: boolean };
@@ -13,69 +14,73 @@ export function Chat({ client, active }: ScreenProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]), [models, setModels] = useState<Model[]>([]);
   const [selected, setSelected] = useState<string | null>(null), [detail, setDetail] = useState<Detail | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({}), [partial, setPartial] = useState('');
-  const [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState('');
-  const controller = useRef<AbortController | null>(null), sending = useRef(false), current = useRef(selected), mounted = useRef(true);
-  const run = useRef<{ conversation: string; id: string } | null>(null);
+  const [{ busy, stopping }, setActivity] = useState({ busy: false, stopping: false }), [loading, setLoading] = useState(true), [error, setError] = useState('');
+  const current = useRef(selected), mounted = useRef(true), historyRead = useRef(new LatestRead());
+  const activityRef = useRef<ChatActivity | null>(null);
+  if (!activityRef.current) activityRef.current = new ChatActivity(value => { if (mounted.current) setActivity(value); });
+  const activity = activityRef.current;
   current.current = selected;
   const key = selected || 'new', draft = drafts[key] || '';
   const refresh = async (signal?: AbortSignal) => {
     const [list, model] = await Promise.all([client.json(conversationListSchema, '/conversations?limit=100', 'GET', undefined, signal), client.json(modelsSchema, '/models', 'GET', undefined, signal)]);
     if (!signal?.aborted && mounted.current) { setConversations(list.items); setModels(model.items); }
   };
-  useEffect(() => { const stop = new AbortController(); mounted.current = true; void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(failure(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { mounted.current = false; stop.abort(); controller.current?.abort(); }; }, [client]); // The authenticated workspace remounts on account change.
+  useEffect(() => { const stop = new AbortController(); mounted.current = true; void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(failure(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { mounted.current = false; stop.abort(); historyRead.current.cancel(); activity.dispose(); }; }, [client]); // The authenticated workspace remounts on account change.
   async function open(id: string | null) {
-    if (sending.current) return;
+    if (activity.busy) return;
     current.current = id; setSelected(id); setDetail(null); setPartial(''); setError('');
-    if (!id) return;
-    setLoading(true);
-    try { const value = await client.json(detailSchema, `/conversations/${id}`); if (current.current === id && mounted.current) setDetail(value); }
-    catch (e) { if (current.current === id && mounted.current) setError(failure(e)); }
-    finally { if (current.current === id && mounted.current) setLoading(false); }
+    await historyRead.current.run(id ? signal => client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, signal) : null, {
+      loading: setLoading, receive: setDetail, failed: e => setError(failure(e)),
+    });
   }
   async function send() {
-    if (sending.current || !active || !draft.trim()) return;
-    sending.current = true; setBusy(true); setError(''); setPartial('');
-    const request = new AbortController(); controller.current = request; run.current = null;
-    let id = selected;
-    const text = draft.trim();
-    try {
-      if (!id) {
-        const created = await client.json(conversationSchema, '/conversations', 'POST', { title: text.slice(0, 80), selected_model_id: 'default' }, request.signal);
-        id = created.id; current.current = id; setSelected(id);
-        setDrafts(previous => ({ ...previous, new: '', [created.id]: text }));
+    if (!active || !draft.trim()) return;
+    await activity.send(async operation => {
+      historyRead.current.cancel(); setLoading(false); setError(''); setPartial('');
+      const request = operation.controller;
+      let id = selected;
+      const text = draft.trim();
+      const owns = () => activity.owns(operation) && !request.signal.aborted && mounted.current;
+      try {
+        if (!id) {
+          const created = await client.json(conversationSchema, '/conversations', 'POST', { title: text.slice(0, 80), selected_model_id: 'default' }, request.signal);
+          if (!owns()) return;
+          id = created.id; current.current = id; setSelected(id);
+          setDrafts(previous => ({ ...previous, new: '', [created.id]: text }));
+        }
+        const response = await client.request('/chat/completions', 'POST', { conversation_id: id, content: text, model_id: 'default', stream: true, document_ids: [] }, request.signal);
+        if (!response.body) throw new Error('Streaming is unavailable. Refresh this conversation before retrying.');
+        for await (const event of chatEvents(response.body)) {
+          if (!owns()) break;
+          if (event.kind === 'message_start') { if (event.conversation_id !== id) throw new Error('Conversation response was rejected.'); operation.run = { conversation: id, id: event.run_id }; }
+          if (event.kind === 'content_delta') setPartial(previous => previous + event.text);
+          if (event.kind === 'error') throw new Error('The response could not finish. Refresh to see its saved status before trying again.');
+        }
+        if (owns()) {
+          const saved = await client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, request.signal);
+          if (!owns()) return;
+          setDetail(saved); setPartial(''); setDrafts(previous => ({ ...previous, [id!]: '' }));
+          await refresh(request.signal);
+        }
+      } catch (e) {
+        if (owns()) setError(`${failure(e)} Refresh the conversation before sending again; your message may already be saved.`);
       }
-      const response = await client.request('/chat/completions', 'POST', { conversation_id: id, content: text, model_id: 'default', stream: true, document_ids: [] }, request.signal);
-      if (!response.body) throw new Error('Streaming is unavailable. Refresh this conversation before retrying.');
-      for await (const event of chatEvents(response.body)) {
-        if (request.signal.aborted || !mounted.current) break;
-        if (event.kind === 'message_start') { if (event.conversation_id !== id) throw new Error('Conversation response was rejected.'); run.current = { conversation: id, id: event.run_id }; }
-        if (event.kind === 'content_delta') setPartial(previous => previous + event.text);
-        if (event.kind === 'error') throw new Error('The response could not finish. Refresh to see its saved status before trying again.');
-      }
-      if (!request.signal.aborted && mounted.current) {
-        const saved = await client.json(detailSchema, `/conversations/${id}`);
-        setDetail(saved); setPartial(''); setDrafts(previous => ({ ...previous, [id!]: '' }));
-        await refresh();
-      }
-    } catch (e) {
-      if (!request.signal.aborted && mounted.current) setError(`${failure(e)} Refresh the conversation before sending again; your message may already be saved.`);
-    } finally {
-      request.abort(); controller.current = null; run.current = null; sending.current = false;
-      if (mounted.current) setBusy(false);
-    }
+    });
   }
   async function stop() {
-    const owned = run.current, conversation = current.current; controller.current?.abort();
-    const stillSelected = () => mounted.current && current.current === conversation;
-    setError('Stopped receiving. Checking the saved response…');
-    try {
-      if (owned) await client.request(`/conversations/${owned.conversation}/cancel`, 'POST', { run_id: owned.id });
-      if (conversation) {
-        const saved = await client.json(detailSchema, `/conversations/${conversation}`);
-        if (stillSelected()) setDetail(saved);
-      }
-      if (stillSelected()) { setPartial(''); setError('Stopped. The saved status is shown below; upstream work may already have completed.'); }
-    } catch { if (stillSelected()) setError('Stopped receiving. The service could not confirm cancellation; refresh before sending again.'); }
+    await activity.stop(async operation => {
+      const owned = operation.run, conversation = current.current;
+      const stillSelected = () => activity.owns(operation) && mounted.current && current.current === conversation;
+      setError('Stopped receiving. Checking the saved response…');
+      try {
+        if (owned) await client.request(`/conversations/${owned.conversation}/cancel`, 'POST', { run_id: owned.id });
+        if (conversation) {
+          const saved = await client.json(detailSchema, `/conversations/${conversation}`);
+          if (stillSelected()) setDetail(saved);
+        }
+        if (stillSelected()) { setPartial(''); setError('Stopped. The saved status is shown below; upstream work may already have completed.'); }
+      } catch { if (stillSelected()) setError('Stopped receiving. The service could not confirm cancellation; refresh before sending again.'); }
+    });
   }
   return <View style={{ gap: 16 }}>
     <Heading>Chat</Heading><Copy muted>Ask, explore and return to your conversations.</Copy>
@@ -87,7 +92,7 @@ export function Chat({ client, active }: ScreenProps) {
     {detail?.messages.filter(message => message.role !== 'system').map(message => <Panel key={message.id}><Copy muted small>{message.role === 'user' ? 'You' : 'Onesa AI'} · {message.status}</Copy><Copy>{messageText(message.content)}</Copy></Panel>)}
     {partial !== '' && <Panel><Copy muted small>Onesa AI · receiving, not yet confirmed saved</Copy><Copy>{partial}</Copy></Panel>}
     <Panel><Field label="Message" value={draft} multiline maxLength={32000} editable={!busy && active} onChangeText={value => setDrafts(previous => ({ ...previous, [key]: value }))} placeholder="What would you like to work on?" />
-      {busy ? <Button secondary onPress={() => void stop()}>Stop response</Button> : <Button disabled={!active || !draft.trim()} onPress={() => void send()}>Send message</Button>}
+      {busy ? <Button secondary disabled={stopping} onPress={() => void stop()}>{stopping ? 'Checking stopped response…' : 'Stop response'}</Button> : <Button disabled={!active || !draft.trim()} onPress={() => void send()}>Send message</Button>}
       <Copy small muted>AI responses can be mistaken. Check facts before acting.</Copy>
     </Panel>
   </View>;
@@ -96,8 +101,15 @@ export function Chat({ client, active }: ScreenProps) {
 export function Knowledge({ client, active }: ScreenProps) {
   const [documents, setDocuments] = useState<z.infer<typeof documentsSchema>['items']>([]), [query, setQuery] = useState('');
   const [results, setResults] = useState<z.infer<typeof searchSchema> | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const pending = useRef(false), request = useRef<AbortController | null>(null);
-  useEffect(() => { const signal = new AbortController(); void client.json(documentsSchema, `${KNOWLEDGE_DOCUMENTS}?limit=100`, 'GET', undefined, signal.signal).then(v => { if (!signal.signal.aborted) setDocuments(v.items); }).catch(e => { if (!signal.signal.aborted) setError(failure(e)); }); return () => { signal.abort(); request.current?.abort(); }; }, [client]);
+  const [documentsLoading, setDocumentsLoading] = useState(true), [documentsError, setDocumentsError] = useState('');
+  const pending = useRef(false), request = useRef<AbortController | null>(null), documentRead = useRef(new LatestRead());
+  async function refreshDocuments() {
+    setDocumentsError('');
+    await documentRead.current.run(signal => client.json(documentsSchema, `${KNOWLEDGE_DOCUMENTS}?limit=100`, 'GET', undefined, signal), {
+      loading: setDocumentsLoading, receive: value => setDocuments(value.items), failed: e => setDocumentsError(failure(e)),
+    });
+  }
+  useEffect(() => { void refreshDocuments(); return () => { documentRead.current.cancel(); request.current?.abort(); }; }, [client]);
   async function search() {
     if (pending.current || !query.trim() || !active) return;
     pending.current = true; setBusy(true); setError(''); const stop = new AbortController(); request.current = stop;
@@ -110,7 +122,9 @@ export function Knowledge({ client, active }: ScreenProps) {
     <Notice message={error} error />
     {results && <Copy muted>{results.sources.length} sources · {results.backend} retrieval</Copy>}
     {results?.sources.map((source, i) => <Panel key={`${source.document_id}-${source.chunk}-${i}`}><Heading level={2}>{source.title}</Heading><Copy>{source.text}</Copy><Copy small muted>Source chunk {source.chunk} · {source.embedding_version}</Copy></Panel>)}
-    <Panel><Heading level={2}>Your documents</Heading>{documents.length ? documents.map(row => <View key={row.id}><Copy>{row.title}</Copy><Copy small muted>{row.media_type} · {row.embedding_version}</Copy></View>) : <Copy muted>No documents loaded. Upload documents in the web workspace, then reopen Knowledge.</Copy>}<Copy small muted>Shows up to 100 documents. Uploads and document removal are available in the web workspace.</Copy></Panel>
+    <Panel><Heading level={2}>Your documents</Heading><Button secondary disabled={!active || documentsLoading} onPress={() => void refreshDocuments()}>Refresh documents</Button>
+      {documentsLoading && <Busy label="Loading documents…" />}<Notice message={documentsError} error />
+      {documents.length ? documents.map(row => <View key={row.id}><Copy>{row.title}</Copy><Copy small muted>{row.media_type} · {row.embedding_version}</Copy></View>) : !documentsLoading && <Copy muted>No documents loaded. Upload documents in the web workspace, then refresh this list.</Copy>}<Copy small muted>Shows up to 100 documents. Uploads and document removal are available in the web workspace.</Copy></Panel>
   </View>;
 }
 
