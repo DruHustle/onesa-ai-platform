@@ -14,7 +14,10 @@ class RepositoryHygieneTests(unittest.TestCase):
 
     def test_changed_ergo_mock_token_is_not_exempt(self):
         path = "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py"
-        for value in (b"fixture-only-ergo-token-extra", b"fixture-only-ergo-token:tail"):
+        for value in (
+            b"fixture-only-ergo-token-extra",
+            b"fixture-only-ergo-token:tail",
+        ):
             with self.subTest(length=len(value)):
                 assignment = b'TOKEN = "' + value + b'"\n'
                 self.assertIn("credential-assignment", secrets(assignment, path))
