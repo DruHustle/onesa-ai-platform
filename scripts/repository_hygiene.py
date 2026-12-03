@@ -123,11 +123,17 @@ def secrets(data, name):
     for rule, pattern in RULES.items():
         matches = list(pattern.finditer(data))
         if rule == "credential-assignment":
-            # This literal is a public synthetic fixture in an old backend test,
-            # not a provider credential. Keep all other assignments scanned,
-            # including the same value in another file or a changed fixture.
-            if name == "onesa-ai-platform-backend/tests/test_embedding_service.py":
-                fixture = b'embedding_api_key="synthetic-embedding-key",'
+            # Public synthetic fixtures are scoped to one complete assignment
+            # in their original test file. Other assignments remain scanned.
+            fixture = {
+                "onesa-ai-platform-backend/tests/test_embedding_service.py": (
+                    b'embedding_api_key="synthetic-embedding-key",'
+                ),
+                "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py": (
+                    b'TOKEN = "fixture-only-ergo-token"'
+                ),
+            }.get(name)
+            if fixture is not None:
                 matches = [m for m in matches if matched_line(data, m) != fixture]
             # Documented non-credential examples/test fixtures still need review.
             matches = [
