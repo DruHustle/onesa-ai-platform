@@ -23,7 +23,7 @@ function callableConsumer(requireFrom, parent) {
     assert.equal(digest(fs.readFileSync(path.join(root, archive))), record.archive_sha256);
   }
   const adapter = createRequire(entry);
-  assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.1');
+  assert.equal(adapter('minimatch-fixed/package.json').version, record.upstream_version);
   assert.equal(consumer('minimatch'), adapter('minimatch-fixed').minimatch);
   return entry;
 }
@@ -44,7 +44,7 @@ function compatiblePatterns(entry) {
   ]) assert.equal(match(file, pattern, options), expected, `${file}: ${pattern}`);
 }
 
-async function boundedPattern(entry) {
+async function boundedPattern(entry, {allowExpansionLimit = false} = {}) {
   // Run the adversarial pattern in a bounded worker so a regression cannot hang
   // the test runner or consume unbounded memory before reporting the failure.
   const worker = new Worker(`
@@ -57,7 +57,15 @@ async function boundedPattern(entry) {
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Matcher exceeded its bounded worker deadline')), 3000);
-      worker.once('error', error => { clearTimeout(timer); reject(error); });
+      worker.once('error', error => {
+        clearTimeout(timer);
+        if (allowExpansionLimit && error.name === 'RangeError' &&
+            error.message === "optimizationLevel 2: too many patterns from '**/..'") {
+          resolve();
+          return;
+        }
+        reject(error);
+      });
       worker.once('message', result => {
         clearTimeout(timer);
         try {

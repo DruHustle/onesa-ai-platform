@@ -26,6 +26,20 @@ class PublicationFixtureTests(unittest.TestCase):
             "credential-assignment", hygiene.secrets(self.FIXTURE, other_path)
         )
 
+    def test_historical_bedrock_fixture_is_scoped_to_its_complete_assignment(self):
+        path = "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py"
+        fixture = b'TOKEN = "fixture-only-ergo-token"\n'
+        self.assertEqual(hygiene.secrets(fixture, path), [])
+
+        for label, name, data in (
+            ("other path", self.PATH, fixture),
+            ("changed value", path, fixture.replace(b"ergo-token", b"ergo-token-tail")),
+            ("modified line", path, fixture.rstrip() + b" # other assignment\n"),
+            ("another value", path, fixture + b'TOKEN = "unapprovedValue81726354"\n'),
+        ):
+            with self.subTest(label=label):
+                self.assertIn("credential-assignment", hygiene.secrets(data, name))
+
     def test_realistic_long_credential_still_requires_review(self):
         actual = b'embedding_api_key="actualValue1234567890ABCDEFG"\n'
         self.assertIn("credential-assignment", hygiene.secrets(actual, self.PATH))

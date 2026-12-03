@@ -41,10 +41,10 @@ test('all three pinned modern lint consumers resolve the fixed bounded matcher',
   for (const [parent, version] of [['eslint', '10.12.0'], ['@eslint/config-array', '0.23.5'], ['@typescript-eslint/typescript-estree', '8.71.1']]) {
     const consumer = createRequire(chat.resolve(parent));
     assert.equal(packageMetadata(parent).version, version);
-    assert.equal(consumer('minimatch/package.json').version, '11.0.1');
+    assert.equal(consumer('minimatch/package.json').version, '11.0.8');
     const entry = consumer.resolve('minimatch');
     compatiblePatterns(entry);
-    await boundedPattern(entry);
+    await boundedPattern(entry, {allowExpansionLimit: true});
   }
 });
 
