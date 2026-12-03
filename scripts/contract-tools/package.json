@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "devDependencies": {
-    "minimatch": "file:vendor/onesa-minimatch-callable-1.0.0.tgz",
+    "minimatch": "file:vendor/onesa-minimatch-callable-1.0.1.tgz",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3"
   },

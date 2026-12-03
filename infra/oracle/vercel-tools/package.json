@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "dependencies": {
     "vercel": "65.2.0",
-    "minimatch": "file:vendor/onesa-minimatch-callable-1.0.0.tgz"
+    "minimatch": "file:vendor/onesa-minimatch-callable-1.0.1.tgz"
   },
   "overrides": {
     "@fastify/busboy": "3.2.4",
@@ -16,11 +16,11 @@
     "@vercel/nft": {
       "glob": {
         ".": "14.0.2",
-        "minimatch": "11.0.1"
+        "minimatch": "11.0.8"
       }
     },
     "@vercel/python-analysis": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.8"
     },
     "path-to-regexp@8.3.0": "8.4.2",
     "path-to-regexp@6.1.0": "6.3.0",

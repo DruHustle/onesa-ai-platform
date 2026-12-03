@@ -28,7 +28,7 @@
     "braces": "file:vendor/onesa-braces-3.0.3-onesa.2.tgz",
     "sprintf-js": "file:vendor/onesa-sprintf-js-1.1.3-onesa.2.tgz",
     "deepmerge": "file:vendor/onesa-deepmerge-4.3.1-onesa.2.tgz",
-    "minimatch": "file:vendor/onesa-minimatch-callable-1.0.0.tgz"
+    "minimatch": "file:vendor/onesa-minimatch-callable-1.0.1.tgz"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.11.0",
@@ -57,7 +57,7 @@
       "minimatch": "$minimatch"
     },
     "@swagger-api/apidom-reference": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.8"
     },
     "picomatch": "file:vendor/onesa-picomatch-redos-2.3.3-onesa.1"
   },

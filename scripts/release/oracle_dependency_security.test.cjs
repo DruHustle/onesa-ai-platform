@@ -33,11 +33,11 @@ test('scoped legacy and modern owner consumers execute the exact reviewed matche
   const glob = createRequire(nft.resolve('glob'));
   for (const consumer of [python, glob, runtime]) {
     assert.equal(consumer('minimatch/package.json').name, 'minimatch');
-    assert.equal(consumer('minimatch/package.json').version, '11.0.1');
+    assert.equal(consumer('minimatch/package.json').version, '11.0.8');
   }
   for (const entry of [legacy, python.resolve('minimatch'), glob.resolve('minimatch'), runtime.resolve('minimatch')]) {
     compatiblePatterns(entry);
-    await boundedPattern(entry);
+    await boundedPattern(entry, {allowExpansionLimit: true});
   }
 });
 
