@@ -1,0 +1,72 @@
+--- a/lib/tarball.js
++++ b/lib/tarball.js
+@@ -1,0 +2 @@
++const { buffer } = require('node:stream/consumers')
+@@ -18 +19 @@
+-      tar.c(tarCreateOptions(manifest), files).concat()
++      buffer(tar.c(tarCreateOptions(manifest), files))
+--- a/lib/untar.js
++++ b/lib/untar.js
+@@ -10,2 +10,4 @@
+-const untar = ({ files, refs }, { filterFiles, item, prefix }) => {
+-  tar.list({
++const untar = async ({ files, refs }, { filterFiles, item, prefix }) => {
++  await tar.list({
++    input: item,
++    strict: true,
+@@ -30,24 +32,9 @@
+-      if (
+-        entry.type === 'File' &&
+-        (fileMatch() || folderMatch())
+-      ) {
+-        const key = path.replace(/^[^/]+\/?/, '')
+-        files.add(key)
+-
+-        // should skip reading file when using --name-only option
+-        let content
+-        try {
+-          content = entry.concat()
+-        } catch (e) {
+-          /* istanbul ignore next */
+-          throw Object.assign(
+-            new Error('failed to read files'),
+-            { code: 'EDIFFUNTAR' }
+-          )
+-        }
+-
+-        refs.set(`${prefix}${key}`, {
+-          content,
+-          mode: `100${entry.mode.toString(8)}`,
+-        })
+-        return true
++      return entry.type === 'File' && (fileMatch() || folderMatch())
++    },
++    onEntry: async entry => {
++      const key = entry.path.replace(/^[^/]+\/?/, '')
++      let content
++      try {
++        content = Buffer.from(await entry.bytes())
++      } catch (e) {
++        throw Object.assign(new Error('failed to read files'), { code: 'EDIFFUNTAR' })
+@@ -54,0 +42,5 @@
++      files.add(key)
++      refs.set(`${prefix}${key}`, {
++        content,
++        mode: `100${entry.mode.toString(8)}`,
++      })
+@@ -57,4 +48,0 @@
+-    .on('error', /* istanbul ignore next */ e => {
+-      throw e
+-    })
+-    .end(item)
+@@ -71 +59 @@
+-    untar({
++    await untar({
+--- a/package.json
++++ b/package.json
+@@ -3 +3 @@
+-  "version": "9.0.4",
++  "version": "9.0.4+onesa.tar8.1",
+@@ -57 +57 @@
+-    "tar": "^7.5.1"
++    "tar": "8.0.5"
