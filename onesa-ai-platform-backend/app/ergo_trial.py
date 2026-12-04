@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import httpx
+
 from app.config import Settings
 from app.inference import (
     GenerationStats,
@@ -44,9 +45,7 @@ PROMPT = (
 class BedrockErgoTrialClient(OpenAIModelClient):
     """Reuse the application's strict text/usage parser, not its /models check."""
 
-    def __init__(
-        self, token: str, transport: httpx.AsyncBaseTransport | None = None
-    ) -> None:
+    def __init__(self, token: str, transport: httpx.AsyncBaseTransport | None = None) -> None:
         if not isinstance(token, str) or not re.fullmatch(r"[!-~]{16,8192}", token):
             raise ValueError("A valid Bedrock trial credential is required")
         # No ONESA_* environment is loaded: this is a fixed transport-only
@@ -77,7 +76,9 @@ class BedrockErgoTrialClient(OpenAIModelClient):
         }
 
 
-async def evaluate(token: str, transport: httpx.AsyncBaseTransport | None = None) -> dict:
+async def evaluate(
+    token: str, transport: httpx.AsyncBaseTransport | None = None
+) -> dict[str, str | int | float | bool | None]:
     client = BedrockErgoTrialClient(token, transport)
     stats = GenerationStats()
     answer = []

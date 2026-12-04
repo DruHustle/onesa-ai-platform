@@ -5,6 +5,8 @@ import json
 
 import httpx
 import pytest
+
+from app.config import Settings
 from app.ergo_trial import (
     BASE_URL,
     EXPECTED,
@@ -14,7 +16,6 @@ from app.ergo_trial import (
     evaluate,
 )
 from app.inference import InferenceError, ModelMessage, OpenAIModelClient
-from app.config import Settings
 
 TOKEN = "fixture-only-ergo-token"
 
