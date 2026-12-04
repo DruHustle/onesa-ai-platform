@@ -14,10 +14,12 @@ credentials, or claim production readiness.
 
 AWS docs: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html
 and https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html .
-The runtime does not support GET /models; this trial does not substitute a paid
-health check for that API. Longer-lived production deployment needs a reviewed
-refreshable authentication route, region/privacy approval, budget/quota and
-separate end-to-end application/release acceptance.
+The runtime does not support GET /models. This trial is not a paid health check.
+Before production use, review the following separately:
+
+- Renewable authentication using the approved credential store.
+- Region, privacy, budget and quota requirements.
+- End-to-end application testing and release approval.
 
 ## Run
 
