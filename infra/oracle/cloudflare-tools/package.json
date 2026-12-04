@@ -4,5 +4,10 @@
   "private": true,
   "dependencies": {
     "wrangler": "4.153.0"
+  },
+  "overrides": {
+    "wrangler@4.153.0": {
+      "ws": "8.23.1"
+    }
   }
 }

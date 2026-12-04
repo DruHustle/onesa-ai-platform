@@ -10,6 +10,7 @@ name: Repository hygiene
     - main
     - staging
     - dev
+    - hotfix/gemma-emergency-20261202
   workflow_dispatch: null
 permissions:
   contents: read
