@@ -33,7 +33,9 @@ def archive_bytes(directory):
             archive.addfile(entry, io.BytesIO(data))
     result = io.BytesIO()
     # GzipFile fixes the OS byte too, unlike older gzip.compress(mtime=0).
-    with gzip.GzipFile(filename="", fileobj=result, mode="wb", mtime=0, compresslevel=9) as output:
+    with gzip.GzipFile(
+        filename="", fileobj=result, mode="wb", mtime=0, compresslevel=9
+    ) as output:
         output.write(raw.getvalue())
     return result.getvalue()
 
@@ -42,7 +44,10 @@ def reproduce(spec, upstream):
     data = (upstream / (spec["slug"] + ".tgz")).read_bytes()
     assert len(data) == spec["archive_bytes"]
     assert hashlib.sha256(data).hexdigest() == spec["archive_sha256"]
-    assert "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode() == spec["integrity"]
+    assert (
+        "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
+        == spec["integrity"]
+    )
     patch = ROOT / spec["patch"]
     assert hashlib.sha256(patch.read_bytes()).hexdigest() == spec["patch_sha256"]
     with tempfile.TemporaryDirectory(prefix="onesa-tar8-reproduce-") as temporary:
@@ -66,16 +71,28 @@ def reproduce(spec, upstream):
                 target.chmod(entry.mode & 0o777)
         assert count == spec["files"] and size == spec["expanded_bytes"]
         for entry in spec["licenses"]:
-            assert hashlib.sha256((directory / entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+            assert (
+                hashlib.sha256((directory / entry["path"]).read_bytes()).hexdigest()
+                == entry["sha256"]
+            )
         # The source patch is explicit, reviewed, and itself hash-bound.
-        subprocess.run(["git", "apply", "--unidiff-zero", "--check", str(patch)], cwd=directory, check=True)
-        subprocess.run(["git", "apply", "--unidiff-zero", str(patch)], cwd=directory, check=True)
+        subprocess.run(
+            ["git", "apply", "--unidiff-zero", "--check", str(patch)],
+            cwd=directory,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "apply", "--unidiff-zero", str(patch)], cwd=directory, check=True
+        )
         package = json.loads((directory / "package.json").read_text())
         assert package["name"] == spec["name"]
         assert package["version"] == spec["version_patched"]
         assert package["dependencies"]["tar"] == "8.0.5"
         for entry in spec["licenses"]:
-            assert hashlib.sha256((directory / entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+            assert (
+                hashlib.sha256((directory / entry["path"]).read_bytes()).hexdigest()
+                == entry["sha256"]
+            )
         return archive_bytes(directory)
 
 
@@ -92,7 +109,9 @@ def main():
         integrity = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
         if args.write:
             output.write_bytes(data)
-            spec.update(output_sha256=sha, output_integrity=integrity, output_bytes=len(data))
+            spec.update(
+                output_sha256=sha, output_integrity=integrity, output_bytes=len(data)
+            )
         else:
             assert data == output.read_bytes(), spec["name"]
             assert sha == spec["output_sha256"]
