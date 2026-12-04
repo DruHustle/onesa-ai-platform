@@ -88,7 +88,7 @@ test('UI identity validates the actual browser transaction when its response bod
    async route(){assert.fail('The protocol observer must not install another request route');},
    waitForResponse(predicate,options){assert.equal(options.timeout,15000);return new Promise((resolve,reject)=>{observers.start={predicate,resolve,reject};});},
    waitForRequest(predicate,options){const key=options.timeout===90000?'callback':'authorization';assert.equal(options.timeout,key==='callback'?90000:20000);return new Promise((resolve,reject)=>{observers[key]={predicate,resolve,reject};});},
-   getByRole(role,options){assert.equal(role,'button');assert.deepEqual(options,{name:'Continue with Onesa',exact:true});return {async click(){
+   getByRole(role,options){assert.equal(role,'button');assert.deepEqual(options,{name:'Sign in',exact:true});return {async click(){
     beforeClick={start:!!observers.start,authorization:!!observers.authorization,callback:!!observers.callback};assert(observers.start);
     if(observers.start.predicate(response))observers.start.resolve(response);else observers.start.reject(new Error('Synthetic start observer timeout'));
     const destination=authorization(value);

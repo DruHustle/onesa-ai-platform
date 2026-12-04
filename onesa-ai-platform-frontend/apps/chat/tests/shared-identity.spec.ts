@@ -20,7 +20,7 @@ for (const locale of ["en", "de"] as const) {
     await context.addCookies([{ name: "onesa_ui_locale", value: locale, url: baseURL || "http://localhost:3100" }]);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    const button = page.getByRole("button", { name: locale === "de" ? "Mit Onesa fortfahren" : "Continue with Onesa", exact: true });
+    const button = page.getByRole("button", { name: locale === "de" ? "Anmelden" : "Sign in", exact: true });
     await expect(button).toBeVisible();
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
     await expect(page.getByRole("link", { name: locale === "de" ? "Konto und Zugriff" : "Account and access" })).toHaveAttribute("href", method.account_url);
@@ -45,7 +45,7 @@ test("the shared sign-in button starts only the central code flow", async ({ pag
     return json(route, { authorize_url: "https://account.example.test/api/v1/identity/auth?state=synthetic" });
   });
   await page.goto("/?next=%2Fknowledge");
-  await page.getByRole("button", { name: "Continue with Onesa", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Synthetic central account" })).toBeVisible();
   expect(starts).toBe(1);
 });
@@ -53,7 +53,7 @@ test("the shared sign-in button starts only the central code flow", async ({ pag
 test("a sign-in failure gives a retry without showing a second password form", async ({ page }) => {
   await page.route("**/api/v1/auth/onesa/start", route => json(route, { error: { code: "identity_unavailable", message: "Onesa sign-in is temporarily unavailable" } }, 503));
   await page.goto("/");
-  const button = page.getByRole("button", { name: "Continue with Onesa", exact: true });
+  const button = page.getByRole("button", { name: "Sign in", exact: true });
   await button.click();
   await expect(page.getByRole("alert").filter({ hasText: "Onesa sign-in is temporarily unavailable" })).toBeVisible();
   await expect(button).toBeEnabled();
@@ -83,10 +83,10 @@ test("product administrator sees personal account settings and explicit step-up"
   await page.route("**/api/v1/auth/me", route => json(route, { ...user, global_admin: true, administrator: true }));
   await page.route("**/api/v1/auth/sessions", route => json(route, { items: [], total: 0, limit: 100 }));
   await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Your Onesa account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open account and access" })).toHaveAttribute("href", method.account_url);
   await expect(page.getByRole("link", { name: "Manage access across applications" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Confirm Onesa sign-in in a new window" })).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("link", { name: "Confirm sign-in in a new window" })).toHaveAttribute("target", "_blank");
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Delete AI workspace data" })).toBeVisible();
 });
@@ -104,7 +104,7 @@ test("reauthentication preserves an existing chat draft in its original window",
   active = false;
   await page.evaluate(() => window.dispatchEvent(new Event("onesa-session-expired")));
   const popup = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Continue with Onesa", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const signIn = await popup;
   active = true;
   await expect(page.getByLabel("Message Onesa AI")).toHaveValue("Keep this unfinished thought", { timeout: 10000 });
@@ -153,7 +153,7 @@ test("partial global logout clears the local private workspace and shows the lim
   await page.goto("/");
   await page.getByLabel("Message Onesa AI").fill("Private draft to clear");
   await page.getByRole("button", { name: "Sign out of Onesa", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Continue with Onesa", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Signed out here" })).toBeVisible();
   await expect(page.getByLabel("Message Onesa AI")).toHaveCount(0);
 });
@@ -193,14 +193,14 @@ test("a foreign browser sign-out response clears the private view without naviga
 for (const path of ["/invitation", "/recovery"]) {
   test(`legacy bookmark ${path} opens shared account management`, async ({ page }) => {
     await page.goto(path + "#token=synthetic-legacy-bookmark");
-    await expect(page.getByRole("button", { name: "Continue with Onesa" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Account and access" })).toHaveAttribute("href", method.account_url);
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
     expect(new URL(page.url()).hash).toBe("");
   });
 }
 
-for (const [tier, linkName] of [["user", "Create an Onesa account"], ["admin", "Request administrator access"]]) {
+for (const [tier, linkName] of [["user", "Sign up"], ["admin", "Request administrator access"]]) {
   test(`${tier} registration returns to AI and retries its code flow for the original page`, async ({ page, baseURL }) => {
     const resume = new URL("/auth/continue?registration=complete", baseURL || "http://localhost:3100").href;
     let starts = 0;
