@@ -12,6 +12,7 @@ RUN npm ci --ignore-scripts && npm cache clean --force
 COPY infra/oracle/cloudflare-tools/patch-client.cjs /opt/patch-cloudflare-client.cjs
 RUN node /opt/patch-cloudflare-client.cjs /opt/onesa-cloudflare-tool
 COPY infra/oracle/npm-runtime/package.json infra/oracle/npm-runtime/package-lock.json infra/oracle/npm-runtime/upstream.json /opt/npm-runtime/
+COPY infra/oracle/npm-runtime/vendor/ /opt/npm-runtime/vendor/
 RUN npm ci --ignore-scripts --prefix /opt/npm-runtime && npm cache clean --force
 COPY infra/oracle/prepare_npm.cjs /opt/prepare_npm.cjs
 RUN node /opt/prepare_npm.cjs && rm -rf /usr/local/lib/node_modules/npm /opt/yarn* /usr/local/bin/yarn* /root/.npm && ln -s /opt/onesa-npm-code /usr/local/lib/node_modules/npm

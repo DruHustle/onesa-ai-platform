@@ -23,7 +23,7 @@ function callableConsumer(requireFrom, parent) {
     assert.equal(digest(fs.readFileSync(path.join(root, archive))), record.archive_sha256);
   }
   const adapter = createRequire(entry);
-  assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.1');
+  assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.8');
   assert.equal(consumer('minimatch'), adapter('minimatch-fixed').minimatch);
   return entry;
 }
@@ -42,17 +42,38 @@ function compatiblePatterns(entry) {
     ['docs/guide[1].md', 'docs/guide\\[1\\].md', {}, true],
     ['docs/guide.md', '!**/*.txt', {}, true],
   ]) assert.equal(match(file, pattern, options), expected, `${file}: ${pattern}`);
+  // Escaped user text must retain literal selection instead of becoming a
+  // negation, comment, or wildcard after brace expansion (GHSA-c859-jr93-m5j4).
+  for (const literal of ['!secret.txt', '#notes.md']) {
+    const pattern = exported.escape(literal);
+    assert.equal(match(literal, pattern), true, literal);
+    assert.equal(match('unrelated.txt', pattern), false, literal);
+  }
+  const suffixPattern = exported.escape('x\\*') + '.{js,ts}';
+  assert.equal(match('x\\*.js', suffixPattern), true);
+  assert.equal(match('xyz.js', suffixPattern), false);
+  const windows = {windowsPathsNoEscape: true, magicalBraces: true};
+  const braceLiteral = exported.escape('x{a,b}', windows);
+  assert.equal(match('x{a,b}', braceLiteral, windows), true);
+  assert.equal(match('xa', braceLiteral, windows), false);
 }
 
 async function boundedPattern(entry) {
   // Run the adversarial pattern in a bounded worker so a regression cannot hang
   // the test runner or consume unbounded memory before reporting the failure.
   const worker = new Worker(`
+    const assert = require('node:assert/strict');
     const {parentPort, workerData} = require('node:worker_threads');
     const exported = require(workerData);
     const pattern = Array.from({length: 18}, (_, i) => '**/../segment' + i + '/leaf' + i).join('/');
-    const matcher = new exported.Minimatch(pattern, {optimizationLevel: 2, braceExpandMax: 64});
-    parentPort.postMessage({parts: matcher.globParts.length, normal: matcher.match('ordinary/file')});
+    // Upstream 11.0.8 explicitly refuses amplification over this ceiling;
+    // silently dropping branches would change which paths a pattern selects.
+    assert.throws(() => new exported.Minimatch(pattern, {optimizationLevel: 2, braceExpandMax: 64}),
+      error => error instanceof RangeError && error.message === "optimizationLevel 2: too many patterns from '**/..'");
+    // The prior mergeRows algorithm repeatedly copied a long wildcard row.
+    // The same worker deadline/memory ceiling also covers GHSA-cf2h-pxjq-68xw.
+    const wide = new exported.Minimatch(Array(16000).fill('*').join('/'));
+    parentPort.postMessage({amplificationRefused: true, wideParts: wide.globParts.length});
   `, {eval: true, workerData: entry, resourceLimits: {maxOldGenerationSizeMb: 64}});
   try {
     await new Promise((resolve, reject) => {
@@ -61,8 +82,8 @@ async function boundedPattern(entry) {
       worker.once('message', result => {
         clearTimeout(timer);
         try {
-          assert.ok(result.parts <= 64, 'globparts amplification respects the upstream expansion ceiling');
-          assert.equal(result.normal, false);
+          assert.equal(result.amplificationRefused, true);
+          assert.equal(result.wideParts, 1);
           resolve();
         } catch (error) { reject(error); }
       });

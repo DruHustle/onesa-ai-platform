@@ -6,6 +6,9 @@
 
 ## Unreleased
 
+- Raise the Alpine runtime BusyBox, shell and SSL client minimum to 1.37.0-r32
+  for the CVE-2026-140044 fix; retain the full runtime vulnerability scan.
+
 - AI web and installed apps return to their own sign-in flow after shared user or administrator registration. The browser keeps the original AI page locally.
 
 - Add an opt-in Auth0 OIDC client for AI web and the AI API, preserving stable application-user bindings, scoped permissions, short token expiry and offline public-key validation.

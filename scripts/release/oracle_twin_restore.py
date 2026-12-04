@@ -83,9 +83,8 @@ def validate(bundle, binding, operation, *, plan=None):
         identity = r.identity_profile(binding, plan)
         r.require(
             plan.get("binding") == binding
-            and plan.get("migration_revision")
-            == plan.get("expected_schema_revision")
-            == r.IDENTITY_SCHEMA,
+            and plan.get("migration_revision") == plan.get("expected_schema_revision")
+            and plan.get("expected_schema_revision") in r.IDENTITY_SCHEMAS,
             "EXACT_IDENTITY_RESTORE_PLAN_REQUIRED",
         )
         selected = identity["environments"]["staging"]
@@ -269,7 +268,8 @@ def restore_revision(plan, binding, profile):
             plan.get("binding") == binding
             and profile in {"twins", "cybersecurity"}
             and profile == r.profiles.workflow_mode("identity", enabled)
-            and revision == plan.get("migration_revision") == r.IDENTITY_SCHEMA,
+            and revision == plan.get("migration_revision")
+            and revision in r.IDENTITY_SCHEMAS,
             "EXACT_IDENTITY_RESTORE_SCHEMA_PROFILE_REQUIRED",
         )
         return revision
