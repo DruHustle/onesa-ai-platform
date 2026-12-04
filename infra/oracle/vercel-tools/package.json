@@ -9,6 +9,7 @@
   "overrides": {
     "@fastify/busboy": "3.2.4",
     "ajv": "8.20.0",
+    "cross-spawn": "7.1.2",
     "js-yaml": "4.3.2",
     "@ts-morph/common@0.11.1": {
       "minimatch": "$minimatch"
@@ -28,6 +29,7 @@
     "tar": "7.5.22",
     "undici@5.28.4": "6.29.1",
     "undici@5.29.0": "6.29.1",
+    "ws": "8.23.1",
     "zod": "4.6.7",
     "picomatch@^4.0.0": "file:vendor/onesa-picomatch-redos-4.0.8-onesa.1",
     "picomatch@^2.3.1": "file:vendor/onesa-picomatch-redos-2.3.3-onesa.1"
