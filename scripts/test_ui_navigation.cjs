@@ -94,7 +94,7 @@ test("shared account settings retain both fresh authenticated data gates", async
     };
     page.getByRole = (role, options) => {
       assert.equal(role, "heading");
-      assert.equal(options.name, "Your Onesa account");
+      assert.equal(options.name, "Your account");
       assert.equal(options.level, 2);
       return {waitFor: async () => {}};
     };

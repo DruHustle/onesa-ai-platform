@@ -83,7 +83,7 @@ test("product administrator sees personal account settings and explicit step-up"
   await page.route("**/api/v1/auth/me", route => json(route, { ...user, global_admin: true, administrator: true }));
   await page.route("**/api/v1/auth/sessions", route => json(route, { items: [], total: 0, limit: 100 }));
   await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Your Onesa account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open account and access" })).toHaveAttribute("href", method.account_url);
   await expect(page.getByRole("link", { name: "Manage access across applications" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Confirm sign-in in a new window" })).toHaveAttribute("target", "_blank");

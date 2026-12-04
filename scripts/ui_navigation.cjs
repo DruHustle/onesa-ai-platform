@@ -48,7 +48,7 @@ async function navigateInterface(
     const content = authentication
       ? sharedIdentity ? page.getByRole("button", { name: "Sign in", exact: true }) : page.getByLabel("Email", { exact: true })
       : sharedIdentity && route === "/settings"
-        ? page.getByRole("heading", { name: "Your Onesa account", exact: true, level: 2 })
+        ? page.getByRole("heading", { name: "Your account", exact: true, level: 2 })
       : profile.label
         ? page.getByLabel(profile.label, { exact: true })
         : page.getByRole("heading", { name: profile.heading, exact: true, level: 1 });
