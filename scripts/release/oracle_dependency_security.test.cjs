@@ -64,7 +64,7 @@ test('actual NFT traces dynamic file assets with fixed glob while excluding nest
 for (const [name, requireFrom] of [['Vercel NFT', nft], ['owner npm', runtime]]) {
   for (const mode of ['promise', 'stream']) {
     test(`GHSA-3g3m-2fjr-6pw4: ${name} ${mode} stops filesystem work after cancellation`, async t => {
-      assert.equal(requireFrom('glob/package.json').version, '14.0.2');
+      assert.equal(requireFrom('glob/package.json').version, '14.0.7');
       // Use the package's actual public entry, including any bundled matcher.
       const glob = requireFrom('glob');
       const directory = fixture(t);
