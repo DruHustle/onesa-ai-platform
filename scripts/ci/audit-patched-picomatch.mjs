@@ -57,7 +57,24 @@ function audit(cfg){
  const run=spawnSync('npm',['audit','--json','--package-lock-only','--audit-level=low','--prefix',cfg.folder],{cwd:source,encoding:'utf8',timeout:120000,maxBuffer:4194304});
  if(run.error||![0,1].includes(run.status))throw Error(cfg.name+': npm audit incomplete');
  let report;try{report=JSON.parse(run.stdout)}catch{throw Error(cfg.name+': invalid npm audit JSON')}
- const classification=traceAudit(report);
+ let classification;
+ try {
+  classification=traceAudit(report);
+ } catch (error) {
+  // Registry response text is untrusted. Preserve only canonical public advisory IDs.
+  const findings=Object.values(report?.vulnerabilities??{});
+  const ids=new Set();
+  for (const finding of findings) {
+   if (!Array.isArray(finding?.via)) continue;
+   for (const cause of finding.via) {
+    if (typeof cause?.url !== 'string') continue;
+    const advisoryId=/^https:\/\/github\.com\/advisories\/(GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})$/i.exec(cause.url)?.[1];
+    if (advisoryId) ids.add(advisoryId);
+   }
+  }
+  const reported=[...ids].sort().slice(0,25).join(', ');
+  throw Error(`${cfg.name}: ${error.message}${reported ? ` (${reported})` : ''}`);
+ }
  if(classification.kind==='clear'){if(run.status!==0)throw Error(cfg.name+': audit failed with no findings');console.log(cfg.name+': standard audit passed');return}
  if(run.status!==1)throw Error(cfg.name+': inconsistent audit exit');
  for(const node of classification.nodes)if(!Object.hasOwn(cfg.nodes,node))throw Error(cfg.name+': unverified installed advisory path');
