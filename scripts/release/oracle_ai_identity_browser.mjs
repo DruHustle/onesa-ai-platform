@@ -131,7 +131,7 @@ export async function signInIdentity(page,context,identity,{actor='primary',appB
     const target=new URL(request.url());return request.isNavigationRequest()&&request.frame()===frame&&request.method()==='GET'&&target.origin===portal&&target.pathname===new URL(identity.issuer).pathname+'/auth';
    },{timeout:20000}).then(request=>validateAuthorization(request.url(),identity,stepUp));
    outgoing.catch(()=>{});
-   await page.getByRole('button',{name:stepUp?'Confirm administrator sign-in':'Continue with Onesa',exact:true}).click();
+   await page.getByRole('button',{name:stepUp?'Confirm administrator sign-in':'Sign in',exact:true}).click();
    await start; // The same main-frame start POST must have succeeded.
    authorization=await outgoing;
   }

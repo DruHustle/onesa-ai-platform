@@ -78,7 +78,7 @@ test("shared sign-in observes the real account entry without requiring a native 
   page.getByLabel = () => assert.fail("Native credentials must not be required for shared entry");
   page.getByRole = (role, options) => {
     assert.equal(role, "button");
-    assert.equal(options.name, "Continue with Onesa");
+    assert.equal(options.name, "Sign in");
     return {waitFor: async () => {}};
   };
   assert.equal((await navigateInterface(page, origin, "/", {authentication: true, sharedIdentity: true})).status(), 200);
@@ -94,7 +94,7 @@ test("shared account settings retain both fresh authenticated data gates", async
     };
     page.getByRole = (role, options) => {
       assert.equal(role, "heading");
-      assert.equal(options.name, "Your Onesa account");
+      assert.equal(options.name, "Your account");
       assert.equal(options.level, 2);
       return {waitFor: async () => {}};
     };
