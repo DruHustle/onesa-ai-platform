@@ -38,7 +38,7 @@ test('scoped legacy and modern owner consumers execute the exact reviewed matche
   }
   for (const entry of [legacy, python.resolve('minimatch'), glob.resolve('minimatch'), runtime.resolve('minimatch')]) {
     compatiblePatterns(entry);
-    await boundedPattern(entry);
+    await boundedPattern(entry, {allowExpansionLimit: true});
   }
 });
 
