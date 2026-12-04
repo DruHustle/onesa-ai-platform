@@ -1,0 +1,20 @@
+{
+  "upstream_name": "npm",
+  "upstream_version": "12.2.1",
+  "revision": "onesa.tar8.1",
+  "upstream_archive_sha256": "228bd64aaef23270dbdbd2cf3d5ef5c467602ef38c4066246cef1984adab9a67",
+  "license": "Artistic-2.0",
+  "license_sha256": "7610d223851f421d315df5e77974f1c68a04b97e02060e5bbbcf13d95e3ca257",
+  "files": [
+    {
+      "path": "lib/utils/tar.js",
+      "upstream_sha256": "4e2b3f4dd2d35e3eb31fe27c91ca89798e832aa813db946c8773fffab50ceae6",
+      "patched_sha256": "253b8fa71a64b29941f79aa48ed69c7033b75fcb90921f806a9f964c6fd87d83"
+    },
+    {
+      "path": "lib/commands/stage/download.js",
+      "upstream_sha256": "2db24308b3221cb1a0260c654961727c648c4490d8910c0c10c1f4c24e0546c5",
+      "patched_sha256": "e3a9024967117e9ccbd5882b2406da437ddcfb36c771c3d97fbf43178a7d83a7"
+    }
+  ]
+}

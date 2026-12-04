@@ -1,5 +1,43 @@
 # Documentation dependency security and compatibility
 
+## 2 December 2026 dependency refresh
+
+The exact-source platform audits identified newly published advisories in the
+existing build tools. Keep their audit thresholds unchanged. Scoped matcher pins
+now select upstream minimatch 11.0.8 for
+[quadratic compilation](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
+[literal escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
+[cache retention](https://github.com/advisories/GHSA-hqmv-qgp3-jx75). The callable
+adapter increments to 1.0.1, with regenerated archives and provenance for Docs,
+the owner CLI and the contract generator. Its upstream implementation and Blue
+Oak license remain intact. Existing real-consumer tests also check literal
+escaping and a long wildcard pattern inside the bounded worker.
+The owner tools also use glob 14.0.6 for its
+[ignore-pattern expansion limit](https://github.com/advisories/GHSA-qxr8-q827-836c).
+Their real ignore-pattern calls must refuse excessive expansion in bounded child
+processes, while the existing cancellation, workspace and packlist checks remain.
+
+The affected locks select compatible fixed releases of
+[cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+[http-proxy-middleware](https://github.com/advisories/GHSA-hvp5-3mrg-q5hg),
+[Terser](https://github.com/advisories/GHSA-6jpm-p5cq-9q44) and
+[ws](https://github.com/advisories/GHSA-37g9-w4hg-h9qr). The existing SockJS/Faye
+chain needs a scoped websocket-driver 0.8.3 override because its 0.7 range cannot
+select the upstream fixes for
+[malformed messages](https://github.com/advisories/GHSA-v36f-rjg3-3v46),
+[unsolicited pong](https://github.com/advisories/GHSA-9g4r-f5gq-qjrr),
+[empty fragments](https://github.com/advisories/GHSA-7487-9gcw-9w8w) and
+[input after close](https://github.com/advisories/GHSA-v674-7268-hvqh). Version 0.8.3
+also retains the upstream follow-up fixes for buffered handshake data and closing
+state. The tests exercise an actual local SockJS/Faye echo, server pong/close
+handling and Terser source-map inclusion controls. No framework major is changed.
+
+The frontend runtime independently requires Alpine libcrypto3/libssl3 3.5.10-r0
+or later. The [Alpine 3.24 security database](https://secdb.alpinelinux.org/v3.24/main.json)
+records the fixes for CVE-2026-107494 and CVE-2026-124709. This preserves the pinned
+Node base and existing runtime hardening. The rebuilt image must still pass its
+full advisory scan; package resolution or local tests do not establish that result.
+
 ## 28 October 2026 deepmerge backport
 
 The mandatory all-severity Docs audit now reports

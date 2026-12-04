@@ -15,6 +15,71 @@ const {sprintf,vsprintf}=docsRequire('sprintf-js');
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'packages/security/provenance.json'),'utf8'));
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 
+test('fixed WebSocket drivers preserve the actual SockJS and Faye echo path', {timeout: 5000}, async t=>{
+ const sockjs=docsRequire('sockjs');
+ const WebSocket=docsRequire('faye-websocket');
+ for(const parent of ['sockjs','faye-websocket']){
+  const consumer=createRequire(docsRequire.resolve(parent+'/package.json'));
+  assert.equal(consumer('websocket-driver/package.json').version,'0.8.3');
+ }
+ const service=sockjs.createServer({log:()=>{}});
+ service.on('connection',connection=>connection.on('data',value=>connection.write('echo:'+value)));
+ const server=http.createServer();
+ const sockets=new Set();
+ server.on('connection',socket=>{sockets.add(socket);socket.on('close',()=>sockets.delete(socket));});
+ service.installHandlers(server,{prefix:'/fixture'});
+ let client;
+ t.after(async()=>{
+  if(client)client.close();
+  for(const socket of sockets)socket.destroy();
+  await new Promise(resolve=>server.close(resolve));
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ client=new WebSocket.Client(`ws://127.0.0.1:${server.address().port}/fixture/websocket`);
+ const value=await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error('Synthetic SockJS echo timed out')),3000);
+  client.on('open',()=>client.send('owned café message'));
+  client.on('message',event=>{clearTimeout(timer);resolve(event.data);});
+  client.on('error',error=>{clearTimeout(timer);reject(error);});
+ });
+ assert.equal(value,'echo:owned café message');
+});
+
+test('an unsolicited pong and input after close do not crash the actual server driver',()=>{
+ const consumer=createRequire(docsRequire.resolve('sockjs/package.json'));
+ const Driver=consumer('websocket-driver');
+ const driver=Driver.http({method:'GET',url:'/fixture',headers:{
+  connection:'Upgrade',upgrade:'websocket','sec-websocket-version':'13',
+  'sec-websocket-key':Buffer.from('the sample nonce').toString('base64'),
+ }},{maxLength:1024});
+ const errors=[];const messages=[];
+ driver.on('error',error=>errors.push(error));
+ driver.on('message',event=>messages.push(event.data));
+ driver.io.on('data',()=>{});
+ assert.equal(driver.start(),true);
+ assert.doesNotThrow(()=>driver.parse(Buffer.from([0x8a,0x80,0,0,0,0])));
+ assert.equal(driver.getState(),'open');
+ driver.parse(Buffer.from([0x88,0x80,0,0,0,0]));
+ assert.equal(driver.getState(),'closed');
+ assert.doesNotThrow(()=>driver.parse(Buffer.alloc(1024)));
+ assert.deepEqual(errors,[]);assert.deepEqual(messages,[]);
+});
+
+test('Terser omits original source content unless explicitly requested',async()=>{
+ const terser=docsRequire('terser');
+ const code='const ownedValue = 7; console.log(ownedValue);';
+ const original='/* synthetic source marker */\n'+code;
+ const input={version:3,file:'intermediate.js',sources:['synthetic.js'],
+  sourcesContent:[original],names:[],mappings:'AAAA'};
+ for(const includeSources of [false,true]){
+  const output=await terser.minify({'intermediate.js':code},{compress:false,mangle:false,
+   sourceMap:{content:JSON.stringify(input),includeSources,asObject:true}});
+  assert.ok(output.code.includes('ownedValue'));
+  if(includeSources)assert.deepEqual(output.map.sourcesContent,[original]);
+  else assert.equal(output.map.sourcesContent,undefined);
+ }
+});
+
 test('GHSA-6pq8-jhm2-2vcw: comma arrays tolerate non-callable own toString values',()=>{
  const qs=docsRequire('qs');
  for(const options of [{arrayFormat:'comma'},{arrayFormat:'comma',encodeValuesOnly:true}]){
@@ -58,7 +123,7 @@ test('every affected transitive consumer uses the reviewed local fixes',()=>{
 test('GHSA-g3hv-75wg-m249: installed Docs matchers bound amplification and preserve reviewed syntax',async()=>{
  const legacy=callableConsumer(docsRequire,'serve-handler');
  const swagger=createRequire(docsRequire.resolve('@swagger-api/apidom-reference'));
- assert.equal(swagger('minimatch/package.json').version,'11.0.1');
+ assert.equal(swagger('minimatch/package.json').version,'11.0.8');
  for(const entry of [legacy,swagger.resolve('minimatch')]){
   compatiblePatterns(entry);
   await boundedPattern(entry);

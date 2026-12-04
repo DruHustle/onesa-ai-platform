@@ -4,6 +4,7 @@ import hashlib
 import secrets
 from datetime import timedelta
 from typing import Annotated
+from urllib.parse import urlencode
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -17,7 +18,15 @@ from sqlalchemy.orm import Session
 
 from app.database import database
 from app.errors import fail
-from app.models import AccessGrant, AuthSession, IdentitySession, RateBucket, User, now
+from app.models import (
+    AccessGrant,
+    AuthSession,
+    IdentitySession,
+    NativeSession,
+    RateBucket,
+    User,
+    now,
+)
 from app.onesa_identity import Identity
 from app.schemas import (
     Credentials,
@@ -28,6 +37,7 @@ from app.schemas import (
     SafeUser,
     SessionList,
     SessionOut,
+    Strict,
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
@@ -77,6 +87,14 @@ cookie_scheme = APIKeyCookie(name="onesa_session", auto_error=False)
 def authenticated(
     request: Request, db: DB, token: Annotated[str | None, Depends(cookie_scheme)]
 ) -> tuple[User, AuthSession]:
+    # Other product-scoped bearer credentials retain their existing handlers;
+    # only the reserved native token prefix or Origin selects native authority.
+    if request.headers.get("authorization", "").startswith("Bearer nai_") or (
+        request.headers.get("origin") == "onesaai://native"
+    ):
+        from app.native_auth import authenticate_native
+
+        return authenticate_native(request, db)
     token = token or ""
     row = db.scalar(
         select(AuthSession).where(
@@ -88,6 +106,19 @@ def authenticated(
     user = db.get(User, row.user_id) if row else None
     if row is None or user is None or user.status != "active":
         fail(401, "unauthorized", "Sign in to continue")
+    if request.app.state.settings.native_client_enabled and db.get(NativeSession, row.id):
+        fail(401, "unauthorized", "Sign in to continue")
+    validate_authority(request, db, user, row)
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin(request)
+        csrf = request.headers.get("X-CSRF-Token", "")
+        if not csrf or not secrets.compare_digest(digest(csrf), row.csrf_hash):
+            fail(403, "csrf_rejected", "Invalid CSRF token")
+    return user, row
+
+
+def validate_authority(request: Request, db: Session, user: User, row: AuthSession) -> None:
+    """Both transports retain the same live central and local eligibility checks."""
     if request.app.state.settings.identity_enabled:
         from app.shared_identity import authenticate_shared
 
@@ -102,12 +133,6 @@ def authenticated(
         # session. Pre-migration schemas and genuine legacy sessions still work.
         fail(401, "shared_sign_in_required", "Shared sign-in is currently unavailable")
     eligible(request, db, user)
-    if request.method not in {"GET", "HEAD", "OPTIONS"}:
-        origin(request)
-        csrf = request.headers.get("X-CSRF-Token", "")
-        if not csrf or not secrets.compare_digest(digest(csrf), row.csrf_hash):
-            fail(403, "csrf_rejected", "Invalid CSRF token")
-    return user, row
 
 
 Auth = Annotated[tuple[User, AuthSession], Depends(authenticated)]
@@ -137,7 +162,7 @@ def issue(
     user: User,
     *,
     shared: tuple[Identity, str] | None = None,
-) -> None:
+) -> str:
     eligible(request, db, user)
     config = request.app.state.settings
     old_token = request.cookies.get("onesa_session")
@@ -184,6 +209,7 @@ def issue(
         max_age=cookie_seconds,
         path="/",
     )
+    return csrf
 
 
 @router.post("/register", status_code=201, response_model=SafeUser)
@@ -288,14 +314,26 @@ def refresh(request: Request, response: Response, db: DB, auth: Auth) -> SafeUse
     return safe_user(request, auth[0])
 
 
-@router.post("/logout", status_code=204)
-def logout(request: Request, response: Response, db: DB) -> Response:
+class LogoutOptions(Strict):
+    browser: bool = False
+
+
+class BrowserLogout(Strict):
+    browser_logout_url: str
+
+
+@router.post("/logout", status_code=204, responses={200: {"model": BrowserLogout}})
+def logout(
+    request: Request, response: Response, db: DB, options: LogoutOptions | None = None
+) -> Response:
     # Local sign-out remains available when the identity provider is unavailable.
     # This narrowly scoped route still proves possession of the local session,
     # exact Origin and session-bound CSRF before revoking an active session.
     origin(request)
     response.status_code = 204
-    central_signed_out = not request.app.state.settings.identity_enabled
+    settings = request.app.state.settings
+    central_signed_out = not settings.identity_enabled
+    browser_logout_url = None
     session = db.scalar(
         select(AuthSession)
         .where(AuthSession.token_hash == digest(request.cookies.get("onesa_session", "")))
@@ -307,11 +345,30 @@ def logout(request: Request, response: Response, db: DB) -> Response:
             fail(403, "csrf_rejected", "Invalid CSRF token")
         session.revoked_at = now()
         db.commit()
-        if request.app.state.settings.identity_enabled:
+        if settings.identity_enabled:
             from app.shared_identity import sign_out
 
-            central_signed_out = sign_out(request, db, session)
-    if not central_signed_out:
+            binding = (
+                db.get(IdentitySession, session.id)
+                if options and options.browser and settings.identity_browser_logout_enabled
+                else None
+            )
+            if binding and binding.issuer == settings.identity_issuer:
+                query = urlencode(
+                    {
+                        "client_id": settings.identity_client_id,
+                        "post_logout_redirect_uri": settings.public_origin + "/",
+                    }
+                )
+                browser_logout_url = settings.identity_issuer + "oidc/logout?" + query
+            else:
+                central_signed_out = sign_out(request, db, session)
+    if browser_logout_url:
+        response = JSONResponse(
+            content=BrowserLogout(browser_logout_url=browser_logout_url).model_dump(),
+            headers={"Cache-Control": "private, no-store"},
+        )
+    elif not central_signed_out:
         response = JSONResponse(
             status_code=503,
             content={

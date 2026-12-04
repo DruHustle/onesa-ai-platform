@@ -78,7 +78,7 @@ test("shared sign-in observes the real account entry without requiring a native 
   page.getByLabel = () => assert.fail("Native credentials must not be required for shared entry");
   page.getByRole = (role, options) => {
     assert.equal(role, "button");
-    assert.equal(options.name, "Continue with Onesa");
+    assert.equal(options.name, "Sign in");
     return {waitFor: async () => {}};
   };
   assert.equal((await navigateInterface(page, origin, "/", {authentication: true, sharedIdentity: true})).status(), 200);

@@ -46,7 +46,7 @@ async function navigateInterface(
     if (landed.origin !== target.origin || landed.pathname !== target.pathname)
       throw Error("Interface route changed");
     const content = authentication
-      ? sharedIdentity ? page.getByRole("button", { name: "Continue with Onesa", exact: true }) : page.getByLabel("Email", { exact: true })
+      ? sharedIdentity ? page.getByRole("button", { name: "Sign in", exact: true }) : page.getByLabel("Email", { exact: true })
       : sharedIdentity && route === "/settings"
         ? page.getByRole("heading", { name: "Your Onesa account", exact: true, level: 2 })
       : profile.label
