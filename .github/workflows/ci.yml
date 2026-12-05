@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
     services:
       postgres:
         image: pgvector/pgvector:pg16@sha256:7b822b0aac60967beb1ea5e576b8602c94c300a157d187f385ae3e0da199b90a
@@ -115,7 +115,7 @@ jobs:
     needs:
     - changes
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
@@ -203,7 +203,7 @@ jobs:
     needs:
     - changes
   browser:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
@@ -290,7 +290,7 @@ jobs:
     needs:
     - changes
   documentation:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
@@ -400,7 +400,7 @@ jobs:
     needs:
     - changes
   containers:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
@@ -439,7 +439,7 @@ jobs:
     needs:
     - changes
   tls-acceptance:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
@@ -524,7 +524,7 @@ jobs:
     needs:
     - changes
   image-security:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -591,7 +591,7 @@ jobs:
       contents: read
   changes:
     if: (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (success())
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.paths.outputs.backend }}
@@ -624,7 +624,7 @@ jobs:
     - tls-acceptance
     - image-security
     if: always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (always())
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 5
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

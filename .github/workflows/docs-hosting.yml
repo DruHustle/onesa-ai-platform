@@ -8,7 +8,7 @@ jobs:
   documentation:
     name: docs-hosting
     if: github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 30
     env:
       ONESA_DOCS_SCOPE: public
