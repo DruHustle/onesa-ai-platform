@@ -246,6 +246,11 @@ jobs:
     - name: Fetch pinned fixture database with bounded registry-read recovery
       timeout-minutes: 4
       run: python3 scripts/ci/pull_image.py --database
+    - name: Start onesa-platform from empty volumes on a reused local runner
+      if: runner.environment == 'self-hosted'
+      run: |
+        docker ps -aq --filter label=com.docker.compose.project=onesa-platform | xargs -r docker rm -f
+        docker volume ls -q --filter label=com.docker.compose.project=onesa-platform | xargs -r docker volume rm -f
     - run: ONESA_INDUSTRIAL_DEMO_ENABLED=true ONESA_INDUSTRIAL_IMPORT_ENABLED=true ONESA_CHAT_PORT=3100 ONESA_PUBLIC_ORIGIN=http://localhost:3100 docker compose -f compose.yaml -f compose.twins-demo.yaml -f compose.cybersecurity-demo.yaml up --build --wait
     - run: npm --prefix onesa-ai-platform-frontend/apps/chat ci
     - name: Install application browsers and system dependencies
@@ -376,6 +381,11 @@ jobs:
     - name: Fetch pinned fixture database with bounded registry-read recovery
       timeout-minutes: 4
       run: python3 scripts/ci/pull_image.py --database
+    - name: Start onesa-platform from empty volumes on a reused local runner
+      if: runner.environment == 'self-hosted'
+      run: |
+        docker ps -aq --filter label=com.docker.compose.project=onesa-platform | xargs -r docker rm -f
+        docker volume ls -q --filter label=com.docker.compose.project=onesa-platform | xargs -r docker volume rm -f
     - run: ONESA_CHAT_PORT=3100 ONESA_PUBLIC_ORIGIN=http://localhost:3100 docker compose up --build --wait
     - run: node scripts/docs/capture.mjs
     - run: make docs-assets docs-public docs-internal docs-validate
@@ -427,6 +437,11 @@ jobs:
     - name: Fetch pinned fixture database with bounded registry-read recovery
       timeout-minutes: 4
       run: python3 scripts/ci/pull_image.py --database
+    - name: Start onesa-ci from empty volumes on a reused local runner
+      if: runner.environment == 'self-hosted'
+      run: |
+        docker ps -aq --filter label=com.docker.compose.project=onesa-ci | xargs -r docker rm -f
+        docker volume ls -q --filter label=com.docker.compose.project=onesa-ci | xargs -r docker volume rm -f
     - run: ONESA_MODEL_BACKEND=mock ONESA_PUBLIC_ORIGIN=http://localhost:3120 docker compose -p onesa-ci -f compose.yaml -f
         compose.staging.yaml up --wait --wait-timeout 180
     - run: curl --fail http://localhost:3120/ready
@@ -482,6 +497,11 @@ jobs:
     - run: python3 scripts/acceptance/bootstrap.py
     - name: Fetch pinned TLS proxy with bounded registry-read recovery
       run: python3 scripts/ci/pull_image.py
+    - name: Start onesa-acceptance-005 from empty volumes on a reused local runner
+      if: runner.environment == 'self-hosted'
+      run: |
+        docker ps -aq --filter label=com.docker.compose.project=onesa-acceptance-005 | xargs -r docker rm -f
+        docker volume ls -q --filter label=com.docker.compose.project=onesa-acceptance-005 | xargs -r docker volume rm -f
     - name: Build and start isolated TLS staging
       run: docker compose --env-file data/acceptance-005/staging.env -p onesa-acceptance-005 -f compose.yaml -f compose.production.yaml
         -f compose.acceptance.yaml up --build --wait --wait-timeout 240
