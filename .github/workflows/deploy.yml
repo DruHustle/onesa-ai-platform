@@ -54,7 +54,7 @@ jobs:
       STAGING_VERCEL_TOKEN: ${{ secrets.STAGING_VERCEL_TOKEN }}
   verify:
     name: deploy-qualification
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
@@ -102,7 +102,7 @@ jobs:
     - verify
     - backend
     if: ${{ always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (github.event.repository.private == false && ((always() && true && (always() && needs.verify.result == 'success' && (inputs.application == 'frontend' || (inputs.application == 'both' && needs.backend.result == 'success')))) && github.repository == 'DruHustle/onesa-ai-platform' && github.actor == 'DruHustle' && github.ref == 'refs/heads/main' && inputs.target == 'production')) }}
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -177,7 +177,7 @@ jobs:
     needs:
     - verify
     if: ${{ always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (github.event.repository.private == false && ((always() && true && (inputs.application == 'backend' || inputs.application == 'both') && needs.verify.result == 'success') && github.repository == 'DruHustle/onesa-ai-platform' && github.actor == 'DruHustle' && github.ref == 'refs/heads/main' && inputs.target == 'production')) }}
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
       RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
@@ -231,7 +231,7 @@ jobs:
     - verify
     - frontend
     - backend
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}

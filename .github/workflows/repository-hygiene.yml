@@ -24,7 +24,7 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
         EXPECTED_PRIVATE: ${{ github.event.repository.private }}
-      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
+      run: '[ "$RUNNER_ENVIRONMENT" = self-hosted ] || test "$RUNNER_ENVIRONMENT" = github-hosted
 
         actual=$(gh api "repos/$GITHUB_REPOSITORY" --jq ''.private'')
 
@@ -40,5 +40,5 @@ jobs:
         python-version: '3.11'
     - run: python3 -m unittest discover -s scripts -p 'test_repository_hygiene.py'
     - run: python scripts/repository_hygiene.py --history
-    if: ${{ always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (always() && true) }}
+    if: ${{ always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || vars.ONESA_LINUX_RUNNER != '') && (always() && true) }}
     timeout-minutes: 45

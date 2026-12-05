@@ -10,7 +10,7 @@ concurrency:
 jobs:
   build:
     if: ${{ always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (github.event.repository.private == false && (always() && true && github.repository == 'DruHustle/onesa-ai-platform' && github.actor == 'DruHustle' && github.ref == 'refs/heads/main')) }}
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}

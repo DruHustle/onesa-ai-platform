@@ -30,7 +30,7 @@ concurrency:
 jobs:
   production-defaults:
     if: (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (github.event.repository.private == false && github.repository == 'DruHustle/onesa-ai-platform' && github.actor == 'DruHustle' && github.triggering_actor == 'DruHustle' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && github.run_attempt == 1 && (inputs.production_defaults == true || inputs.production_startup == true))
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
     - name: Verify current source and successful CI before provider access
@@ -77,7 +77,7 @@ jobs:
         RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
       run: python3 scripts/production_startup.py
   inspect:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
