@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   backend:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: pgvector/pgvector:pg16@sha256:7b822b0aac60967beb1ea5e576b8602c94c300a157d187f385ae3e0da199b90a
@@ -41,7 +41,7 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
         EXPECTED_PRIVATE: ${{ github.event.repository.private }}
-      run: '[ "$RUNNER_ENVIRONMENT" != github-hosted ] || test "$RUNNER_ENVIRONMENT" = github-hosted
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
 
         actual=$(gh api "repos/$GITHUB_REPOSITORY" --jq ''.private'')
 
@@ -107,7 +107,7 @@ jobs:
     - run: .venv/bin/python -m pip_audit --timeout 60 -r onesa-ai-platform-backend/requirements.lock --disable-pip --no-deps
     - name: Audit locked backend development dependencies
       run: .venv/bin/python -m pip_audit --timeout 60 -r onesa-ai-platform-backend/requirements-dev.lock --disable-pip --no-deps
-    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || !!vars.ONESA_LINUX_RUNNER) && (needs.changes.result == 'success' && needs.changes.outputs.backend == 'true') }}
+    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (needs.changes.result == 'success' && needs.changes.outputs.backend == 'true') }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -115,13 +115,13 @@ jobs:
     needs:
     - changes
   frontend:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
         GH_TOKEN: ${{ github.token }}
         EXPECTED_PRIVATE: ${{ github.event.repository.private }}
-      run: '[ "$RUNNER_ENVIRONMENT" != github-hosted ] || test "$RUNNER_ENVIRONMENT" = github-hosted
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
 
         actual=$(gh api "repos/$GITHUB_REPOSITORY" --jq ''.private'')
 
@@ -192,7 +192,7 @@ jobs:
         PY
         python3 scripts/release/test_oracle_ai_frontend.py --prepare-cli-fixture "$fixture/workspaces"
         docker run --rm --network none --read-only --user "$(id -u):$(id -g)" --tmpfs /tmp --tmpfs "/private/transport:rw,mode=700,uid=$(id -u),gid=$(id -g)" --cap-drop ALL --security-opt no-new-privileges -v "$fixture:/private/creds:ro" -v "$fixture/workspaces:/fixture-workspaces:ro" -v "$PWD/scripts/release/oracle_vercel_transport_guard.cjs:/private/guard.cjs:ro" -v "$PWD/scripts/release:/tests:ro" --entrypoint node onesa-owner-cli-protocol:ci --test /tests/oracle_vercel_client_protocol.test.cjs /tests/oracle_npm_archive_cli.test.cjs
-    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || !!vars.ONESA_LINUX_RUNNER) && (needs.changes.result == 'success' && needs.changes.outputs.frontend == 'true') }}
+    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (needs.changes.result == 'success' && needs.changes.outputs.frontend == 'true') }}
     timeout-minutes: 45
     env:
       REVIEW_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -203,13 +203,13 @@ jobs:
     needs:
     - changes
   browser:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
+    runs-on: ubuntu-24.04
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
         GH_TOKEN: ${{ github.token }}
         EXPECTED_PRIVATE: ${{ github.event.repository.private }}
-      run: '[ "$RUNNER_ENVIRONMENT" != github-hosted ] || test "$RUNNER_ENVIRONMENT" = github-hosted
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
 
         actual=$(gh api "repos/$GITHUB_REPOSITORY" --jq ''.private'')
 
@@ -246,17 +246,12 @@ jobs:
     - name: Fetch pinned fixture database with bounded registry-read recovery
       timeout-minutes: 4
       run: python3 scripts/ci/pull_image.py --database
-    - name: Start onesa-platform from empty volumes on a reused local runner
-      if: runner.environment != 'github-hosted'
-      run: |
-        docker ps -aq --filter label=com.docker.compose.project=onesa-platform | xargs -r docker rm -f
-        docker volume ls -q --filter label=com.docker.compose.project=onesa-platform | xargs -r docker volume rm -f
     - run: ONESA_INDUSTRIAL_DEMO_ENABLED=true ONESA_INDUSTRIAL_IMPORT_ENABLED=true ONESA_CHAT_PORT=3100 ONESA_PUBLIC_ORIGIN=http://localhost:3100 docker compose -f compose.yaml -f compose.twins-demo.yaml -f compose.cybersecurity-demo.yaml up --build --wait
     - run: npm --prefix onesa-ai-platform-frontend/apps/chat ci
     - name: Install application browsers and system dependencies
       timeout-minutes: 10
       run: |
-        if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then sudo -n --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,GITHUB_REPOSITORY python3 scripts/ci/browser_dependencies.py; fi
+        sudo -n --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,GITHUB_REPOSITORY python3 scripts/ci/browser_dependencies.py
         cd onesa-ai-platform-frontend/apps/chat
         npx playwright install --with-deps chromium firefox webkit
     - run: ONESA_BROWSER_URL=http://localhost:3100 npm --prefix onesa-ai-platform-frontend/apps/chat run test:e2e -- --project=chromium --project=webkit
@@ -290,18 +285,18 @@ jobs:
         '
     - if: always()
       run: docker compose -f compose.yaml -f compose.twins-demo.yaml -f compose.cybersecurity-demo.yaml down
-    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || !!vars.ONESA_LINUX_RUNNER) && (needs.changes.result == 'success' && needs.changes.outputs.browser == 'true') }}
-    timeout-minutes: 75
+    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (needs.changes.result == 'success' && needs.changes.outputs.browser == 'true') }}
+    timeout-minutes: 45
     needs:
     - changes
   documentation:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
+    runs-on: ubuntu-24.04
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
         GH_TOKEN: ${{ github.token }}
         EXPECTED_PRIVATE: ${{ github.event.repository.private }}
-      run: '[ "$RUNNER_ENVIRONMENT" != github-hosted ] || test "$RUNNER_ENVIRONMENT" = github-hosted
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
 
         actual=$(gh api "repos/$GITHUB_REPOSITORY" --jq ''.private'')
 
@@ -371,7 +366,7 @@ jobs:
     - name: Install documentation browsers and system dependencies
       timeout-minutes: 10
       run: |
-        if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then sudo -n --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,GITHUB_REPOSITORY python3 scripts/ci/browser_dependencies.py; fi
+        sudo -n --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,GITHUB_REPOSITORY python3 scripts/ci/browser_dependencies.py
         cd onesa-ai-platform-frontend/apps/docs
         npx playwright install --with-deps chromium firefox webkit
     - run: npm --prefix onesa-ai-platform-frontend/apps/docs run test:security
@@ -381,11 +376,6 @@ jobs:
     - name: Fetch pinned fixture database with bounded registry-read recovery
       timeout-minutes: 4
       run: python3 scripts/ci/pull_image.py --database
-    - name: Start onesa-platform from empty volumes on a reused local runner
-      if: runner.environment != 'github-hosted'
-      run: |
-        docker ps -aq --filter label=com.docker.compose.project=onesa-platform | xargs -r docker rm -f
-        docker volume ls -q --filter label=com.docker.compose.project=onesa-platform | xargs -r docker volume rm -f
     - run: ONESA_CHAT_PORT=3100 ONESA_PUBLIC_ORIGIN=http://localhost:3100 docker compose up --build --wait
     - run: node scripts/docs/capture.mjs
     - run: make docs-assets docs-public docs-internal docs-validate
@@ -399,7 +389,7 @@ jobs:
     - run: make docs-release-check
     - if: always()
       run: docker compose down
-    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || !!vars.ONESA_LINUX_RUNNER) && (needs.changes.result == 'success' && needs.changes.outputs.documentation == 'true') }}
+    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (needs.changes.result == 'success' && needs.changes.outputs.documentation == 'true') }}
     timeout-minutes: 30
     env:
       REVIEW_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -410,13 +400,13 @@ jobs:
     needs:
     - changes
   containers:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
         GH_TOKEN: ${{ github.token }}
         EXPECTED_PRIVATE: ${{ github.event.repository.private }}
-      run: '[ "$RUNNER_ENVIRONMENT" != github-hosted ] || test "$RUNNER_ENVIRONMENT" = github-hosted
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
 
         actual=$(gh api "repos/$GITHUB_REPOSITORY" --jq ''.private'')
 
@@ -437,11 +427,6 @@ jobs:
     - name: Fetch pinned fixture database with bounded registry-read recovery
       timeout-minutes: 4
       run: python3 scripts/ci/pull_image.py --database
-    - name: Start onesa-ci from empty volumes on a reused local runner
-      if: runner.environment != 'github-hosted'
-      run: |
-        docker ps -aq --filter label=com.docker.compose.project=onesa-ci | xargs -r docker rm -f
-        docker volume ls -q --filter label=com.docker.compose.project=onesa-ci | xargs -r docker volume rm -f
     - run: ONESA_MODEL_BACKEND=mock ONESA_PUBLIC_ORIGIN=http://localhost:3120 docker compose -p onesa-ci -f compose.yaml -f
         compose.staging.yaml up --wait --wait-timeout 180
     - run: curl --fail http://localhost:3120/ready
@@ -449,18 +434,18 @@ jobs:
       run: python3 scripts/check_reference_delivery.py http://127.0.0.1:3120
     - if: always()
       run: docker compose -p onesa-ci -f compose.yaml -f compose.staging.yaml down
-    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || !!vars.ONESA_LINUX_RUNNER) && (needs.changes.result == 'success' && needs.changes.outputs.containers == 'true') }}
+    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (needs.changes.result == 'success' && needs.changes.outputs.containers == 'true') }}
     timeout-minutes: 45
     needs:
     - changes
   tls-acceptance:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
+    runs-on: ubuntu-24.04
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
         GH_TOKEN: ${{ github.token }}
         EXPECTED_PRIVATE: ${{ github.event.repository.private }}
-      run: '[ "$RUNNER_ENVIRONMENT" != github-hosted ] || test "$RUNNER_ENVIRONMENT" = github-hosted
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
 
         actual=$(gh api "repos/$GITHUB_REPOSITORY" --jq ''.private'')
 
@@ -497,11 +482,6 @@ jobs:
     - run: python3 scripts/acceptance/bootstrap.py
     - name: Fetch pinned TLS proxy with bounded registry-read recovery
       run: python3 scripts/ci/pull_image.py
-    - name: Start onesa-acceptance-005 from empty volumes on a reused local runner
-      if: runner.environment != 'github-hosted'
-      run: |
-        docker ps -aq --filter label=com.docker.compose.project=onesa-acceptance-005 | xargs -r docker rm -f
-        docker volume ls -q --filter label=com.docker.compose.project=onesa-acceptance-005 | xargs -r docker volume rm -f
     - name: Build and start isolated TLS staging
       run: docker compose --env-file data/acceptance-005/staging.env -p onesa-acceptance-005 -f compose.yaml -f compose.production.yaml
         -f compose.acceptance.yaml up --build --wait --wait-timeout 240
@@ -522,7 +502,7 @@ jobs:
     - name: Install application browsers and system dependencies
       timeout-minutes: 10
       run: |
-        if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then sudo -n --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,GITHUB_REPOSITORY python3 scripts/ci/browser_dependencies.py; fi
+        sudo -n --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_OS,GITHUB_REPOSITORY python3 scripts/ci/browser_dependencies.py
         cd onesa-ai-platform-frontend/apps/chat
         npx playwright install --with-deps chromium firefox webkit
     - run: ONESA_LOCAL_TLS_TEST=1 ONESA_BROWSER_URL=https://localhost:3443 npm --prefix onesa-ai-platform-frontend/apps/chat
@@ -548,12 +528,12 @@ jobs:
     - if: always() && hashFiles('data/acceptance-005/staging.env') != ''
       run: docker compose --env-file data/acceptance-005/staging.env -p onesa-acceptance-005 -f compose.yaml -f compose.production.yaml
         -f compose.acceptance.yaml down
-    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || !!vars.ONESA_LINUX_RUNNER) && (needs.changes.result == 'success' && needs.changes.outputs.tls == 'true') }}
+    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (needs.changes.result == 'success' && needs.changes.outputs.tls == 'true') }}
     timeout-minutes: 45
     needs:
     - changes
   image-security:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -566,7 +546,7 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
         EXPECTED_PRIVATE: ${{ github.event.repository.private }}
-      run: '[ "$RUNNER_ENVIRONMENT" != github-hosted ] || test "$RUNNER_ENVIRONMENT" = github-hosted
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
 
         actual=$(gh api "repos/$GITHUB_REPOSITORY" --jq ''.private'')
 
@@ -611,7 +591,7 @@ jobs:
         path: ${{ runner.temp }}/runtime/record.json
         retention-days: 7
         if-no-files-found: error
-    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || !!vars.ONESA_LINUX_RUNNER) && (needs.changes.result == 'success' && needs.changes.outputs.containers == 'true') }}
+    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (needs.changes.result == 'success' && needs.changes.outputs.containers == 'true') }}
     needs:
     - changes
   pipeline-security:
@@ -619,8 +599,8 @@ jobs:
     permissions:
       contents: read
   changes:
-    if: (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || !!vars.ONESA_LINUX_RUNNER) && (success())
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    if: (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (success())
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.paths.outputs.backend }}
@@ -652,8 +632,8 @@ jobs:
     - containers
     - tls-acceptance
     - image-security
-    if: always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || !!vars.ONESA_LINUX_RUNNER) && (always())
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    if: always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (always())
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

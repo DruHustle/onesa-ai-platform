@@ -286,6 +286,19 @@ class HostedOnlyRunnerRemovalTests(unittest.TestCase):
             if "runs-on:" in text:
                 self.assertIn("ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED", text)
 
+    def test_hosted_workflows_cannot_select_persistent_runner_or_bypass_assertion(self):
+        for name in ("ci.yml", "repository-hygiene.yml", "mobile-clients.yml"):
+            text = (ROOT / ".github/workflows" / name).read_text()
+            self.assertNotRegex(text, r"ONESA_(LINUX|MAC|ANDROID)_RUNNER")
+            self.assertNotIn("docker volume rm", text)
+            for label in re.findall(r"(?m)^    runs-on: (.+)$", text):
+                self.assertIn(label, ("ubuntu-latest", "ubuntu-24.04", "${{ matrix.os }}"))
+            if name != "mobile-clients.yml":
+                guards = re.findall(r"(?m)^      run: '([^\n]+)", text)
+                hosted = [guard for guard in guards if "RUNNER_ENVIRONMENT" in guard]
+                self.assertTrue(hosted, name)
+                self.assertTrue(all(guard == 'test "$RUNNER_ENVIRONMENT" = github-hosted' for guard in hosted), name)
+
     def test_hosted_budget_guard_allows_public_and_blocks_private_without_opt_in(self):
         ci = {
             "onesa-company-portal": "verify.yml",
