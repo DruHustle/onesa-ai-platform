@@ -19,11 +19,11 @@
     "@vercel/nft": {
       "glob": {
         ".": "14.0.7",
-        "minimatch": "11.0.8"
+        "minimatch": "11.0.10"
       }
     },
     "@vercel/python-analysis": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     },
     "path-to-regexp@8.3.0": "8.4.2",
     "path-to-regexp@6.1.0": "6.3.0",
@@ -38,6 +38,7 @@
     "@vercel/container": "$@vercel/container",
     "@vercel/fun": "$@vercel/fun",
     "cross-spawn": "7.1.2",
-    "ws": "8.23.1"
+    "ws": "8.23.1",
+    "minimatch-fixed": "npm:minimatch@11.0.10"
   }
 }
