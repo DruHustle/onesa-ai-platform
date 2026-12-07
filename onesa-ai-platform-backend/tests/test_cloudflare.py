@@ -25,7 +25,7 @@ from app.knowledge import version
 def settings(**changes):
     values = dict(
         model_backend="cloudflare",
-        model_name="@cf/qwen/qwen3-30b-a3b-fp8",
+        model_name="@cf/google/gemma-4-26b-a4b-it",
         model_base_url="https://api.cloudflare.com/client/v4/accounts/" + "a" * 32 + "/ai/v1",
         model_api_key=secrets.token_hex(24),
         embedding_backend="cloudflare",
@@ -55,6 +55,8 @@ def test_cloudflare_selection_catalog_and_native_stream():
         body = json.loads(request.content)
         assert body["model"] == config.model_name and body["stream"] is True
         assert body["max_tokens"] == 1024
+        # Hidden reasoning would spend free neurons without reaching the user.
+        assert body["chat_template_kwargs"] == {"enable_thinking": False}
         return httpx.Response(
             200,
             text=(
@@ -149,7 +151,11 @@ def test_provider_quota_failure_is_not_retried_or_replaced_by_mock():
             + "a" * 32
             + "/ai/v1"
         },
+        {"model_name": "@cf/qwen/qwen3-30b-a3b-fp8"},
+        {"model_name": "@cf/qwen/qwen3.8-27b"},
         {"model_name": "@cf/unreviewed/paid-model"},
+        {"cloudflare_daily_neuron_limit": 10001},
+        {"cloudflare_daily_neuron_limit": -1},
         {"model_api_key": ""},
         {"embedding_base_url": "https://localhost/ai"},
         {"embedding_api_key": ""},
@@ -223,3 +229,86 @@ def test_input_limits_reject_before_request():
     for texts in ([], ["text"] * 17, ["x" * 4001]):
         with pytest.raises(ValueError):
             embeddings(texts, settings(), transport=httpx.MockTransport(unexpected))
+
+
+def test_native_synchronous_json_is_not_accepted_as_a_completed_stream():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        assert json.loads(request.content)["stream"] is True
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "Synthetic answer"}, "finish_reason": "stop"}]
+            },
+        )
+
+    async def run():
+        client = CloudflareModelClient(settings(), httpx.MockTransport(handler))
+        chunks = []
+        with pytest.raises(InferenceError) as error:
+            async for chunk in client.stream([ModelMessage(role="user", content="Hi")]):
+                chunks.append(chunk)
+        assert error.value.reason == "stream_terminated_early"
+        assert chunks == []
+
+    asyncio.run(run())
+    assert len(calls) == 1
+
+
+def protected(**changes):
+    return settings(
+        environment="production",
+        secure_cookies=True,
+        public_origin="https://platform.example.test",
+        database_url="postgresql+psycopg://synthetic@127.0.0.1:1/unused_test",
+        metrics_token="m" * 32,
+        **changes,
+    )
+
+
+def test_protected_environment_without_ledger_refuses_before_any_provider_call():
+    def unexpected(request):
+        pytest.fail("An unmetered call must not reach Cloudflare")
+
+    config = protected()
+
+    async def run():
+        client = CloudflareModelClient(config, httpx.MockTransport(unexpected))
+        with pytest.raises(InferenceError) as error:
+            _ = [x async for x in client.stream([ModelMessage(role="user", content="Hi")])]
+        assert error.value.code == "model_budget"
+
+    asyncio.run(run())
+    with pytest.raises(ValueError):
+        embeddings(["Synthetic input"], config, transport=httpx.MockTransport(unexpected))
+
+
+def test_ledger_without_database_refuses_before_any_provider_call():
+    from app import provider_budget
+
+    def unexpected(request):
+        pytest.fail("An unmetered call must not reach Cloudflare")
+
+    config = settings()
+    provider_budget.attach(config, None)
+
+    async def run():
+        client = CloudflareModelClient(config, httpx.MockTransport(unexpected))
+        with pytest.raises(InferenceError) as error:
+            _ = [x async for x in client.stream([ModelMessage(role="user", content="Hi")])]
+        assert error.value.code == "model_budget"
+
+    asyncio.run(run())
+    with pytest.raises(ValueError):
+        embeddings(["Synthetic input"], config, transport=httpx.MockTransport(unexpected))
+
+
+def test_neuron_arithmetic_rounds_up_and_bounds_every_utf8_byte():
+    from app import provider_budget
+
+    assert provider_budget.milli_neurons(1, 9_091) == 10
+    assert provider_budget.milli_neurons(1_000_000, 27_273) == 27_273_000
+    assert provider_budget.token_ceiling(["ab", "é"]) == 2 + 2 + 2 * 16 + 64
+    assert provider_budget.FREE_DAILY_NEURONS == 10_000

@@ -69,6 +69,34 @@ application URL, account, token or package is required. They are not production 
 Optional MQTT credentials remain in separate private operator configuration/environment,
 outside browsers and this Settings inventory. See [Digital Twins](DIGITAL_TWINS.md).
 
+## Production hotfix: Gemma 4 and free-allocation ceiling — 2026-12-07
+
+Cloudflare removed `@cf/qwen/qwen3-30b-a3b-fp8` on 2026-11-20; requests now fail with
+HTTP `410` and error `5028`. The production hotfix branch is the running production
+source `048741966c4224cdcf099007ace67c8a503f39b5` plus only this change:
+
+- `ONESA_MODEL_BACKEND=cloudflare` accepts only `@cf/google/gemma-4-26b-a4b-it`; the
+  retired Qwen name fails validation. Embeddings are unchanged.
+- Cloudflare generation requests set `chat_template_kwargs.enable_thinking=false`, so
+  Gemma 4 answers directly instead of spending output tokens on hidden reasoning.
+- `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT` (default `8000`, accepted `0`–`10000`) is a
+  PostgreSQL-backed daily ceiling per Cloudflare account and UTC day, kept in the
+  existing `rate_buckets` table without a migration. Every generation and embedding
+  call reserves an upper bound first (one token per UTF-8 byte of input plus template
+  overhead, and the full output limit) at the published rates: Gemma 4 9,091/27,273
+  and Qwen3 embedding 1,075 neurons per million input/output tokens. A call that
+  would pass the ceiling is refused before it reaches Cloudflare. A completed
+  generation that reports usage is settled to that usage; a refused HTTP request is
+  released; every other outcome keeps the full reservation. Staging and production
+  refuse Cloudflare calls when the ledger is missing or the database is unavailable.
+
+Workers AI includes 10,000 neurons per account per UTC day on both Workers plans;
+only Workers Paid bills usage beyond it. The ledger counts this platform's calls
+only, so other consumers of the same account, such as the demo Worker's `AI`
+binding, share the remaining margin. On Workers Free, Cloudflare itself refuses
+usage past the allocation. Main already carries the Gemma 4 source transition; the
+ceiling and the thinking setting must be reconciled into `dev`.
+
 ## Current supported Cloudflare release profile — 2026-10-12
 
 The implemented model selectors include `ONESA_MODEL_BACKEND=cloudflare` and
@@ -232,6 +260,7 @@ concurrency fields to1 for bounded free staging as in `staging.env.example`.
 | `ONESA_KNOWLEDGE_USER_TEXT_BYTES` | `int`; ge=256000 | `16 * 1024 * 1024` | knowledge user text bytes; B field default/constraints |
 | `ONESA_KNOWLEDGE_GLOBAL_TEXT_BYTES` | `int`; ge=256000 | `256 * 1024 * 1024` | knowledge global text bytes; B field default/constraints |
 | `ONESA_GENERATION_TIMEOUT` | `float`; ge=1; le=120 | `60` | generation timeout; B field default/constraints |
+| `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT` | `int`; ge=0; le=10000 | `8000` | Daily Workers AI neuron ceiling per account (UTC day) inside the free allocation; `0` refuses all Cloudflare calls |
 | `ONESA_DOCUMENTATION_SOURCES_DIRECTORY` | `str`; no additional field constraint | `'/app/docs-sources'` | Private indexed source mount; required to enable scoped internal retrieval |
 | `ONESA_DOCUMENTATION_ENGINEERING_USER_IDS` | `list[str]`; no additional field constraint | `[]` | Private docs retrieval allowlist; approved real AI user IDs only |
 
