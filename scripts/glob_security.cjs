@@ -23,7 +23,7 @@ function callableConsumer(requireFrom, parent) {
     assert.equal(digest(fs.readFileSync(path.join(root, archive))), record.archive_sha256);
   }
   const adapter = createRequire(entry);
-  assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.8');
+  assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.10');
   assert.equal(consumer('minimatch'), adapter('minimatch-fixed').minimatch);
   return entry;
 }
