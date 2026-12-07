@@ -1,5 +1,14 @@
 # Documentation dependency security and compatibility
 
+## 7 December 2026 matcher update
+
+[GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) affects
+upstream minimatch 11.0.6 through 11.0.9. The scoped pins and the callable
+adapter's `minimatch-fixed` dependency now resolve upstream minimatch 11.0.10
+through npm overrides for Chat, Docs, the contract generator and both owner CLI
+runtimes. The release has the same dependencies, engines and BlueOak-1.0.0
+licence as 11.0.8. The adapter's packed source, archives and provenance are unchanged.
+
 ## 2 December 2026 dependency refresh
 
 The exact-source platform audits identified newly published advisories in the
