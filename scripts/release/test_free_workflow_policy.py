@@ -292,12 +292,20 @@ class HostedOnlyRunnerRemovalTests(unittest.TestCase):
             self.assertNotRegex(text, r"ONESA_(LINUX|MAC|ANDROID)_RUNNER")
             self.assertNotIn("docker volume rm", text)
             for label in re.findall(r"(?m)^    runs-on: (.+)$", text):
-                self.assertIn(label, ("ubuntu-latest", "ubuntu-24.04", "${{ matrix.os }}"))
+                self.assertIn(
+                    label, ("ubuntu-latest", "ubuntu-24.04", "${{ matrix.os }}")
+                )
             if name != "mobile-clients.yml":
                 guards = re.findall(r"(?m)^      run: '([^\n]+)", text)
                 hosted = [guard for guard in guards if "RUNNER_ENVIRONMENT" in guard]
                 self.assertTrue(hosted, name)
-                self.assertTrue(all(guard == 'test "$RUNNER_ENVIRONMENT" = github-hosted' for guard in hosted), name)
+                self.assertTrue(
+                    all(
+                        guard == 'test "$RUNNER_ENVIRONMENT" = github-hosted'
+                        for guard in hosted
+                    ),
+                    name,
+                )
 
     def test_hosted_budget_guard_allows_public_and_blocks_private_without_opt_in(self):
         ci = {
