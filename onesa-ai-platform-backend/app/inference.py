@@ -12,6 +12,7 @@ from typing import Any, Literal, Protocol
 import httpx
 from pydantic import BaseModel, Field
 
+from app import provider_budget
 from app.config import Settings
 
 FAILURE_REASONS = frozenset(
@@ -142,7 +143,7 @@ def observe_generation(stats: GenerationStats) -> Iterator[None]:
         active_stats.reset(token)
 
 
-def read_usage(value: Any) -> None:
+def read_usage(value: Any, observed: dict[str, int] | None = None) -> None:
     if value is None:
         return
     if not isinstance(value, dict):
@@ -158,6 +159,8 @@ def read_usage(value: Any) -> None:
                 raise InferenceError("invalid_inference_response")
             if stats is not None:
                 setattr(stats, attribute, count)
+            if observed is not None:
+                observed[key] = count
 
 
 MAX_MODEL_MESSAGE_CHARS = 32000
@@ -240,7 +243,13 @@ class OpenAIModelClient:
             "temperature": self.settings.model_temperature,
         }
 
-    async def stream(self, messages: Sequence[ModelMessage]) -> AsyncIterator[str]:
+    def stream(self, messages: Sequence[ModelMessage]) -> AsyncIterator[str]:
+        return self.provider_stream(messages)
+
+    async def provider_stream(
+        self, messages: Sequence[ModelMessage], observed: dict[str, int] | None = None
+    ) -> AsyncIterator[str]:
+        """Stream one provider call; `observed` receives its HTTP status and usage."""
         try:
             async with (
                 self.connection() as client,
@@ -250,6 +259,8 @@ class OpenAIModelClient:
                     json=self.completion_payload(messages),
                 ) as response,
             ):
+                if observed is not None:
+                    observed["status"] = response.status_code
                 if response.status_code == 404:
                     raise InferenceError("model_not_available")
                 response.raise_for_status()
@@ -274,7 +285,7 @@ class OpenAIModelClient:
                         ) from exc
                     if not isinstance(data, dict):
                         raise InferenceError("invalid_inference_response")
-                    read_usage(data.get("usage"))
+                    read_usage(data.get("usage"), observed)
                     if "error" in data:
                         error = data["error"]
                         raise InferenceError(
@@ -332,6 +343,62 @@ class VLLMModelClient(OpenAIModelClient):
 
 class CloudflareModelClient(OpenAIModelClient):
     """Workers AI native endpoint with strict text choices; no response coercion."""
+
+    def completion_payload(self, messages: Sequence[ModelMessage]) -> dict[str, Any]:
+        # Gemma 4 has a built-in thinking mode. Hidden reasoning would spend the
+        # output allowance and free neurons without reaching the user, so request
+        # direct answers, as Cloudflare's own Gemma 4 example does.
+        return super().completion_payload(messages) | {
+            "chat_template_kwargs": {"enable_thinking": False}
+        }
+
+    async def stream(self, messages: Sequence[ModelMessage]) -> AsyncIterator[str]:
+        """Admit each Workers AI call against the daily free-allocation ledger."""
+        try:
+            budget = provider_budget.current(self.settings)
+        except provider_budget.BudgetExhausted as exc:
+            raise InferenceError("model_budget") from exc
+        if budget is None:
+            async for part in self.provider_stream(messages):
+                yield part
+            return
+        rates = provider_budget.GENERATION_RATES.get(self.settings.model_name)
+        if rates is None:
+            raise InferenceError("model_budget")
+        ceiling = provider_budget.milli_neurons(
+            provider_budget.token_ceiling(m.content for m in messages), rates[0]
+        ) + provider_budget.milli_neurons(self.settings.model_max_output_tokens, rates[1])
+        try:
+            reservation = await asyncio.to_thread(
+                budget.reserve, self.settings.model_base_url, ceiling
+            )
+        except Exception as exc:  # An unavailable ledger cannot prove the call is free.
+            raise InferenceError("model_budget") from exc
+        observed: dict[str, int] = {}
+        try:
+            async for part in self.provider_stream(messages, observed):
+                yield part
+        except InferenceError:
+            # A refused request generated nothing; anything else keeps its reservation.
+            if observed.get("status", 0) >= 400:
+                await self.settle(budget, reservation, 0)
+            raise
+        if "prompt_tokens" in observed and "completion_tokens" in observed:
+            await self.settle(
+                budget,
+                reservation,
+                provider_budget.milli_neurons(observed["prompt_tokens"], rates[0])
+                + provider_budget.milli_neurons(observed["completion_tokens"], rates[1]),
+            )
+
+    @staticmethod
+    async def settle(
+        budget: provider_budget.NeuronBudget, reservation: provider_budget.Reservation, actual: int
+    ) -> None:
+        try:
+            await asyncio.to_thread(budget.settle, reservation, actual)
+        except Exception:
+            pass  # The full reservation remains counted, which is the safe direction.
 
     def completion_url(self) -> str:
         # Earlier provider responses on the compatible endpoint emitted numeric
