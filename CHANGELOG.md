@@ -6,6 +6,13 @@
 
 ## Unreleased
 
+- Reconcile the 2026-12-07 production hotfix: Cloudflare generation asks Gemma 4
+  for direct answers without hidden reasoning, and `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT`
+  (default 8000, at most 10000) caps this platform's Workers AI generation and
+  embedding calls per account and UTC day inside the free allocation. Calls past
+  the ceiling are refused with `model_budget`; staging and production refuse
+  Cloudflare calls without the ledger.
+
 - Raise the Alpine runtime BusyBox, shell and SSL client minimum to 1.37.0-r32
   for the CVE-2026-140044 fix; retain the full runtime vulnerability scan.
 

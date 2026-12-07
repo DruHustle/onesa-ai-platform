@@ -5,6 +5,7 @@ import math
 
 import httpx
 
+from app import provider_budget
 from app.config import Settings
 
 
@@ -20,6 +21,19 @@ def embeddings(
     body: dict[str, object] = {"queries" if query else "documents": texts}
     if query and config.embedding_query_instruction:
         body["instruction"] = config.embedding_query_instruction
+    # Admit the call against the daily free-allocation ledger. Embedding responses
+    # carry no usage to settle against, so the conservative reservation stands.
+    budget = provider_budget.current(config)
+    reservation = None
+    if budget is not None:
+        rate = provider_budget.EMBEDDING_RATES.get(config.embedding_name)
+        if rate is None:
+            raise provider_budget.BudgetExhausted
+        instruction = [config.embedding_query_instruction] if "instruction" in body else []
+        reservation = budget.reserve(
+            config.embedding_base_url,
+            provider_budget.milli_neurons(provider_budget.token_ceiling(texts + instruction), rate),
+        )
     with httpx.Client(
         timeout=httpx.Timeout(30, connect=3), trust_env=False, transport=transport
     ) as client:
@@ -29,6 +43,9 @@ def embeddings(
             headers={"Authorization": "Bearer " + config.embedding_api_key},
             json=body,
         ) as response:
+            if response.status_code >= 400 and budget is not None and reservation is not None:
+                # A refused request embedded nothing.
+                budget.settle(reservation, 0)
             response.raise_for_status()
             content = bytearray()
             for part in response.iter_bytes():
