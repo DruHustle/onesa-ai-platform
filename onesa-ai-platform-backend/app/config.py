@@ -3,11 +3,11 @@
 import ipaddress
 import os
 import re
-from typing import Literal, Self
+from typing import Any, Literal, Self
 from urllib.parse import urlsplit
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, PrivateAttr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ModelBackend = Literal["mock", "ollama", "vllm", "llamacpp", "cloudflare"]
@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     knowledge_user_text_bytes: int = Field(default=16 * 1024 * 1024, ge=256000)
     knowledge_global_text_bytes: int = Field(default=256 * 1024 * 1024, ge=256000)
     generation_timeout: float = Field(default=60, ge=1, le=120)
+    # Workers AI includes 10,000 neurons per account per UTC day on every Workers plan
+    # and bills more only on Workers Paid. The ceiling cannot be configured above it.
+    cloudflare_daily_neuron_limit: int = Field(default=8000, ge=0, le=10000)
     model_base_url: str = ""
     model_api_key: str = ""
     embedding_backend: Literal["lexical", "http", "cloudflare"] = "lexical"
@@ -93,6 +96,8 @@ class Settings(BaseSettings):
     consumer_inference_enabled: bool = False
 
     loopback_tls_acceptance: bool = False
+    # Runtime ledger attached by the application factory; never configuration.
+    _neuron_budget: Any = PrivateAttr(default=None)
 
     @property
     def local_credentials_allowed(self) -> bool:

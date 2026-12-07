@@ -31,6 +31,7 @@ from app import (
     industrial,
     knowledge,
     observability,
+    provider_budget,
     release_identity,
     travel,
     twins,
@@ -45,6 +46,8 @@ def create_app(settings: Settings | None = None, client: ModelClient | None = No
     config = settings or Settings()
     model_client = client or build_model_client(config)
     engine = make_engine(config.database_url) if config.database_url else None
+    if "cloudflare" in {config.model_backend, config.embedding_backend}:
+        provider_budget.attach(config, engine)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:

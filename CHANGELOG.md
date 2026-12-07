@@ -6,6 +6,13 @@
 
 ## Unreleased
 
+- Reconcile the 2026-12-07 production hotfix: Cloudflare generation asks Gemma 4
+  for direct answers without hidden reasoning, and `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT`
+  (default 8000, at most 10000) caps this platform's Workers AI generation and
+  embedding calls per account and UTC day inside the free allocation. Calls past
+  the ceiling are refused with `model_budget`; staging and production refuse
+  Cloudflare calls without the ledger.
+
 - AI web and installed apps return to their own sign-in flow after shared user or administrator registration. The browser keeps the original AI page locally.
 
 - Add an opt-in Auth0 OIDC client for AI web and the AI API, preserving stable application-user bindings, scoped permissions, short token expiry and offline public-key validation.
