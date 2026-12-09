@@ -1,6 +1,6 @@
 # Onesa AI Platform mobile
 
-Install Node 24, then run `npm ci --ignore-scripts`, `npm test` and `npm run prebuild`. Use `npm run android` with the Android SDK or `npm run ios` on macOS with Xcode. The Android and iOS targets use the pinned Expo template. Product build 0.1.0 (1) uses application ID `eu.onesa.aiplatform`.
+Install Node 24, then run `npm ci --ignore-scripts`, `npm test` and `npm run prebuild`. The `overrides` in `package.json` hold Expo's build tooling at glob 14.0.7 and minimatch 11.0.10, the first releases without the glob and minimatch advisories reported against SDK 57. `@expo/fingerprint` still declares minimatch 10. Remove an override once Expo's own range reaches a patched release and `npm audit` stays clean without it. Use `npm run android` with the Android SDK or `npm run ios` on macOS with Xcode. The Android and iOS targets use the pinned Expo template. Product build 0.1.0 (1) uses application ID `eu.onesa.aiplatform`.
 
 The app opens `https://auth.onesa.eu/authorize` in the system browser. Enable the managed Identity configuration in this product backend. Register its existing HTTPS callback with the provider. A mobile start retains the confidential PKCE verifier at the backend and stores a separate HttpOnly transaction cookie in the app HTTP client. The HTTPS callback forwards only the code and state to `onesaai://account/callback`. The app redeems once in its original cookie jar and uses the product session, role checks and resource ownership for subsequent requests. An interrupted sign-in can be restarted.
 
