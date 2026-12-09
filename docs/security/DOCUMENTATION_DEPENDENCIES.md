@@ -9,6 +9,16 @@ through npm overrides for Chat, Docs, the contract generator and both owner CLI
 runtimes. The release has the same dependencies, engines and BlueOak-1.0.0
 licence as 11.0.8. The adapter's packed source, archives and provenance are unchanged.
 
+## 4 December 2026 release pins
+
+The 4 December security release moved Docs to webpack-dev-server 6.1.0, with
+overrides for cross-spawn 7.1.2, Terser 5.51.4, ws 7.5.14 and ws 8.23.1. It reached
+`dev` through the 9 December reconciliation of `main`. webpack-dev-server 6 no
+longer installs SockJS or faye-websocket, so the 2 December websocket-driver 0.8.3
+override and its echo tests are retired. A Docs security test now fails if that
+chain returns to the lock. The owner release tools use glob 14.0.7. The callable
+adapter keeps its 2 December archive and provenance.
+
 ## 2 December 2026 dependency refresh
 
 The exact-source platform audits identified newly published advisories in the

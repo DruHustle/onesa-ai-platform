@@ -102,6 +102,20 @@ class RepositoryHygieneTests(unittest.TestCase):
             ),
         )
 
+    def test_historical_bedrock_fixture_is_scoped_to_its_complete_assignment(self):
+        path = "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py"
+        fixture = b'TOKEN = "fixture-only-ergo-token"\n'
+        self.assertEqual(secrets(fixture, path), [])
+
+        for label, name, data in (
+            ("other path", "app/config.py", fixture),
+            ("changed value", path, fixture.replace(b"ergo-token", b"ergo-token-tail")),
+            ("modified line", path, fixture.rstrip() + b" # other assignment\n"),
+            ("another value", path, fixture + b'TOKEN = "unapprovedValue81726354"\n'),
+        ):
+            with self.subTest(label=label):
+                self.assertIn("credential-assignment", secrets(data, name))
+
     def test_explicit_replacement_prefixes_remain_ignored(self):
         for value in (
             b"replace-with-a-provider-key",

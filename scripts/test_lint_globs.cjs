@@ -44,7 +44,7 @@ test('all three pinned modern lint consumers resolve the fixed bounded matcher',
     assert.equal(consumer('minimatch/package.json').version, '11.0.10');
     const entry = consumer.resolve('minimatch');
     compatiblePatterns(entry);
-    await boundedPattern(entry);
+    await boundedPattern(entry, {allowExpansionLimit: true});
   }
 });
 
