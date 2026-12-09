@@ -58,7 +58,7 @@ test('every affected transitive consumer uses the reviewed local fixes',()=>{
 test('GHSA-g3hv-75wg-m249: installed Docs matchers bound amplification and preserve reviewed syntax',async()=>{
  const legacy=callableConsumer(docsRequire,'serve-handler');
  const swagger=createRequire(docsRequire.resolve('@swagger-api/apidom-reference'));
- assert.equal(swagger('minimatch/package.json').version,'11.0.8');
+ assert.equal(swagger('minimatch/package.json').version,'11.0.10');
  for(const entry of [legacy,swagger.resolve('minimatch')]){
   compatiblePatterns(entry);
   await boundedPattern(entry, {allowExpansionLimit: true});
