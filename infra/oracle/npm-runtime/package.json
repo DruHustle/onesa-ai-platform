@@ -7,7 +7,7 @@
     "ini": "^7.0.0",
     "tar": "8.0.5",
     "diff": "^8.0.2",
-    "glob": "14.0.6",
+    "glob": "14.0.7",
     "nopt": "^10.0.1",
     "read": "^6.0.0",
     "ssri": "^14.0.0",
@@ -82,7 +82,7 @@
     "node-gyp": "$node-gyp",
     "libnpmdiff": "$libnpmdiff",
     "tar": "$tar",
-    "npm-packlist": "11.3.0",
-    "ignore-walk": "9.0.0"
+    "npm-packlist": "11.3.2",
+    "ignore-walk": "9.0.1"
   }
 }

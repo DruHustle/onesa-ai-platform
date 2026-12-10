@@ -59,9 +59,13 @@
     "@swagger-api/apidom-reference": {
       "minimatch": "11.0.10"
     },
-    "websocket-driver@^0.7.4": "0.8.3",
     "picomatch": "file:vendor/onesa-picomatch-redos-2.3.3-onesa.1",
+    "cross-spawn": "7.1.2",
     "dompurify": "3.5.1",
+    "terser": "5.51.4",
+    "webpack-dev-server": "6.1.0",
+    "ws@^7": "7.5.14",
+    "ws@^8": "8.23.1",
     "minimatch-fixed": "npm:minimatch@11.0.10"
   },
   "engines": {
