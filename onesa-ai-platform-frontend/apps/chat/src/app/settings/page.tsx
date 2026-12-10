@@ -1,12 +1,19 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import FeatureShell from "../../components/feature-shell";
 import { api, type SafeUser, type SessionList } from "../../lib/api";
 import { useOnesaIdentity } from "../../components/onesa-sign-in";
+import RequireSession from "../../components/require-session";
+import { useLocale } from "../../lib/i18n";
 
 export default function Settings() {
+  return <RequireSession title="Account settings" destination="/settings"><AccountSettings/></RequireSession>;
+}
+
+function AccountSettings() {
   const identityMethod = useOnesaIdentity();
+  const { locale } = useLocale();
+  const when = (value: string) => new Date(value).toLocaleString(locale === "de" ? "de-DE" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
   const [user, setUser] = useState<SafeUser | null>(null);
   const [sessions, setSessions] = useState<SessionList | null>(null);
   const [error, setError] = useState("");
@@ -137,7 +144,7 @@ export default function Settings() {
       </p>
       {error && (
         <p role="alert" className="error">
-          {error} <Link href="/">Return to Chat to sign in.</Link>
+          {error}
         </p>
       )}
       <p role="status" aria-live="polite">
@@ -231,8 +238,8 @@ export default function Settings() {
                   {sessions.items.map((session) => (
                     <li key={session.id}>
                       {session.current ? "This browser" : "Other session"}:
-                      signed in {new Date(session.created_at).toLocaleString()};
-                      expires {new Date(session.expires_at).toLocaleString()}.
+                      signed in {when(session.created_at)};
+                      expires {when(session.expires_at)}.
                     </li>
                   ))}
                 </ul>
@@ -302,7 +309,7 @@ export default function Settings() {
               Type DELETE MY ACCOUNT to confirm
               <input name="confirmation" required autoComplete="off" />
             </label>
-            <button disabled={busy}>{user.identity_mode === "onesa" ? "Delete AI workspace data permanently" : "Delete my account permanently"}</button>
+            <button className="danger" disabled={busy}>{user.identity_mode === "onesa" ? "Delete AI workspace data permanently" : "Delete my account permanently"}</button>
           </form>
         </>
       )}

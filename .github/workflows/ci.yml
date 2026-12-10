@@ -149,6 +149,8 @@ jobs:
       run: node --test scripts/test_lint_globs.cjs
     - name: Validate the application-owned viewer contract and fixtures
       run: node --test scripts/twins/viewer-contract.test.mjs scripts/twins/inspection.test.mjs scripts/twins/mechanical.test.mjs scripts/release/oracle_twin_backup_crypto.test.mjs scripts/release/oracle_vercel_transport_guard.test.cjs
+    - name: Verify chat failure wording and streamed error codes
+      run: node --test onesa-ai-platform-frontend/packages/api-client/sse.test.mjs onesa-ai-platform-frontend/apps/chat/src/lib/chat-failure.test.mjs
     - run: 'cd onesa-ai-platform-frontend/apps/chat
 
         python3 ../../../scripts/ci/analyze.py eslint -- node_modules/.bin/eslint --format json .
