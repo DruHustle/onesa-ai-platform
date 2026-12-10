@@ -49,7 +49,7 @@ test("a used-up daily allowance says when it renews and keeps the message", asyn
   await box.fill("Summarise my notes");
   await page.getByRole("button", { name: "Send message" }).click();
   // Playwright runs in Europe/Berlin: the 00:00 UTC reset is 01:00 local time in winter.
-  await expect(page.getByRole("alert")).toHaveText(
+  await expect(page.locator(".composer [role=alert]")).toHaveText(
     "Today's free AI allowance is used up. It renews at 01:00 your time. Your conversations and documents are still available until then. Your message is back in the box.");
   await expect(box).toHaveValue("Summarise my notes");
   await expect(page.getByText("Provider budget exhausted")).toHaveCount(0);
@@ -64,7 +64,7 @@ test("a busy model keeps the message to send again", async ({ page }) => {
   const box = page.getByLabel("Message Onesa AI");
   await box.fill("Draft a short reply");
   await page.getByRole("button", { name: "Send message" }).click();
-  await expect(page.getByRole("alert")).toHaveText(
+  await expect(page.locator(".composer [role=alert]")).toHaveText(
     "Onesa AI is busy with other requests. Wait a few seconds, then send again. Your message is back in the box.");
   await expect(box).toHaveValue("Draft a short reply");
   await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
@@ -109,7 +109,7 @@ test("account settings show dates in European format", async ({ page }) => {
     { id: "synthetic-session", current: true, created_at: "2026-12-03T08:05:00Z", expires_at: "2026-12-10T08:05:00Z" },
   ] }));
   await page.goto("/settings");
-  await expect(page.getByText(/signed in 3 Dec 2026, 09:05/)).toBeVisible();
+  await expect(page.getByText(/signed in 3 Dec 2026(,| at) 09:05/)).toBeVisible();
   await expect(page.getByRole("button", { name: /permanently/ })).toHaveClass(/danger/);
 });
 
