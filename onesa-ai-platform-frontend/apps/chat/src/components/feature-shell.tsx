@@ -30,8 +30,8 @@ export default function FeatureShell({
     >
       <header>
         <div className="feature-brand-row">
-          <Link href="/" className="brand">
-            Onesa <span>AI Platform</span>
+          <Link href="/" className="brand" aria-label="Onesa AI Platform home">
+            onesa <span>AI Platform</span>
           </Link>
           <button
             ref={optionsToggle}

@@ -727,3 +727,10 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .onesa-shared-signin .signin-secondary a { color: inherit; }
 /* Voice notices stay readable: muted colour at full opacity meets text contrast. */
 .onesa-voice-notice { opacity: 1; color: var(--muted); }
+
+/* Shared Onesa wordmark (as on onesa.eu and robot.onesa.eu): "onesa" with the product
+   name small and boxed beside it, on one line, in the text colour. */
+.brand { display: inline-flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; font-family: Arial, Helvetica, sans-serif; font-size: 1.8rem; font-weight: 700; letter-spacing: -.07em; line-height: 1; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.brand span, .auth-card .brand span, .feature-shell .brand span { flex-shrink: 0; padding: 5px; border: 1px solid currentColor; color: inherit; font-size: .6rem; font-weight: 700; letter-spacing: .12em; line-height: 1; text-transform: uppercase; }
+a.brand { min-height: 44px; }
+.not-found .brand { justify-self: center; margin: 0; color: var(--ink); }
