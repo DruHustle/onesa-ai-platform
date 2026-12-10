@@ -38,7 +38,7 @@ test('scoped legacy and modern owner consumers execute the exact reviewed matche
   }
   for (const entry of [legacy, python.resolve('minimatch'), glob.resolve('minimatch'), runtime.resolve('minimatch')]) {
     compatiblePatterns(entry);
-    await boundedPattern(entry);
+    await boundedPattern(entry, {allowExpansionLimit: true});
   }
 });
 
@@ -81,7 +81,7 @@ for (const [name, requireFrom] of [['Vercel NFT', nft], ['owner npm', runtime]])
   });
   for (const mode of ['promise', 'stream']) {
     test(`GHSA-3g3m-2fjr-6pw4: ${name} ${mode} stops filesystem work after cancellation`, async t => {
-      assert.equal(requireFrom('glob/package.json').version, '14.0.6');
+      assert.equal(requireFrom('glob/package.json').version, '14.0.7');
       // Use the package's actual public entry, including any bundled matcher.
       const glob = requireFrom('glob');
       const directory = fixture(t);

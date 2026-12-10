@@ -18,7 +18,7 @@
     },
     "@vercel/nft": {
       "glob": {
-        ".": "14.0.6",
+        ".": "14.0.7",
         "minimatch": "11.0.10"
       }
     },
@@ -37,6 +37,8 @@
     "@mapbox/node-pre-gyp": "$@mapbox/node-pre-gyp",
     "@vercel/container": "$@vercel/container",
     "@vercel/fun": "$@vercel/fun",
+    "cross-spawn": "7.1.2",
+    "ws": "8.23.1",
     "minimatch-fixed": "npm:minimatch@11.0.10"
   }
 }

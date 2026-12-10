@@ -486,8 +486,17 @@ jobs:
       run: docker compose --env-file data/acceptance-005/staging.env -p onesa-acceptance-005 -f compose.yaml -f compose.production.yaml
         -f compose.acceptance.yaml up --build --wait --wait-timeout 240
     - name: Export only the public test CA
-      run: docker compose --env-file data/acceptance-005/staging.env -p onesa-acceptance-005 -f compose.yaml -f compose.production.yaml
-        -f compose.acceptance.yaml cp proxy:/data/caddy/pki/authorities/local/root.crt data/acceptance-005/staging-ca.crt
+      # Caddy creates its local CA shortly after start; on fresh volumes allow it up to two minutes.
+      run: |
+        for attempt in $(seq 1 60); do
+          if docker compose --env-file data/acceptance-005/staging.env -p onesa-acceptance-005 -f compose.yaml -f compose.production.yaml \
+            -f compose.acceptance.yaml cp proxy:/data/caddy/pki/authorities/local/root.crt data/acceptance-005/staging-ca.crt 2>/dev/null; then
+            exit 0
+          fi
+          sleep 2
+        done
+        echo '::error::Caddy did not create its local test CA'
+        exit 1
     - run: .venv/bin/python scripts/acceptance/tls_security.py
     - run: npm --prefix onesa-ai-platform-frontend/apps/chat ci
     - name: Install application browsers and system dependencies
