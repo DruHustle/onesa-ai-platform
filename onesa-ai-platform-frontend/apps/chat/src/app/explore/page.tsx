@@ -9,8 +9,8 @@ const registrationPath = "https://account.onesa.eu/register?product=ai&platform=
 const features = [
   {
     path: signInPath,
-    en: ["Chat", "Ask questions, draft text and pick up saved conversations. Use the microphone and spoken playback where your browser supports them.", "A draft agenda turns three project updates into discussion topics."],
-    de: ["Chat", "Stellen Sie Fragen, entwerfen Sie Texte und setzen Sie gespeicherte Gespräche fort. Mikrofon und Sprachausgabe hängen vom Browser ab.", "Aus drei Projektmeldungen entsteht ein Entwurf für die Tagesordnung."],
+    en: ["Chat", "Ask questions, draft text and pick up saved conversations. Have answers read aloud where your browser supports it.", "A draft agenda turns three project updates into discussion topics."],
+    de: ["Chat", "Stellen Sie Fragen, entwerfen Sie Texte und setzen Sie gespeicherte Gespräche fort. Antworten lassen Sie sich vorlesen, sofern Ihr Browser das unterstützt.", "Aus drei Projektmeldungen entsteht ein Entwurf für die Tagesordnung."],
   },
   {
     path: "/knowledge",
@@ -70,7 +70,7 @@ export default function ProductOverview() {
                 <h3>{title}</h3>
                 <p>{description}</p>
                 <details>
-                  <summary>{german ? "Fiktives Beispiel" : "Synthetic example"}</summary>
+                  <summary>{german ? "Beispiel" : "Example"}</summary>
                   <p>{example}</p>
                 </details>
                 <a href={feature.path}>{german ? `${title} öffnen` : `Open ${title}`}</a>

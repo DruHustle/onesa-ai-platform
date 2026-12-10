@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { describeChatFailure, localResetTime, nextAllowanceReset } from "./chat-failure.ts";
+
+const evening = new Date("2026-12-10T22:30:00Z");
+
+test("the daily allowance renews at the next 00:00 UTC", () => {
+  assert.equal(nextAllowanceReset(evening).toISOString(), "2026-12-11T00:00:00.000Z");
+  assert.equal(nextAllowanceReset(new Date("2026-12-31T00:00:00Z")).toISOString(), "2027-01-01T00:00:00.000Z");
+  assert.equal(localResetTime(evening, "Europe/Berlin"), "01:00");
+  assert.equal(localResetTime(new Date("2026-07-01T09:00:00Z"), "Europe/Berlin"), "02:00");
+});
+
+test("a used-up daily allowance in the stream names the reset time and keeps the draft", () => {
+  const failure = describeChatFailure({ status: 0, code: "model_budget", accepted: true }, evening, "Europe/Berlin");
+  assert.match(failure.message, /Today's free AI allowance is used up\. It renews at 01:00 your time\./);
+  assert.equal(failure.restoreDraft, true);
+});
+
+test("refusals before the run started are explained and keep the draft", () => {
+  const perMinute = describeChatFailure({ status: 429, code: "model_budget", accepted: false });
+  assert.match(perMinute.message, /Wait about a minute/);
+  const busy = describeChatFailure({ status: 429, code: "model_capacity", accepted: false });
+  assert.match(busy.message, /busy with other requests/);
+  const offline = describeChatFailure({ status: 0, code: "network", accepted: false, network: true });
+  assert.match(offline.message, /could not be reached/);
+  for (const failure of [perMinute, busy, offline]) assert.equal(failure.restoreDraft, true);
+});
+
+test("Stop is not an error and does not put the sent text back", () => {
+  assert.deepEqual(describeChatFailure({ status: 0, code: "aborted", accepted: true, stopped: true }),
+    { message: "Generation stopped.", restoreDraft: false });
+});
+
+test("unknown and generic failures never leak raw backend wording", () => {
+  for (const code of ["generation_failed", "inference_unavailable", "something_new"]) {
+    const failure = describeChatFailure({ status: 0, code, accepted: true });
+    assert.equal(failure.message, "The answer was interrupted. Send your message again to retry.");
+  }
+  assert.match(describeChatFailure({ status: 0, code: "inference_timeout", accepted: true }).message, /took too long/);
+  assert.match(describeChatFailure({ status: 401, code: "unauthorized", accepted: false }).message, /session ended/);
+});

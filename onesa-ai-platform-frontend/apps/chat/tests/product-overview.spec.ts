@@ -15,7 +15,7 @@ test("the product overview requires no workspace API and opens the chosen featur
   await expect(page.getByRole("link", { name: "Create account" })).toHaveAttribute(
     "href", "https://account.onesa.eu/register?product=ai&platform=web&audience=user",
   );
-  await page.getByText("Synthetic example", { exact: true }).first().click();
+  await page.getByText("Example", { exact: true }).first().click();
   await expect(page.getByText("A draft agenda turns three project updates into discussion topics.")).toBeVisible();
   await page.getByLabel("Interface language").selectOption("de");
   await expect(page.getByRole("heading", { name: "Funktionen" })).toBeVisible();

@@ -23,10 +23,20 @@ type RecognitionWindow = Window & {
 
 const subscribeBrowserCapability = () => () => {};
 const unavailableOnServer = () => false;
+type PolicyDocument = Document & {
+  permissionsPolicy?: {allowsFeature(feature: string): boolean};
+  featurePolicy?: {allowsFeature(feature: string): boolean};
+};
+/** False only when this page's own Permissions-Policy is known to block the microphone. */
+function microphoneAllowed() {
+  const policy = (document as PolicyDocument).permissionsPolicy || (document as PolicyDocument).featurePolicy;
+  try { return policy ? policy.allowsFeature("microphone") : true; }
+  catch { return true; }
+}
 function canTranscribe() {
   if (typeof window === "undefined") return false;
   const browser = window as RecognitionWindow;
-  return Boolean(browser.SpeechRecognition || browser.webkitSpeechRecognition);
+  return Boolean(browser.SpeechRecognition || browser.webkitSpeechRecognition) && microphoneAllowed();
 }
 function canSpeak() {
   return typeof window !== "undefined" &&
@@ -121,16 +131,19 @@ export function SpeechDictation({
       setNotice("Unable to start dictation. Check browser microphone permissions.");
     }
   }
+  // A control that can only fail is worse than none: offer dictation only where it can work.
+  if (!supported && !listening) return null;
   return (
-    <span className="onesa-voice-control">
-      <button type="button" disabled={disabled || (!supported && !listening)}
+    <span className="onesa-voice-control onesa-dictation">
+      <button type="button" disabled={disabled}
         aria-label={listening ? "Stop dictation" : "Dictate message"}
         aria-pressed={listening}
+        aria-describedby="dictation-notice"
         onClick={listening ? stop : start}>
         {listening ? "Stop mic" : "🎙 Dictate"}
       </button>
-      <span className="onesa-voice-notice" role="status" aria-live="polite">
-        {notice || (!supported ? "Dictation not supported in this browser." : "Browser speech recognition may send audio to the browser provider.")}
+      <span id="dictation-notice" className="onesa-voice-notice" role="status" aria-live="polite">
+        {notice || (listening ? "" : "Your browser may send audio to its speech provider.")}
       </span>
     </span>
   );
@@ -209,32 +222,37 @@ export function SpeechReader({text, language}: {text: string; language: string})
     window.speechSynthesis.resume();
     setStatus("playing");
   }
+  if (!supported) return null;
   return (
-    <div className="onesa-voice-control" aria-label="AI response speech">
-      <button type="button" disabled={!supported} onClick={play}
+    <div className="onesa-voice-control onesa-reader" role="group" aria-label="AI response speech">
+      <button type="button" onClick={play}
         aria-label={status === "idle" ? "Listen to AI response" : "Replay AI response"}>
         {status === "idle" ? "▶ Listen" : "↻ Replay"}
       </button>
       {status === "playing" && <button type="button" onClick={pause} aria-label="Pause speech">Pause</button>}
       {status === "paused" && <button type="button" onClick={resume} aria-label="Resume speech">Resume</button>}
       {status !== "idle" && <button type="button" onClick={stop} aria-label="Stop speech">Stop</button>}
-      <label>Speed
-        <select aria-label="Voice speed" value={rate} onChange={e => setRate(Number(e.target.value))}>
-          <option value="0.75">0.75×</option>
-          <option value="1">1×</option>
-          <option value="1.25">1.25×</option>
-          <option value="1.5">1.5×</option>
-        </select>
-      </label>
-      {voices.length > 0 && <label>Voice
-        <select aria-label="Voice selection" value={voiceId} onChange={e => setVoiceId(e.target.value)}>
-          <option value="">Browser default</option>
-          {voices.map(voice => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name}</option>)}
-        </select>
-      </label>}
-      <span className="onesa-voice-notice" role="status" aria-live="polite">
-        {error || (!supported ? "Voice output unavailable." : "Synthetic browser voice · availability depends on device.")}
-      </span>
+      <details className="voice-options">
+        <summary>Voice options</summary>
+        <div>
+          <label>Speed
+            <select aria-label="Voice speed" value={rate} onChange={e => setRate(Number(e.target.value))}>
+              <option value="0.75">0.75×</option>
+              <option value="1">1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+            </select>
+          </label>
+          {voices.length > 0 && <label>Voice
+            <select aria-label="Voice selection" value={voiceId} onChange={e => setVoiceId(e.target.value)}>
+              <option value="">Browser default</option>
+              {voices.map(voice => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name}</option>)}
+            </select>
+          </label>}
+          <span className="onesa-voice-notice">Synthetic browser voice. Availability depends on your device.</span>
+        </div>
+      </details>
+      <span className="onesa-voice-notice" role="status" aria-live="polite">{error}</span>
     </div>
   );
 }
