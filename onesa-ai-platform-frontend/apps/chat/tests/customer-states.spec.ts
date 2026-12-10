@@ -121,3 +121,24 @@ test("an unknown address keeps people inside the product", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Product overview" })).toHaveAttribute("href", "/explore");
   expect(await accessibilityViolations(page)).toEqual([]);
 });
+
+test("the Onesa wordmark shows onesa with a small boxed product name on one line", async ({ page }) => {
+  for (const route of ["/this-page-does-not-exist", "/settings"]) {
+    await page.goto(route);
+    const brand = page.locator(".brand").first();
+    await expect(brand).toHaveText(/^onesa\s*AI Platform$/);
+    const shape = await brand.evaluate(element => {
+      const product = element.querySelector("span")!;
+      const outer = element.getBoundingClientRect(), inner = product.getBoundingClientRect();
+      const style = getComputedStyle(product);
+      return {
+        weight: getComputedStyle(element).fontWeight,
+        border: style.borderTopWidth + " " + style.borderTopStyle,
+        transform: style.textTransform,
+        smaller: parseFloat(style.fontSize) < parseFloat(getComputedStyle(element).fontSize) / 2,
+        oneLine: inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 && inner.left > outer.left,
+      };
+    });
+    expect(shape).toEqual({ weight: "700", border: "1px solid", transform: "uppercase", smaller: true, oneLine: true });
+  }
+});

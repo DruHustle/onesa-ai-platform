@@ -11,7 +11,7 @@ export default async function NotFound() {
   const german = (preference || process.env.ONESA_UI_LOCALE) === "de";
   return (
     <main className="not-found">
-      <p className="brand">Onesa <span>AI Platform</span></p>
+      <p className="brand">onesa <span>AI Platform</span></p>
       <h1>{german ? "Diese Seite gibt es nicht" : "This page does not exist"}</h1>
       <p>{german
         ? "Die Adresse ist falsch oder die Seite wurde verschoben. Ihre Unterhaltungen und Dokumente sind davon nicht betroffen."
