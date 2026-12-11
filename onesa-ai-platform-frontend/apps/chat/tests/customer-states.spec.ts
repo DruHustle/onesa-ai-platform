@@ -122,23 +122,53 @@ test("an unknown address keeps people inside the product", async ({ page }) => {
   expect(await accessibilityViolations(page)).toEqual([]);
 });
 
-test("the Onesa wordmark shows onesa with a small boxed product name on one line", async ({ page }) => {
-  for (const route of ["/this-page-does-not-exist", "/settings"]) {
-    await page.goto(route);
-    const brand = page.locator(".brand").first();
-    await expect(brand).toHaveText(/^onesa\s*AI Platform$/);
-    const shape = await brand.evaluate(element => {
-      const product = element.querySelector("span")!;
-      const outer = element.getBoundingClientRect(), inner = product.getBoundingClientRect();
-      const style = getComputedStyle(product);
-      return {
-        weight: getComputedStyle(element).fontWeight,
-        border: style.borderTopWidth + " " + style.borderTopStyle,
-        transform: style.textTransform,
-        smaller: parseFloat(style.fontSize) < parseFloat(getComputedStyle(element).fontSize) / 2,
-        oneLine: inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 && inner.left > outer.left,
-      };
-    });
-    expect(shape).toEqual({ weight: "700", border: "1px solid", transform: "uppercase", smaller: true, oneLine: true });
-  }
-});
+for (const [width, scheme, textZoom] of [[1280, "light", 1], [320, "light", 1], [320, "dark", 1], [320, "light", 2], [1280, "dark", 2]] as const)
+  test(`the Onesa lockup follows the brand standard at ${width}px, ${scheme}, ${textZoom * 100}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const route of ["/this-page-does-not-exist", "/settings"]) {
+      await page.goto(route);
+      if (textZoom !== 1) await page.evaluate(zoom => { document.documentElement.style.fontSize = `${zoom * 100}%`; }, textZoom);
+      const lockup = page.getByRole("img", { name: "Onesa AI Platform", exact: true }).first();
+      await expect(lockup).toBeVisible();
+      await expect.poll(() => lockup.locator("img").evaluate(mark => (mark as HTMLImageElement).complete && (mark as HTMLImageElement).naturalWidth > 0)).toBe(true);
+      const shape = await lockup.evaluate(element => {
+        const word = element.querySelector<HTMLElement>(".onesa-lockup-word")!;
+        const product = element.querySelector<HTMLElement>(".onesa-lockup-product")!;
+        const mark = element.querySelector<HTMLImageElement>(".onesa-lockup-mark")!;
+        const size = (node: Element) => parseFloat(getComputedStyle(node).fontSize);
+        // Arial/Helvetica descend about 0.21em below the baseline inside their inline box.
+        const baseline = (node: Element) => node.getBoundingClientRect().bottom - 0.21 * size(node);
+        const channel = (value: string) => value.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+        const luminance = (value: string) => {
+          const [r, g, b] = channel(value).map(c => c / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        let surface: Element | null = element, background = "";
+        while (surface) {
+          const color = getComputedStyle(surface).backgroundColor;
+          if (color && !/rgba\(.*,\s*0\)$/.test(color) && color !== "transparent") { background = color; break; }
+          surface = surface.parentElement;
+        }
+        if (!background) background = matchMedia("(prefers-color-scheme: dark)").matches ? "rgb(11, 21, 35)" : "rgb(255, 255, 255)";
+        const [light, dark] = [luminance(getComputedStyle(product).color), luminance(background)].sort((a, b) => b - a);
+        const box = element.getBoundingClientRect();
+        return {
+          hiddenParts: element.querySelector(".onesa-lockup-text")!.getAttribute("aria-hidden"),
+          markLoaded: mark.complete && mark.naturalWidth > 0 && mark.getAttribute("alt") === "",
+          wordText: word.textContent, productText: product.textContent,
+          wordWeight: Number(getComputedStyle(word).fontWeight) >= 700,
+          ratio: Math.round(size(product) / size(word) * 100) / 100,
+          productWeight: getComputedStyle(product).fontWeight,
+          sameBaseline: Math.abs(baseline(word) - baseline(product)) <= 2,
+          oneLine: box.height < size(word) * 1.6,
+          fits: box.left >= 0 && box.right <= innerWidth + 1,
+          contrast: (light + 0.05) / (dark + 0.05) >= 4.5,
+        };
+      });
+      expect(shape).toEqual({
+        hiddenParts: "true", markLoaded: true, wordText: "onesa", productText: "ai platform",
+        wordWeight: true, ratio: 0.42, productWeight: "400", sameBaseline: true, oneLine: true, fits: true, contrast: true,
+      });
+    }
+  });

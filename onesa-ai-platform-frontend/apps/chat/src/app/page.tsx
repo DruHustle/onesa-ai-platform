@@ -26,6 +26,7 @@ import { call, csrf, api, ApiError } from "../lib/api";
 import Link from "next/link";
 import { LanguageSelect, useLocale } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
+import OnesaLockup from "../components/onesa-lockup";
 const providers: Record<string, string> = {
   cloudflare: "Cloudflare Workers AI", ollama: "Ollama", vllm: "vLLM", llamacpp: "llama.cpp", mock: "mock",
 };
@@ -415,13 +416,13 @@ export default function Chat() {
   }
   if (!user && (!identityMethod || identityMethod.unavailable))
     return <main className="auth-shell"><section className="auth-card">
-      <div className="brand">onesa <span>AI Platform</span></div>
+      <div className="brand"><OnesaLockup/></div>
       <h1>{locale === "de" ? "Dein Onesa-Arbeitsbereich" : "Your Onesa workspace"}</h1>
       <IdentityEntryStatus method={identityMethod}/><LanguageSelect/>
     </section></main>;
   if (!user && identityMethod?.enabled)
     return <main className="auth-shell"><section className="auth-card">
-      <div className="brand">onesa <span>AI Platform</span></div>
+      <div className="brand"><OnesaLockup/></div>
       <h1>{locale === "de" ? "Ein Konto. Dein Onesa-Arbeitsbereich." : "One account. Your Onesa workspace."}</h1>
       <p className="auth-lede">{locale === "de"
         ? "Chat, eigene Dokumente und geführte Aufgaben in einem geschützten KI-Arbeitsbereich."
@@ -435,7 +436,7 @@ export default function Chat() {
       <main className="auth-shell">
         <section className="auth-card">
           <div className="brand">
-            onesa <span>AI Platform</span>
+            <OnesaLockup/>
           </div>
           <h1>{signup ? copy.createTitle : copy.welcome}</h1>
           <p>{locale==='de'?'Gespräche führen, eigenes Wissen nutzen und Aufgaben mit geführten Werkzeugen bearbeiten. Onesa AI Platform ist unser geschützter KI-Arbeitsbereich.':'Talk through ideas, use your own knowledge and work with guided tools. Onesa AI Platform is our protected AI workspace.'}</p>
@@ -525,7 +526,7 @@ export default function Chat() {
           </button>
         )}
         <div className="brand">
-          onesa <span>AI Platform</span>
+          <OnesaLockup/>
         </div>
         <nav className="feature-nav" aria-label="AI workspace">
           <Link href="/" aria-current="page">{copy.chat}</Link>
