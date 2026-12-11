@@ -26,7 +26,7 @@ const english = {
   newConversation: "＋ New conversation",
   signOut: "Sign out",
   language: "Interface language",
-  workspace: "ONESA WORKSPACE",
+  workspace: "IDEAS INTO ACTION",
 };
 const german: typeof english = {
   chat: "Chat",
@@ -52,7 +52,7 @@ const german: typeof english = {
   newConversation: "＋ Neues Gespräch",
   signOut: "Abmelden",
   language: "Sprache der Oberfläche",
-  workspace: "ONESA ARBEITSBEREICH",
+  workspace: "AUS IDEEN WIRD WIRKUNG",
 };
 export const catalogs = { en: english, de: german };
 export type Locale = keyof typeof catalogs;

@@ -18,7 +18,7 @@ test("the product overview requires no workspace API and opens the chosen featur
   await page.getByText("Example", { exact: true }).first().click();
   await expect(page.getByText("A draft agenda turns three project updates into discussion topics.")).toBeVisible();
   await page.getByLabel("Interface language").selectOption("de");
-  await expect(page.getByRole("heading", { name: "Funktionen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Alles, um größer zu denken" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Chat öffnen" })).toHaveAttribute("href", "/?sign-in=1");
   expect(initialApiCalls).toEqual([]);
   await page.unroute("**/api/**");

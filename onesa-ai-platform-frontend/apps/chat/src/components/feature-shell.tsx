@@ -101,7 +101,7 @@ export default function FeatureShell({
         </div>
       </header>
       <section lang={contentLang}>
-        <p className="eyebrow">Onesa AI Platform · {copy.workspace}</p>
+        <p className="eyebrow">{copy.workspace}</p>
         <h1>{title}</h1>
         <ProductionWorkspaceCue />
         {!title.toLowerCase().includes("settings") &&

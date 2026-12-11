@@ -423,10 +423,10 @@ export default function Chat() {
   if (!user && identityMethod?.enabled)
     return <main className="auth-shell"><section className="auth-card">
       <div className="brand"><OnesaLockup/></div>
-      <h1>{locale === "de" ? "Ein Konto. Dein Onesa-Arbeitsbereich." : "One account. Your Onesa workspace."}</h1>
+      <h1>{locale === "de" ? "Gemeinsam weiterdenken." : "Think it through, together."}</h1>
       <p className="auth-lede">{locale === "de"
-        ? "Chat, eigene Dokumente und geführte Aufgaben in einem geschützten KI-Arbeitsbereich."
-        : "Chat, your own documents and guided tasks in one private AI workspace."}</p>
+        ? "Fragen Sie frei, nutzen Sie Ihre eigenen Dokumente und machen Sie aus Plänen Ergebnisse – in Ihrem eigenen geschützten Arbeitsbereich."
+        : "Ask freely, draw on your own documents and turn plans into finished work, in a private workspace of your own."}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <OnesaSignIn method={identityMethod} preserveDraft={hasWorkspace} onAuthenticated={acceptUser}/>
       <LanguageSelect/>
@@ -439,7 +439,7 @@ export default function Chat() {
             <OnesaLockup/>
           </div>
           <h1>{signup ? copy.createTitle : copy.welcome}</h1>
-          <p>{locale==='de'?'Gespräche führen, eigenes Wissen nutzen und Aufgaben mit geführten Werkzeugen bearbeiten. Onesa AI Platform ist unser geschützter KI-Arbeitsbereich.':'Talk through ideas, use your own knowledge and work with guided tools. Onesa AI Platform is our protected AI workspace.'}</p>
+          <p>{locale==='de'?'Ideen durchsprechen, eigenes Wissen einsetzen und geführten Werkzeugen die Fleißarbeit überlassen – in einem geschützten KI-Arbeitsbereich.':'Talk ideas through, put your own knowledge to work and let guided tools take on the legwork, in a protected AI workspace.'}</p>
           <p>{signup?(locale==='de'?'Die Registrierung hängt von der Freigabe dieser Umgebung ab. Wenn eine Einladung erforderlich ist, verwenden Sie Ihren privaten Einladungslink.':'Registration depends on this environment’s access policy. If an invitation is required, use your private invitation link.'):(locale==='de'?'Mit Ihrem bestehenden Plattformkonto anmelden. Ein Plattformkonto gewährt keinen Administrator-, Engineering- oder Robot-Zugriff.':'Sign in with your existing platform account. A platform account does not grant administrator, engineering or Robot access.')}</p>
           <nav className="auth-orientation" aria-label={locale==='de'?'Plattform kennenlernen':'Learn about the platform'}><a href={documentationUrls.public+'/docs/public/ai-platform'}>{locale==='de'?'Produkt und Funktionen':'Product and capabilities'}</a><a href={documentationUrls.public+'/docs/public/quickstart'}>{locale==='de'?'Entwickler-Schnellstart':'Developer quickstart'}</a></nav>
           {(checking || identityMethod?.pending) && <p role="status">{copy.opening}</p>}
@@ -643,14 +643,14 @@ export default function Chat() {
         }}>
           {!messages.length && partial === null && (
             <div className="welcome">
-              <p className="eyebrow">YOUR AI WORKSPACE</p>
+              <p className="eyebrow">{locale === "de" ? "BEREIT, WENN SIE ES SIND" : "READY WHEN YOU ARE"}</p>
               <h2>
-                What would you like
+                {locale === "de" ? "Jede große Idee" : "Every great idea"}
                 <br />
-                to explore?
+                {locale === "de" ? "beginnt mit einer Frage." : "starts with a question."}
               </h2>
               <p>
-                {locale==='de'?'Beginnen Sie mit einer Frage. Für Antworten aus eigenen Dokumenten fügen Sie zunächst unter Knowledge eine Quelle hinzu.':'Start with a question. For answers based on your documents, add a source in Knowledge first.'}
+                {locale==='de'?'Fragen Sie einfach los. Für Antworten aus eigenen Dokumenten fügen Sie zunächst unter Knowledge eine Quelle hinzu.':'Ask anything to begin. For answers based on your documents, add a source in Knowledge first.'}
               </p>
               <p><Link href="/knowledge">{locale==='de'?'Eigene Wissensquelle hinzufügen':'Add your first knowledge source'}</Link>{' · '}<a href={documentationUrls.public+'/docs/public/applications'}>{locale==='de'?'Anwendungsleitfaden lesen':'Read the application guide'}</a></p>
               <div className="suggestions">

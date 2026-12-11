@@ -52,8 +52,8 @@ export default function ProductOverview() {
       <header className={styles.header}>
         <h1>Onesa AI Platform</h1>
         <p>{german
-          ? "Ein geschützter KI-Arbeitsbereich für Gespräche, Dokumente und Aufgaben."
-          : "A private AI workspace for conversations, documents and tasks."}</p>
+          ? "Ihre Fragen, Ihr Wissen, Ihr nächster Schritt – in einem geschützten KI-Arbeitsbereich."
+          : "Your questions, your knowledge, your next move, in one private AI workspace."}</p>
         <div className={styles.actions}>
           <a className={styles.primary} href={signInPath}>{copy.signIn}</a>
           <a href={registrationPath}>{copy.create}</a>
@@ -61,7 +61,7 @@ export default function ProductOverview() {
         </div>
       </header>
       <section aria-labelledby="overview-features">
-        <h2 id="overview-features">{german ? "Funktionen" : "Features"}</h2>
+        <h2 id="overview-features">{german ? "Alles, um größer zu denken" : "Everything you need to think bigger"}</h2>
         <ul className={styles.features}>
           {features.map(feature => {
             const [title, description, example] = feature[locale];
