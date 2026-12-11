@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: { default: "Chat | Onesa AI Platform", template: "%s | Onesa AI Platform" },
   robots: { index: false, follow: false },
   description:
-    "Onesa AI Platform: think it through in Chat, draw on your own Knowledge, and let Agents and Travel planning carry your ideas further.",
+    "Onesa AI Platform: ask anything, answer from your own documents and turn plans into action, in one private workspace.",
   icons: {
     icon: [{url: "/brand/icons/v1/onesa-ai.svg", type: "image/svg+xml", sizes: "any"}],
     shortcut: "/favicon.ico",

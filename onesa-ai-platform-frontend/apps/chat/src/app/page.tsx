@@ -425,8 +425,8 @@ export default function Chat() {
       <div className="brand"><OnesaLockup/></div>
       <h1>{locale === "de" ? "Gemeinsam weiterdenken." : "Think it through, together."}</h1>
       <p className="auth-lede">{locale === "de"
-        ? "Fragen Sie frei, nutzen Sie Ihre eigenen Dokumente und machen Sie aus Plänen Ergebnisse – in Ihrem eigenen geschützten Arbeitsbereich."
-        : "Ask freely, draw on your own documents and turn plans into finished work, in a private workspace of your own."}</p>
+        ? "Chat, Dokumente und Aufgaben an einem geschützten Ort."
+        : "Chat, documents and tasks in one private place."}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <OnesaSignIn method={identityMethod} preserveDraft={hasWorkspace} onAuthenticated={acceptUser}/>
       <LanguageSelect/>
@@ -439,7 +439,7 @@ export default function Chat() {
             <OnesaLockup/>
           </div>
           <h1>{signup ? copy.createTitle : copy.welcome}</h1>
-          <p>{locale==='de'?'Ideen durchsprechen, eigenes Wissen einsetzen und geführten Werkzeugen die Fleißarbeit überlassen – in einem geschützten KI-Arbeitsbereich.':'Talk ideas through, put your own knowledge to work and let guided tools take on the legwork, in a protected AI workspace.'}</p>
+          <p>{locale==='de'?'Ideen, Wissen und geführte Werkzeuge an einem geschützten Ort.':'Ideas, knowledge and guided tools in one protected place.'}</p>
           <p>{signup?(locale==='de'?'Die Registrierung hängt von der Freigabe dieser Umgebung ab. Wenn eine Einladung erforderlich ist, verwenden Sie Ihren privaten Einladungslink.':'Registration depends on this environment’s access policy. If an invitation is required, use your private invitation link.'):(locale==='de'?'Mit Ihrem bestehenden Plattformkonto anmelden. Ein Plattformkonto gewährt keinen Administrator-, Engineering- oder Robot-Zugriff.':'Sign in with your existing platform account. A platform account does not grant administrator, engineering or Robot access.')}</p>
           <nav className="auth-orientation" aria-label={locale==='de'?'Plattform kennenlernen':'Learn about the platform'}><a href={documentationUrls.public+'/docs/public/ai-platform'}>{locale==='de'?'Produkt und Funktionen':'Product and capabilities'}</a><a href={documentationUrls.public+'/docs/public/quickstart'}>{locale==='de'?'Entwickler-Schnellstart':'Developer quickstart'}</a></nav>
           {(checking || identityMethod?.pending) && <p role="status">{copy.opening}</p>}
@@ -645,12 +645,12 @@ export default function Chat() {
             <div className="welcome">
               <p className="eyebrow">{locale === "de" ? "BEREIT, WENN SIE ES SIND" : "READY WHEN YOU ARE"}</p>
               <h2>
-                {locale === "de" ? "Jede große Idee" : "Every great idea"}
+                {locale === "de" ? "Große Ideen beginnen" : "Great ideas start"}
                 <br />
-                {locale === "de" ? "beginnt mit einer Frage." : "starts with a question."}
+                {locale === "de" ? "mit Fragen." : "with questions."}
               </h2>
               <p>
-                {locale==='de'?'Fragen Sie einfach los. Für Antworten aus eigenen Dokumenten fügen Sie zunächst unter Knowledge eine Quelle hinzu.':'Ask anything to begin. For answers based on your documents, add a source in Knowledge first.'}
+                {locale==='de'?'Fragen Sie einfach los. Für Antworten aus Ihren Dateien fügen Sie unter Knowledge Dokumente hinzu.':'Ask anything. For answers from your own files, add documents in Knowledge.'}
               </p>
               <p><Link href="/knowledge">{locale==='de'?'Eigene Wissensquelle hinzufügen':'Add your first knowledge source'}</Link>{' · '}<a href={documentationUrls.public+'/docs/public/applications'}>{locale==='de'?'Anwendungsleitfaden lesen':'Read the application guide'}</a></p>
               <div className="suggestions">
