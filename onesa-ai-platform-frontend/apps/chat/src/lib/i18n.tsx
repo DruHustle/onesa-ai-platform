@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useState } from "react";
 
 const english = {
   chat: "Chat",
@@ -85,6 +85,18 @@ export function LocaleProvider({
   );
 }
 export const useLocale = () => useContext(Context);
+/**
+ * Keeps English and German side by side at each call site, so they change together:
+ * `const t = useText(); t("Delete", "Löschen")`. German uses the formal "Sie".
+ */
+export function useText() {
+  const { locale } = useLocale();
+  return useCallback((en: string, de: string) => (locale === "de" ? de : en), [locale]);
+}
+/** Dates and times in the reader's language, always day-month-year and 24-hour. */
+export function dateLocale(locale: Locale) {
+  return locale === "de" ? "de-DE" : "en-GB";
+}
 export function LanguageSelect() {
   const { locale, copy, changeLocale } = useLocale();
   return (
@@ -95,7 +107,7 @@ export function LanguageSelect() {
         onChange={(e) => changeLocale(e.target.value as Locale)}
       >
         <option value="en">English</option>
-        <option value="de">Deutsch (navigation / Anmeldung)</option>
+        <option value="de">Deutsch</option>
       </select>
     </label>
   );

@@ -70,9 +70,9 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
     void Promise.resolve().then(() => {
       if (!active) return;
       setLinking(state === "link_required");
-      if (state === "cancelled") setError(de ? "Anmeldung abgebrochen. Du kannst es erneut versuchen." : "Sign-in was cancelled. You can try again.");
+      if (state === "cancelled") setError(de ? "Anmeldung abgebrochen. Sie können es erneut versuchen." : "Sign-in was cancelled. You can try again.");
       if (state === "unavailable") setError(de ? "Die Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen." : "Sign-in could not finish. Please try again.");
-      if (state === "access_required") setError(de ? "Dein Konto hat noch keinen Zugriff auf AI Platform. Bitte deinen Administrator um Zugriff." : "Your account does not have AI Platform access yet. Ask your administrator to grant access.");
+      if (state === "access_required") setError(de ? "Ihr Konto hat noch keinen Zugriff auf AI Platform. Bitten Sie Ihre Administration um Zugriff." : "Your account does not have AI Platform access yet. Ask your administrator to grant access.");
     });
     return () => { active = false; if (timer.current) clearInterval(timer.current); };
   }, [de]);
@@ -102,7 +102,7 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
           if (Date.now() > deadline) {
             if (timer.current) clearInterval(timer.current);
             pending.current = false; setBusy(false);
-            setError(de ? "Die Anmeldung ist noch nicht bestätigt. Dein Entwurf bleibt erhalten." : "Sign-in has not been confirmed. Your draft is still here.");
+            setError(de ? "Die Anmeldung ist noch nicht bestätigt. Ihr Entwurf bleibt erhalten." : "Sign-in has not been confirmed. Your draft is still here.");
             return;
           }
           if (polling) return;
@@ -146,14 +146,14 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
   return <div className="onesa-shared-signin">
     {linking ? <form onSubmit={link}>
       <h2>{de ? "Bisheriges AI-Konto verbinden" : "Connect your existing AI account"}</h2>
-      <p>{de ? "Bestätige dein bisheriges AI-Passwort einmalig. Deine Gespräche und Dateien bleiben deinem Konto zugeordnet." : "Confirm your existing AI password once. Your conversations and files stay with your account."}</p>
+      <p>{de ? "Bestätigen Sie Ihr bisheriges AI-Passwort einmalig. Ihre Gespräche und Dateien bleiben Ihrem Konto zugeordnet." : "Confirm your existing AI password once. Your conversations and files stay with your account."}</p>
       <label>{de ? "E-Mail" : "Email"}<input name="email" type="email" autoComplete="username" required disabled={busy}/></label>
       <label>{de ? "Bisheriges AI-Passwort" : "Existing AI password"}<input name="password" type="password" autoComplete="current-password" required disabled={busy}/></label>
       <button className="send" disabled={busy || method.pending}>{busy ? (de ? "Wird verbunden…" : "Connecting…") : (de ? "Konto verbinden" : "Connect account")}</button>
     </form> : <button className="send" type="button" onClick={start} disabled={busy || method.pending}>
       {busy ? (de ? "Anmeldung wird bestätigt…" : "Waiting for sign-in…") : (de ? "Anmelden" : "Sign in")}
     </button>}
-    {busy && preserveDraft && <p role="status">{de ? "Schließe die Anmeldung im neuen Fenster ab. Dein Entwurf bleibt hier erhalten." : "Finish signing in in the new window. Your draft stays here."}</p>}
+    {busy && preserveDraft && <p role="status">{de ? "Schließen Sie die Anmeldung im neuen Fenster ab. Ihr Entwurf bleibt hier erhalten." : "Finish signing in in the new window. Your draft stays here."}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     <p className="signin-register">{de ? "Neu bei Onesa? " : "New to Onesa? "}<a href={registration.href + "&audience=user"} onClick={rememberPage}>{de ? "Registrieren" : "Sign up"}</a></p>
     <p className="signin-secondary">

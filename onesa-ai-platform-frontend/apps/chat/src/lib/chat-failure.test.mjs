@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeAllowance, describeChatFailure, localResetTime, nextAllowanceReset } from "./chat-failure.ts";
+import { describeAllowance, describeChatFailure, draftRestoredNote, localResetTime, nextAllowanceReset } from "./chat-failure.ts";
 
 const evening = new Date("2026-12-10T22:30:00Z");
 
@@ -55,4 +55,25 @@ test("the allowance wording follows the API's coarse state and renews at local t
   const usedUp = describeAllowance({ state: "used_up", resets_at }, "Africa/Harare");
   assert.equal(usedUp.level, "used_up");
   assert.match(usedUp.detail, /^Today's free AI allowance is used up\. It renews at 02:00 your time\./);
+});
+
+test("failures and the allowance read in formal German, with the same reset time", () => {
+  const evening = new Date("2026-12-10T22:30:00Z");
+  assert.equal(
+    describeChatFailure({ status: 0, code: "model_budget", accepted: true }, evening, "Europe/Berlin", "de").message,
+    "Das kostenlose KI-Kontingent für heute ist aufgebraucht. Es erneuert sich um 01:00 Uhr Ihrer Zeit. Ihre Gespräche und Dokumente bleiben bis dahin verfügbar.");
+  assert.equal(describeChatFailure({ status: 0, code: "anything", accepted: true }, evening, undefined, "de").message,
+    "Die Antwort wurde unterbrochen. Senden Sie Ihre Nachricht erneut.");
+  assert.equal(describeChatFailure({ status: 0, code: "x", accepted: false, stopped: true }, evening, undefined, "de").message,
+    "Antwort angehalten.");
+  assert.equal(draftRestoredNote("de"), " Ihre Nachricht steht wieder im Eingabefeld.");
+  assert.deepEqual(describeAllowance({ state: "low", resets_at: "2026-12-11T00:00:00Z" }, "Europe/Berlin", "de"), {
+    level: "low",
+    summary: "Heute fast aufgebraucht",
+    detail: "Das kostenlose KI-Kontingent für heute ist fast aufgebraucht. Es erneuert sich um 01:00 Uhr Ihrer Zeit.",
+  });
+  // German wording uses the formal "Sie" and never informal forms.
+  const all = ["model_budget", "model_capacity", "inference_timeout", "request_too_large", "session_expired", "other"]
+    .map(code => describeChatFailure({ status: 0, code, accepted: false }, evening, undefined, "de").message).join(" ");
+  assert.doesNotMatch(all, /\b(du|dich|dein|deine)\b/i);
 });
