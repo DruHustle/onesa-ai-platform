@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app import provider_budget
 from app.auth import DB, Auth, eligible
 from app.conversations import idle, owned
 from app.errors import fail
@@ -28,7 +29,7 @@ from app.inference import (
 )
 from app.knowledge import Search, retrieve
 from app.models import AuthSession, Conversation, InferenceRun, Message, User, now
-from app.responses import ModelList, ModelOut
+from app.responses import Allowance, ModelList, ModelOut
 from app.schemas import ChatRequest
 
 router = APIRouter(prefix="/api/v1", tags=["chat"])
@@ -139,6 +140,13 @@ def release(
 @router.get("/models", response_model=ModelList)
 def models(request: Request, auth: Auth) -> dict[str, Any]:
     return {"items": [model_metadata(request.app.state.settings)]}
+
+
+@router.get("/usage", response_model=Allowance)
+def usage(request: Request, auth: Auth) -> dict[str, Any]:
+    """Signed-in people can see whether today's shared free allowance is running low."""
+    state, resets_at = provider_budget.allowance(request.app.state.settings)
+    return {"state": state, "resets_at": resets_at}
 
 
 @router.get("/models/{identifier}", response_model=ModelOut)

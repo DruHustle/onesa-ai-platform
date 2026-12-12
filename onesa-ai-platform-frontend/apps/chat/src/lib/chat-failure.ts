@@ -65,3 +65,38 @@ export function describeChatFailure(input: ChatFailureInput, now = new Date(), t
     return { message: "This message is too long to send. Shorten it and try again.", restoreDraft: true };
   return { message: "The answer was interrupted. Send your message again to retry.", restoreDraft: true };
 }
+
+export type AllowanceState = "available" | "low" | "used_up" | "unmetered";
+
+/**
+ * Plain wording for today's shared free AI allowance (GET /api/v1/usage). The API
+ * reports a coarse state only; nothing here estimates counts. `unmetered` (mock or
+ * local models) shows nothing.
+ */
+export function describeAllowance(
+  allowance: { state: AllowanceState; resets_at: string | null } | null,
+  timeZone?: string,
+): { level: "available" | "low" | "used_up"; summary: string; detail: string } | null {
+  if (!allowance || allowance.state === "unmetered" || !allowance.resets_at) return null;
+  const renews = new Date(allowance.resets_at).toLocaleTimeString("en-GB", {
+    hour: "2-digit", minute: "2-digit", ...(timeZone ? { timeZone } : {}),
+  });
+  if (allowance.state === "used_up")
+    return {
+      level: "used_up",
+      summary: "Used up for today",
+      detail: `Today's free AI allowance is used up. It renews at ${renews} your time. ` +
+        "Your conversations and documents are still available until then.",
+    };
+  if (allowance.state === "low")
+    return {
+      level: "low",
+      summary: "Running low today",
+      detail: `Today's free AI allowance is running low. It renews at ${renews} your time.`,
+    };
+  return {
+    level: "available",
+    summary: "Available today",
+    detail: `Everyone shares one free AI allowance. It renews every day at ${renews} your time.`,
+  };
+}

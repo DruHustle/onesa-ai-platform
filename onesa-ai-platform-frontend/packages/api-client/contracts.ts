@@ -5,6 +5,7 @@ export type AccountExport = components["schemas"]["AccountExport"];
 export type Activity = components["schemas"]["Activity"];
 export type AgentRunList = components["schemas"]["AgentRunList"];
 export type AgentRunOut = components["schemas"]["AgentRunOut"];
+export type Allowance = components["schemas"]["Allowance"];
 export type Approved = components["schemas"]["Approved"];
 export type AssetChange = components["schemas"]["AssetChange"];
 export type BaselineCreate = components["schemas"]["BaselineCreate"];
@@ -248,4 +249,5 @@ export interface Operations {
   "DELETE /twins/sources/{identifier}": { body: undefined; response: void };
   "POST /twins/sources/{identifier}/readings": { body: paths["/api/v1/twins/sources/{identifier}/readings"]["post"]["requestBody"]["content"]["application/json"]; response: paths["/api/v1/twins/sources/{identifier}/readings"]["post"]["responses"][200]["content"]["application/json"] };
   "POST /twins/templates": { body: paths["/api/v1/twins/templates"]["post"]["requestBody"]["content"]["application/json"]; response: paths["/api/v1/twins/templates"]["post"]["responses"][201]["content"]["application/json"] };
+  "GET /usage": { body: undefined; response: paths["/api/v1/usage"]["get"]["responses"][200]["content"]["application/json"] };
 }

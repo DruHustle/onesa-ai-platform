@@ -137,3 +137,10 @@ class ModelOut(Strict):
 
 class ModelList(Strict):
     items: list[ModelOut]
+
+
+class Allowance(Strict):
+    """Coarse state of today's shared free AI allowance; counts are never exposed."""
+
+    state: Literal["available", "low", "used_up", "unmetered"]
+    resets_at: datetime | None

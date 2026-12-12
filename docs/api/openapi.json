@@ -1561,6 +1561,33 @@
         ]
       }
     },
+    "/api/v1/usage": {
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Usage",
+        "description": "Signed-in people can see whether today's shared free allowance is running low.",
+        "operationId": "usage_api_v1_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Allowance"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/models/{identifier}": {
       "get": {
         "tags": [
@@ -8067,6 +8094,40 @@
           "created_at"
         ],
         "title": "AgentRunOut"
+      },
+      "Allowance": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "available",
+              "low",
+              "used_up",
+              "unmetered"
+            ],
+            "title": "State"
+          },
+          "resets_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resets At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "resets_at"
+        ],
+        "title": "Allowance",
+        "description": "Coarse state of today's shared free AI allowance; counts are never exposed."
       },
       "Approved": {
         "properties": {

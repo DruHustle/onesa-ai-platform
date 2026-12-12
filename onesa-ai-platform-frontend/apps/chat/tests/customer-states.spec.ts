@@ -57,6 +57,50 @@ test("a used-up daily allowance says when it renews and keeps the message", asyn
   expect(await accessibilityViolations(page)).toEqual([]);
 });
 
+for (const [state, note] of [
+  ["low", "Today's free AI allowance is running low. It renews at 01:00 your time."],
+  ["used_up", "Today's free AI allowance is used up. It renews at 01:00 your time. Your conversations and documents are still available until then."],
+  ["available", null],
+  ["unmetered", null],
+] as const)
+  test(`the composer shows today's ${state} allowance only when it matters`, async ({ page }) => {
+    await page.route("**/api/v1/usage", route => json(route, {
+      state, resets_at: state === "unmetered" ? null : "2026-12-11T00:00:00Z",
+    }));
+    await page.goto("/");
+    const box = page.getByLabel("Message Onesa AI");
+    await expect(box).toBeVisible();
+    const notice = page.locator(".composer .allowance-note");
+    if (note) {
+      await expect(notice).toHaveText(note);
+      await expect(notice).toHaveAttribute("role", "status");
+      // The note informs; typing stays possible so the draft is ready when it renews.
+      await box.fill("Draft for later");
+      await expect(box).toHaveValue("Draft for later");
+      expect(await accessibilityViolations(page)).toEqual([]);
+    } else {
+      await expect(page.locator(".inference-status")).toContainText("fixture-model");
+      await expect(notice).toHaveCount(0);
+    }
+  });
+
+test("account settings show today's allowance without numbers, and hide it for local models", async ({ page }) => {
+  let state = "available";
+  await page.route("**/api/v1/usage", route => json(route, {
+    state, resets_at: state === "unmetered" ? null : "2026-12-11T00:00:00Z",
+  }));
+  await page.goto("/settings");
+  const card = page.getByRole("region", { name: "Today's AI allowance" });
+  await expect(card).toContainText("Available today");
+  await expect(card).toContainText("Everyone shares one free AI allowance. It renews every day at 01:00 your time.");
+  await expect(card).not.toContainText(/\d+\s*(%|neurons)/);
+  expect(await accessibilityViolations(page)).toEqual([]);
+  state = "unmetered";
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Active sessions" }).or(page.getByRole("heading", { name: "AI Platform sessions" }))).toBeVisible();
+  await expect(page.getByRole("region", { name: "Today's AI allowance" })).toHaveCount(0);
+});
+
 test("a busy model keeps the message to send again", async ({ page }) => {
   await page.route("**/api/v1/chat/completions", route =>
     json(route, { error: { code: "model_capacity", message: "Capacity exceeded" } }, 429));

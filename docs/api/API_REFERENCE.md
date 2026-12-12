@@ -79,6 +79,7 @@ documents supported formats, bounds, optional MQTT translation and field ownersh
 | DELETE `/api/v1/conversations/{identifier}` | Remove | session + CSRF/Origin | path/query; see OpenAPI | 204 |
 | GET `/api/v1/models` | Models | session | none | 200 |
 | GET `/api/v1/models/{identifier}` | Model | session | path/query; see OpenAPI | 200 |
+| GET `/api/v1/usage` | Today's shared free AI allowance as a coarse state (`available`, `low`, `used_up`, `unmetered`) and its next 00:00 UTC reset; never counts | session | none | 200 |
 | POST `/api/v1/chat/completions` | Complete | session + CSRF/Origin | ChatRequest | 200 |
 | POST `/api/v1/knowledge/documents` | Upload | session + CSRF/Origin | Body_upload_api_v1_knowledge_documents_post | 201 |
 | GET `/api/v1/knowledge/documents` | Documents | session | path/query; see OpenAPI | 200 |
