@@ -10,6 +10,7 @@ import {documentationUrls} from "../lib/documentation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "../components/onesa-sign-in";
 import { parseBrowserLogout } from "../lib/identity-method";
+import { describeChatFailure } from "../lib/chat-failure";
 
 const MessageContent = lazy(() => import("../components/message-content"));
 
@@ -25,6 +26,11 @@ import { call, csrf, api, ApiError } from "../lib/api";
 import Link from "next/link";
 import { LanguageSelect, useLocale } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
+import OnesaLockup from "../components/onesa-lockup";
+const providers: Record<string, string> = {
+  cloudflare: "Cloudflare Workers AI", ollama: "Ollama", vllm: "vLLM", llamacpp: "llama.cpp", mock: "mock",
+};
+const providerLabel = (backend: string) => providers[backend] || backend;
 export default function Chat() {
   const { copy, locale } = useLocale();
   const identityMethod = useOnesaIdentity();
@@ -55,6 +61,8 @@ export default function Chat() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [menu, setMenu] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const followLatest = useRef(true);
   const sidebar = useRef<HTMLElement | null>(null);
   const toggle = useRef<HTMLButtonElement | null>(null);
@@ -80,7 +88,7 @@ export default function Chat() {
     // Ordinary chat does not depend on the optional document list.
     setKnowledgeReady(!new URLSearchParams(window.location.search).get("document"));
     const intended = new URLSearchParams(window.location.search).get("next");
-    if (intended === "/agents" || intended === "/work" || intended === "/plugins" || intended === "/travel" || intended === "/knowledge" || intended === "/industrial" || intended === "/industrial/twins") {window.location.replace(intended); return;}
+    if (intended === "/agents" || intended === "/work" || intended === "/plugins" || intended === "/settings" || intended === "/travel" || intended === "/knowledge" || intended === "/industrial" || intended === "/industrial/twins") {window.location.replace(intended); return;}
     setLinkedDocument(null); setDocumentIds([]);
     setUser(current);
   }, []);
@@ -272,6 +280,7 @@ export default function Chat() {
     setError("");
     setInput("");
     let id = selected;
+    let accepted = false;
     try {
       if (!id) id = await create();
       if (epoch !== identityEpoch.current) return;
@@ -294,25 +303,33 @@ export default function Chat() {
         }),
       });
       if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error?.message || "Unable to generate response");
+        const data = await response.json().catch(() => ({}));
+        throw new ApiError(data.error?.message || "Unable to generate response", response.status, data.error?.code || "request_failed");
       }
       if (!response.body) throw new Error("Streaming unavailable");
       for await (const event of chatEvents(response.body)) {
         if (epoch !== identityEpoch.current) break;
-        if (event.kind === "message_start") { activeRun.current = event; setCanStop(true); }
+        if (event.kind === "message_start") { accepted = true; activeRun.current = event; setCanStop(true); }
         if (event.kind === "content_delta") setPartial(p => (p || "") + event.text);
-        if (event.kind === "error") throw new Error(event.message);
+        if (event.kind === "error") throw new ApiError(event.message, 0, event.code);
         if (event.kind === "message_end") setModel(event.model);
       }
       setPartial(null);
     } catch (e) {
       if (epoch !== identityEpoch.current) return;
-      setError(
-        (e as Error).name === "AbortError"
-          ? "Generation stopped."
-          : (e as Error).message,
-      );
+      const failure = describeChatFailure({
+        status: e instanceof ApiError ? e.status : 0,
+        code: e instanceof ApiError ? e.code : "interrupted",
+        accepted,
+        stopped: (e as Error).name === "AbortError",
+        network: e instanceof TypeError && !accepted,
+      });
+      // An empty "Interrupted" bubble says nothing; keep only text that actually arrived.
+      setPartial(previous => (previous ? previous : null));
+      // Never overwrite a newer draft the user started typing while waiting.
+      const restore = failure.restoreDraft && !entry.current?.value.trim();
+      if (restore) setInput(content);
+      setError(failure.message + (restore ? " Your message is back in the box." : ""));
     } finally {
       if (epoch === identityEpoch.current) {
       abort.current = null;
@@ -399,14 +416,17 @@ export default function Chat() {
   }
   if (!user && (!identityMethod || identityMethod.unavailable))
     return <main className="auth-shell"><section className="auth-card">
-      <div className="brand">Onesa <span>AI Platform</span></div>
+      <div className="brand"><OnesaLockup/></div>
       <h1>{locale === "de" ? "Dein Onesa-Arbeitsbereich" : "Your Onesa workspace"}</h1>
       <IdentityEntryStatus method={identityMethod}/><LanguageSelect/>
     </section></main>;
   if (!user && identityMethod?.enabled)
     return <main className="auth-shell"><section className="auth-card">
-      <div className="brand">Onesa <span>AI Platform</span></div>
-      <h1>{locale === "de" ? "Ein Konto. Dein Onesa-Arbeitsbereich." : "One account. Your Onesa workspace."}</h1>
+      <div className="brand"><OnesaLockup/></div>
+      <h1>{locale === "de" ? "Gemeinsam weiterdenken." : "Think it through, together."}</h1>
+      <p className="auth-lede">{locale === "de"
+        ? "Chat, Dokumente und Aufgaben an einem geschützten Ort."
+        : "Chat, documents and tasks in one private place."}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <OnesaSignIn method={identityMethod} preserveDraft={hasWorkspace} onAuthenticated={acceptUser}/>
       <LanguageSelect/>
@@ -416,10 +436,10 @@ export default function Chat() {
       <main className="auth-shell">
         <section className="auth-card">
           <div className="brand">
-            Onesa <span>AI Platform</span>
+            <OnesaLockup/>
           </div>
           <h1>{signup ? copy.createTitle : copy.welcome}</h1>
-          <p>{locale==='de'?'Gespräche führen, eigenes Wissen nutzen und Aufgaben mit geführten Werkzeugen bearbeiten. Onesa AI Platform ist unser geschützter KI-Arbeitsbereich.':'Talk through ideas, use your own knowledge and work with guided tools. Onesa AI Platform is our protected AI workspace.'}</p>
+          <p>{locale==='de'?'Ideen, Wissen und geführte Werkzeuge an einem geschützten Ort.':'Ideas, knowledge and guided tools in one protected place.'}</p>
           <p>{signup?(locale==='de'?'Die Registrierung hängt von der Freigabe dieser Umgebung ab. Wenn eine Einladung erforderlich ist, verwenden Sie Ihren privaten Einladungslink.':'Registration depends on this environment’s access policy. If an invitation is required, use your private invitation link.'):(locale==='de'?'Mit Ihrem bestehenden Plattformkonto anmelden. Ein Plattformkonto gewährt keinen Administrator-, Engineering- oder Robot-Zugriff.':'Sign in with your existing platform account. A platform account does not grant administrator, engineering or Robot access.')}</p>
           <nav className="auth-orientation" aria-label={locale==='de'?'Plattform kennenlernen':'Learn about the platform'}><a href={documentationUrls.public+'/docs/public/ai-platform'}>{locale==='de'?'Produkt und Funktionen':'Product and capabilities'}</a><a href={documentationUrls.public+'/docs/public/quickstart'}>{locale==='de'?'Entwickler-Schnellstart':'Developer quickstart'}</a></nav>
           {(checking || identityMethod?.pending) && <p role="status">{copy.opening}</p>}
@@ -506,7 +526,7 @@ export default function Chat() {
           </button>
         )}
         <div className="brand">
-          Onesa <span>AI Platform</span>
+          <OnesaLockup/>
         </div>
         <nav className="feature-nav" aria-label="AI workspace">
           <Link href="/" aria-current="page">{copy.chat}</Link>
@@ -598,39 +618,39 @@ export default function Chat() {
               <button disabled={busy} onClick={rename}>
                 Rename
               </button>
-              <button disabled={busy} onClick={remove}>
+              <button className="danger" disabled={busy} onClick={remove}>
                 Delete
               </button>
             </>
           )}
           <Link href="/settings" prefetch={false} className="account-avatar account-avatar-link" aria-label={locale === "de" ? "Mein Konto öffnen" : "Open my account"} title={user.display_name}>{accountInitials(user.display_name)}</Link>
         </header>
-        <p className="inference-status" role="status">
+        <p className="inference-status" role="status" title={model ? `${model.backend} · ${model.model_identifier}` : undefined}>
           {model ? <>
             {model.real_inference
               ? "Real inference"
               : "Mock inference — no AI model"}
             {" · "}
-            {model.backend}
+            {providerLabel(model.backend)}
             {" · "}
             {model.model_identifier}
           </> : "Loading inference configuration…"}
         </p>
-        <p className="inference-status conversation-status" role="status">{busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : "")}</p>
+        <p className="conversation-status visually-hidden" role="status">{announcement || (busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : ""))}</p>
         <div ref={messageViewport} className="messages" aria-busy={busy} onScroll={event => {
           const element = event.currentTarget;
           followLatest.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
         }}>
           {!messages.length && partial === null && (
             <div className="welcome">
-              <p className="eyebrow">YOUR AI WORKSPACE</p>
+              <p className="eyebrow">{locale === "de" ? "BEREIT, WENN SIE ES SIND" : "READY WHEN YOU ARE"}</p>
               <h2>
-                What would you like
+                {locale === "de" ? "Große Ideen beginnen" : "Great ideas start"}
                 <br />
-                to explore?
+                {locale === "de" ? "mit Fragen." : "with questions."}
               </h2>
               <p>
-                {locale==='de'?'Beginnen Sie mit einer Frage. Für Antworten aus eigenen Dokumenten fügen Sie zunächst unter Knowledge eine Quelle hinzu.':'Start with a question. For answers based on your documents, add a source in Knowledge first.'}
+                {locale==='de'?'Fragen Sie einfach los. Für Antworten aus Ihren Dateien fügen Sie unter Knowledge Dokumente hinzu.':'Ask anything. For answers from your own files, add documents in Knowledge.'}
               </p>
               <p><Link href="/knowledge">{locale==='de'?'Eigene Wissensquelle hinzufügen':'Add your first knowledge source'}</Link>{' · '}<a href={documentationUrls.public+'/docs/public/applications'}>{locale==='de'?'Anwendungsleitfaden lesen':'Read the application guide'}</a></p>
               <div className="suggestions">
@@ -647,7 +667,7 @@ export default function Chat() {
                       entry.current?.focus({ preventScroll: true });
                     }}
                   >
-                    {text} ↗
+                    {text}
                   </button>
                 ))}
               </div>
@@ -661,7 +681,6 @@ export default function Chat() {
               <Suspense fallback={<div style={{whiteSpace: "pre-wrap"}}>{m.content.text}</div>}>
                 <MessageContent text={m.content.text}/>
               </Suspense>
-              {m.role === "assistant" && <SpeechReader text={m.content.text} language={locale === "de" ? "de-DE" : "en-US"}/>}
               {!!m.content.sources?.length && (
                 <div className="sources">
                   Sources:{" "}
@@ -672,15 +691,25 @@ export default function Chat() {
                   ))}
                 </div>
               )}
-              <button
-                onClick={() =>
-                  navigator.clipboard
-                    .writeText(m.content.text)
-                    .catch(() => setError("Unable to copy message"))
-                }
-              >
-                Copy message
-              </button>
+              <div className="message-actions">
+                <button
+                  type="button"
+                  aria-label="Copy message"
+                  onClick={() =>
+                    navigator.clipboard
+                      .writeText(m.content.text)
+                      .then(() => {
+                        setCopied(m.id);
+                        setAnnouncement("Message copied.");
+                        window.setTimeout(() => { setCopied(current => current === m.id ? null : current); setAnnouncement(""); }, 2000);
+                      })
+                      .catch(() => setError("Unable to copy message"))
+                  }
+                >
+                  {copied === m.id ? "Copied" : "Copy"}
+                </button>
+                {m.role === "assistant" && <SpeechReader text={m.content.text} language={locale === "de" ? "de-DE" : "en-US"}/>}
+              </div>
             </article>
           ))}
           {partial !== null && (

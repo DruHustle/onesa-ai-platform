@@ -32,6 +32,8 @@ test("mocked microphone produces an editable draft and playback requires a click
       addEventListener() {}, removeEventListener() {},
     };
     Object.defineProperty(window, "SpeechRecognition", {configurable: true, value: Recognition});
+    // Models a deployment whose Permissions-Policy allows the microphone for this origin.
+    Object.defineProperty(document, "featurePolicy", {configurable: true, value: {allowsFeature: () => true}});
     Object.defineProperty(window, "SpeechSynthesisUtterance", {configurable: true, value: Utterance});
     Object.defineProperty(window, "speechSynthesis", {configurable: true, value: engine});
   });
@@ -54,4 +56,20 @@ test("mocked microphone produces an editable draft and playback requires a click
   await page.getByRole("button", {name: "Pause speech"}).click();
   await page.getByRole("button", {name: "Resume speech"}).click();
   await page.getByRole("button", {name: "Stop speech"}).click();
+});
+
+test("dictation is not offered while the page policy blocks the microphone", async ({page}) => {
+  await page.addInitScript(() => {
+    class Recognition { start() {} stop() {} abort() {} }
+    Object.defineProperty(window, "SpeechRecognition", {configurable: true, value: Recognition});
+    Object.defineProperty(document, "featurePolicy", {configurable: true, value: {allowsFeature: (feature: string) => feature !== "microphone"}});
+  });
+  await page.goto("/");
+  await page.getByRole("button", {name: "New to Onesa? Create an account"}).click();
+  await page.getByLabel("Display name").fill("Policy Tester");
+  await page.getByLabel("Email", {exact: true}).fill(`speech-policy-${Date.now()}@example.com`);
+  await page.getByLabel("Password", {exact: true}).fill("browser-voice-fixture-password-2026");
+  await page.getByRole("button", {name: "Create account", exact: true}).click();
+  await expect(page.getByLabel("Message Onesa AI")).toBeVisible();
+  await expect(page.getByRole("button", {name: "Dictate message"})).toHaveCount(0);
 });

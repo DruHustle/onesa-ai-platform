@@ -21,7 +21,8 @@ export default function RequireSession({
     | "/industrial/cybersecurity"
     | "/agents"
     | "/work"
-    | "/plugins";
+    | "/plugins"
+    | "/settings";
   children: React.ReactNode;
 }) {
   const { locale } = useLocale(),

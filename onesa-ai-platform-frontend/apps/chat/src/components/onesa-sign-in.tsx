@@ -155,8 +155,10 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
     </button>}
     {busy && preserveDraft && <p role="status">{de ? "Schließe die Anmeldung im neuen Fenster ab. Dein Entwurf bleibt hier erhalten." : "Finish signing in in the new window. Your draft stays here."}</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    <p><a href={registration.href + "&audience=user"} onClick={rememberPage}>{de ? "Registrieren" : "Sign up"}</a></p>
-    <p><a href={registration.href + "&audience=admin"} onClick={rememberPage}>{de ? "Administratorzugang beantragen" : "Request administrator access"}</a></p>
-    {method.account_url && <p><a href={method.account_url}>{de ? "Konto und Zugriff" : "Account and access"}</a></p>}
+    <p className="signin-register">{de ? "Neu bei Onesa? " : "New to Onesa? "}<a href={registration.href + "&audience=user"} onClick={rememberPage}>{de ? "Registrieren" : "Sign up"}</a></p>
+    <p className="signin-secondary">
+      {method.account_url && <><a href={method.account_url}>{de ? "Konto und Zugriff" : "Account and access"}</a><span aria-hidden="true"> · </span></>}
+      <a href={registration.href + "&audience=admin"} onClick={rememberPage}>{de ? "Administratorzugang beantragen" : "Request administrator access"}</a>
+    </p>
   </div>;
 }

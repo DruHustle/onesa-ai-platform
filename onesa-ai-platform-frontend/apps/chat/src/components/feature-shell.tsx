@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { LanguageSelect, useLocale } from "../lib/i18n";
+import OnesaLockup from "./onesa-lockup";
 export default function FeatureShell({
   title,
   children,
@@ -30,8 +31,8 @@ export default function FeatureShell({
     >
       <header>
         <div className="feature-brand-row">
-          <Link href="/" className="brand">
-            Onesa <span>AI Platform</span>
+          <Link href="/" className="brand" aria-label="Onesa AI Platform home">
+            <OnesaLockup/>
           </Link>
           <button
             ref={optionsToggle}
@@ -100,7 +101,7 @@ export default function FeatureShell({
         </div>
       </header>
       <section lang={contentLang}>
-        <p className="eyebrow">Onesa AI Platform · {copy.workspace}</p>
+        <p className="eyebrow">{copy.workspace}</p>
         <h1>{title}</h1>
         <ProductionWorkspaceCue />
         {!title.toLowerCase().includes("settings") &&

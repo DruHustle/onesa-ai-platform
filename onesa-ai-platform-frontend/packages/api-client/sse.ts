@@ -4,7 +4,7 @@ export type ChatEvent =
   | { kind: "message_start"; conversation_id: string; run_id: string }
   | { kind: "content_delta"; text: string }
   | { kind: "message_end"; model: ModelIdentity }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; code: string };
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 export async function* chatEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatEvent> {
@@ -44,7 +44,7 @@ export async function* chatEvents(body: ReadableStream<Uint8Array>): AsyncGenera
         } else if (kind === "error") {
           if (typeof parsed.code !== "string" || typeof parsed.message !== "string" || typeof parsed.request_id !== "string") throw new Error("Invalid stream error");
           ended = true;
-          yield { kind, message: parsed.message };
+          yield { kind, message: parsed.message, code: parsed.code };
         } else throw new Error("Unknown stream event");
       }
       if (done) break;
