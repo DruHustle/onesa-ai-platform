@@ -15,13 +15,41 @@ test("the product overview requires no workspace API and opens the chosen featur
   await expect(page.getByRole("link", { name: "Create account" })).toHaveAttribute(
     "href", "https://account.onesa.eu/register?product=ai&platform=web&audience=user",
   );
-  await page.getByText("Example", { exact: true }).first().click();
-  await expect(page.getByText("A draft agenda turns three project updates into discussion topics.")).toBeVisible();
+  const screen = page.getByRole("img", { name: /chat, ready for a first question/ });
+  await expect(screen).toBeVisible();
+  await expect.poll(() => screen.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator("main li")).toHaveCount(7);
+  for (const card of await page.locator("main li").all()) {
+    await expect(card.locator("svg[aria-hidden=true]")).toHaveCount(1);
+    expect((await card.locator("p").innerText()).split(/\s+/).length).toBeLessThanOrEqual(12);
+  }
   await page.getByLabel("Interface language").selectOption("de");
-  await expect(page.getByRole("heading", { name: "Funktionen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Alles, um größer zu denken" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Chat öffnen" })).toHaveAttribute("href", "/?sign-in=1");
   expect(initialApiCalls).toEqual([]);
   await page.unroute("**/api/**");
   await page.getByRole("link", { name: "Wissen öffnen" }).click();
   await expect(page).toHaveURL(/\/knowledge$/);
+});
+
+test("the product overview stays visual and readable at 320px in light and dark", async ({ page }) => {
+  await page.route("**/api/**", route => route.abort());
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/explore");
+    const screen = page.getByRole("img", { name: /chat, ready for a first question/ });
+    await screen.scrollIntoViewIfNeeded();
+    await expect.poll(() => screen.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const layout = await page.evaluate(() => {
+      const image = document.querySelector("main img")!.getBoundingClientRect();
+      const headline = document.querySelector("main h1 + p")!.textContent!.trim();
+      return {
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        imageFits: image.left >= 0 && image.right <= window.innerWidth,
+        headlineWords: headline.split(/\s+/).length,
+      };
+    });
+    expect(layout).toEqual({ overflow: false, imageFits: true, headlineWords: 6 });
+  }
 });

@@ -82,15 +82,6 @@ p {
   min-height: 0;
   overflow-y: auto;
 }
-.brand {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.6px;
-}
-.brand span {
-  font-weight: 400;
-  color: var(--accent);
-}
 .new {
   background: var(--accent);
   border-color: var(--line);
@@ -304,7 +295,6 @@ p {
 @media (max-width: 390px) {
   .auth-card { padding: 24px; }
 }
-.auth-card .brand span { color: var(--accent); }
 .auth-card .brand {
   margin-bottom: 36px;
 }
@@ -573,7 +563,6 @@ p {
 .documentation-help { display: inline-block; font-size: .85rem; color: var(--accent); margin: .4rem 0; }
 /* Feature navigation remains available at narrow widths without horizontal overflow. */
 .feature-shell > header nav{flex-wrap:wrap;min-width:0}
-.feature-shell .brand span{color:var(--accent)}
 .sidebar .caption{color:var(--muted)}
 .locale-select select{color:var(--ink);border-color:var(--line)}
 select:focus-visible{outline:3px solid #2366d1;outline-offset:3px}
@@ -589,8 +578,6 @@ select:focus-visible{outline:3px solid #2366d1;outline-offset:3px}
 
 /* AI workspace maps shared semantic roles; domain state is independent of appearance. */
 h1, h2, h3 { font-weight: 600; letter-spacing: -.035em; }
-.brand { font-size: 1.1rem; line-height: 1.5; }
-.brand span { color: var(--accent); font-weight: 600; }
 :is(button, input, textarea, select) { color: var(--ink); border-radius: var(--onesa-radius); min-height: var(--onesa-control-size); }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 button:hover:enabled { border-color: var(--accent); }
@@ -728,9 +715,16 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 /* Voice notices stay readable: muted colour at full opacity meets text contrast. */
 .onesa-voice-notice { opacity: 1; color: var(--muted); }
 
-/* Shared Onesa wordmark (as on onesa.eu and robot.onesa.eu): "onesa" with the product
-   name small and boxed beside it, on one line, in the text colour. */
-.brand { display: inline-flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; font-family: Arial, Helvetica, sans-serif; font-size: 1.8rem; font-weight: 700; letter-spacing: -.07em; line-height: 1; color: var(--ink); text-decoration: none; white-space: nowrap; }
-.brand span, .auth-card .brand span, .feature-shell .brand span { flex-shrink: 0; padding: 5px; border: 1px solid currentColor; color: inherit; font-size: .6rem; font-weight: 700; letter-spacing: .12em; line-height: 1; text-transform: uppercase; }
+/* Onesa product lockup (owner standard, 11 Dec 2026): mark + "onesa" + small product name on
+   one baseline. The product tint is a soft AI accent that keeps at least 4.5:1 on every
+   surface it sits on (light #6158e8 >= 4.6:1, dark #d0c4fd >= 8:1). */
+.brand { display: inline-flex; align-items: center; max-width: 100%; color: var(--ink); text-decoration: none; }
 a.brand { min-height: 44px; }
-.not-found .brand { justify-self: center; margin: 0; color: var(--ink); }
+.not-found .brand { justify-self: center; margin: 0; }
+.onesa-lockup { --onesa-lockup-size: min(1.8rem, 7.5vw); --onesa-lockup-tint: #6158e8; display: inline-flex; align-items: center; gap: .25em; max-width: 100%; font-family: var(--onesa-font-body); font-size: var(--onesa-lockup-size); line-height: 1; white-space: nowrap; color: var(--ink); }
+@media (prefers-color-scheme: dark) { .onesa-lockup { --onesa-lockup-tint: #d0c4fd; } }
+.onesa-lockup-mark { flex: 0 0 auto; width: .6em; height: .6em; transform: translateY(.09em); }
+.onesa-lockup-text { display: inline-block; min-width: 0; }
+.onesa-lockup-word { font-weight: 800; letter-spacing: -.03em; }
+.onesa-lockup-product { margin-left: .5em; font-size: .42em; font-weight: 400; letter-spacing: 0; color: var(--onesa-lockup-tint); }
+@media (forced-colors: active) { .onesa-lockup-product { color: CanvasText; } }

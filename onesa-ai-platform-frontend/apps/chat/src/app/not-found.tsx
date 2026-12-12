@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { documentationUrls } from "../lib/documentation";
+import OnesaLockup from "../components/onesa-lockup";
 
 export const metadata: Metadata = { title: "Page not found" };
 
@@ -11,7 +12,7 @@ export default async function NotFound() {
   const german = (preference || process.env.ONESA_UI_LOCALE) === "de";
   return (
     <main className="not-found">
-      <p className="brand">onesa <span>AI Platform</span></p>
+      <p className="brand"><OnesaLockup/></p>
       <h1>{german ? "Diese Seite gibt es nicht" : "This page does not exist"}</h1>
       <p>{german
         ? "Die Adresse ist falsch oder die Seite wurde verschoben. Ihre Unterhaltungen und Dokumente sind davon nicht betroffen."

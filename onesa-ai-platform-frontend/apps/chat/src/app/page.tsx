@@ -26,6 +26,7 @@ import { call, csrf, api, ApiError } from "../lib/api";
 import Link from "next/link";
 import { LanguageSelect, useLocale } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
+import OnesaLockup from "../components/onesa-lockup";
 const providers: Record<string, string> = {
   cloudflare: "Cloudflare Workers AI", ollama: "Ollama", vllm: "vLLM", llamacpp: "llama.cpp", mock: "mock",
 };
@@ -415,17 +416,17 @@ export default function Chat() {
   }
   if (!user && (!identityMethod || identityMethod.unavailable))
     return <main className="auth-shell"><section className="auth-card">
-      <div className="brand">onesa <span>AI Platform</span></div>
+      <div className="brand"><OnesaLockup/></div>
       <h1>{locale === "de" ? "Dein Onesa-Arbeitsbereich" : "Your Onesa workspace"}</h1>
       <IdentityEntryStatus method={identityMethod}/><LanguageSelect/>
     </section></main>;
   if (!user && identityMethod?.enabled)
     return <main className="auth-shell"><section className="auth-card">
-      <div className="brand">onesa <span>AI Platform</span></div>
-      <h1>{locale === "de" ? "Ein Konto. Dein Onesa-Arbeitsbereich." : "One account. Your Onesa workspace."}</h1>
+      <div className="brand"><OnesaLockup/></div>
+      <h1>{locale === "de" ? "Gemeinsam weiterdenken." : "Think it through, together."}</h1>
       <p className="auth-lede">{locale === "de"
-        ? "Chat, eigene Dokumente und geführte Aufgaben in einem geschützten KI-Arbeitsbereich."
-        : "Chat, your own documents and guided tasks in one private AI workspace."}</p>
+        ? "Chat, Dokumente und Aufgaben an einem geschützten Ort."
+        : "Chat, documents and tasks in one private place."}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <OnesaSignIn method={identityMethod} preserveDraft={hasWorkspace} onAuthenticated={acceptUser}/>
       <LanguageSelect/>
@@ -435,10 +436,10 @@ export default function Chat() {
       <main className="auth-shell">
         <section className="auth-card">
           <div className="brand">
-            onesa <span>AI Platform</span>
+            <OnesaLockup/>
           </div>
           <h1>{signup ? copy.createTitle : copy.welcome}</h1>
-          <p>{locale==='de'?'Gespräche führen, eigenes Wissen nutzen und Aufgaben mit geführten Werkzeugen bearbeiten. Onesa AI Platform ist unser geschützter KI-Arbeitsbereich.':'Talk through ideas, use your own knowledge and work with guided tools. Onesa AI Platform is our protected AI workspace.'}</p>
+          <p>{locale==='de'?'Ideen, Wissen und geführte Werkzeuge an einem geschützten Ort.':'Ideas, knowledge and guided tools in one protected place.'}</p>
           <p>{signup?(locale==='de'?'Die Registrierung hängt von der Freigabe dieser Umgebung ab. Wenn eine Einladung erforderlich ist, verwenden Sie Ihren privaten Einladungslink.':'Registration depends on this environment’s access policy. If an invitation is required, use your private invitation link.'):(locale==='de'?'Mit Ihrem bestehenden Plattformkonto anmelden. Ein Plattformkonto gewährt keinen Administrator-, Engineering- oder Robot-Zugriff.':'Sign in with your existing platform account. A platform account does not grant administrator, engineering or Robot access.')}</p>
           <nav className="auth-orientation" aria-label={locale==='de'?'Plattform kennenlernen':'Learn about the platform'}><a href={documentationUrls.public+'/docs/public/ai-platform'}>{locale==='de'?'Produkt und Funktionen':'Product and capabilities'}</a><a href={documentationUrls.public+'/docs/public/quickstart'}>{locale==='de'?'Entwickler-Schnellstart':'Developer quickstart'}</a></nav>
           {(checking || identityMethod?.pending) && <p role="status">{copy.opening}</p>}
@@ -525,7 +526,7 @@ export default function Chat() {
           </button>
         )}
         <div className="brand">
-          onesa <span>AI Platform</span>
+          <OnesaLockup/>
         </div>
         <nav className="feature-nav" aria-label="AI workspace">
           <Link href="/" aria-current="page">{copy.chat}</Link>
@@ -642,14 +643,14 @@ export default function Chat() {
         }}>
           {!messages.length && partial === null && (
             <div className="welcome">
-              <p className="eyebrow">YOUR AI WORKSPACE</p>
+              <p className="eyebrow">{locale === "de" ? "BEREIT, WENN SIE ES SIND" : "READY WHEN YOU ARE"}</p>
               <h2>
-                What would you like
+                {locale === "de" ? "Große Ideen beginnen" : "Great ideas start"}
                 <br />
-                to explore?
+                {locale === "de" ? "mit Fragen." : "with questions."}
               </h2>
               <p>
-                {locale==='de'?'Beginnen Sie mit einer Frage. Für Antworten aus eigenen Dokumenten fügen Sie zunächst unter Knowledge eine Quelle hinzu.':'Start with a question. For answers based on your documents, add a source in Knowledge first.'}
+                {locale==='de'?'Fragen Sie einfach los. Für Antworten aus Ihren Dateien fügen Sie unter Knowledge Dokumente hinzu.':'Ask anything. For answers from your own files, add documents in Knowledge.'}
               </p>
               <p><Link href="/knowledge">{locale==='de'?'Eigene Wissensquelle hinzufügen':'Add your first knowledge source'}</Link>{' · '}<a href={documentationUrls.public+'/docs/public/applications'}>{locale==='de'?'Anwendungsleitfaden lesen':'Read the application guide'}</a></p>
               <div className="suggestions">
