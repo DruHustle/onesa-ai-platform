@@ -5,6 +5,9 @@ on:
       - '.github/workflows/mobile-internal-release.yml'
       - '.github/mobile-release.json'
       - 'scripts/mobile_release/**'
+      - '.github/workflows/native-projects.yml'
+      - 'onesa-ai-platform-frontend/packages/api-client/**'
+      - 'docs/api/openapi.json'
       - 'onesa-ai-platform-frontend/apps/mobile/**'
   push:
     branches: [main]
@@ -12,6 +15,9 @@ on:
       - '.github/workflows/mobile-internal-release.yml'
       - '.github/mobile-release.json'
       - 'scripts/mobile_release/**'
+      - '.github/workflows/native-projects.yml'
+      - 'onesa-ai-platform-frontend/packages/api-client/**'
+      - 'docs/api/openapi.json'
       - 'onesa-ai-platform-frontend/apps/mobile/**'
   workflow_dispatch:
     inputs:
@@ -24,10 +30,10 @@ on:
         type: string
         required: true
       platform:
-        description: Internal destination; android-console prepares the first Play Console upload without publishing
+        description: Validate without signing, publish internally, or prepare a first-upload Play Console bundle
         type: choice
-        options: [both, android, ios, android-console]
-        default: both
+        options: [validate, both, android, ios, android-console]
+        default: validate
         required: true
       play_console_reviewed:
         description: Play Console checked for this dispatch; no unrelated ready-for-review changes or concurrent writers
@@ -79,6 +85,11 @@ jobs:
         run: python3 scripts/mobile_release/release.py source --source-sha "$RELEASE_SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER"
       - name: Test native source and credential-free release failures
         run: bash scripts/mobile_release/build.sh quality
+      - name: Check generated application IDs and callback schemes without signing
+        working-directory: onesa-ai-platform-frontend/apps/mobile
+        run: |
+          npm run prebuild
+          node scripts/check-native-projects.mjs
 
   android:
     name: ${{ inputs.platform == 'android-console' && 'Prepare signed bundle for Play Console' || 'Sign and publish Google Play internal bundle' }}
@@ -105,6 +116,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Prevent retrying a previous store attempt
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - name: Recheck exact main source
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -212,6 +225,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Prevent retrying a previous store attempt
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - name: Recheck exact main source
         env:
           GITHUB_TOKEN: ${{ github.token }}

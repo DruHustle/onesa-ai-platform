@@ -516,8 +516,9 @@ def inspect_aab(bundle, config, record, *, unsigned=False):
             )
         else:
             require(
-                "base/assets/index.android.bundle" in names,
-                "Standalone JavaScript missing",
+                "base/assets/index.android.bundle" in names
+                and archive.getinfo("base/assets/index.android.bundle").file_size > 0,
+                "Standalone JavaScript missing or empty",
             )
             expo = json.loads((ROOT / config["mobilePath"] / "app.json").read_text())[
                 "expo"

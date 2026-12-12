@@ -2,9 +2,19 @@
 
 The repository owns `.github/workflows/mobile-internal-release.yml` and its local
 `scripts/mobile_release/` implementation. Pull requests run credential-free native
-source and release-contract checks. Publication is an explicit `workflow_dispatch`
-on **current main**, with the exact reviewed `source_sha`, a deliberately chosen
-unused positive `build_number`, and `android`, `ios`, `both` or `android-console`.
+source and release-contract checks, then generate both native projects and
+verify their IDs, callback schemes and transport settings.
+
+Start **Internal mobile store release** on **current main** with the exact reviewed
+`source_sha` and a positive `build_number`. Leave **platform** at **validate**
+to check the release source, CI results, unit tests and generated projects
+without using either store, reserving a build number or accessing signing credentials.
+A missing required check blocks validation.
+
+For internal distribution choose an unused counter and start a fresh dispatch
+with `android`, `ios` or `both`. Use `android-console` only to prepare a signed
+bundle for a first manual Play Console upload. Inspect any prior upload outcome
+before a new dispatch. Reruns cannot sign or upload to either store.
 
 For every Android dispatch (`android`, `both` or `android-console`), check this app's
 Play Console Publishing overview first: nothing unrelated ready for review and no

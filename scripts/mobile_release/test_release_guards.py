@@ -571,8 +571,10 @@ class ReleaseWorkflowCredentialBoundaryTests(unittest.TestCase):
         self,
     ):
         header, jobs = self.workflow_jobs()
-        self.assertIn("options: [both, android, ios, android-console]", header)
-        self.assertIn("default: both", header)
+        self.assertIn(
+            "options: [validate, both, android, ios, android-console]", header
+        )
+        self.assertIn("default: validate", header)
         android = jobs["android"]
         self.assertIn("environment: mobile-internal", android)
         job_condition = self.step_condition(android.split("    steps:\n", 1)[0])
@@ -594,12 +596,26 @@ class ReleaseWorkflowCredentialBoundaryTests(unittest.TestCase):
             if "release.py preflight --platform android --signing-only" in step
         )
         self.assertNotIn("GOOGLE_", console_preflight)
-        for platform in ("both", "android", "ios", "android-console", "unknown"):
+        for platform in (
+            "validate",
+            "both",
+            "android",
+            "ios",
+            "android-console",
+            "unknown",
+        ):
             selected = {"inputs.platform": platform}
             with self.subTest(platform=platform):
                 self.assertEqual(
                     self.condition(job_condition, **selected),
                     platform in {"both", "android", "android-console"},
+                )
+                ios_condition = self.step_condition(
+                    jobs["ios"].split("    steps:\n", 1)[0]
+                )
+                self.assertEqual(
+                    self.condition(ios_condition, **selected),
+                    platform in {"both", "ios"},
                 )
                 for step in (auth, upload_step, full_preflight):
                     self.assertEqual(
@@ -638,6 +654,11 @@ class ReleaseWorkflowCredentialBoundaryTests(unittest.TestCase):
             if "PLAY_CONSOLE_REVIEWED:" in step
         )
         self.assertTrue(self.condition(self.step_condition(review)))
+        self.assertFalse(
+            self.condition(
+                self.step_condition(review), **{"inputs.platform": "validate"}
+            )
+        )
         gate = textwrap.dedent(review.split("        run: |\n", 1)[1])
         for reviewed, attempt, valid in (
             ("true", "1", True),
