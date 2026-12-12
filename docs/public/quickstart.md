@@ -1,3 +1,7 @@
+---
+description: "Set up the Onesa AI Platform locally with Docker Compose, check that the API is ready and run the optional developer checks on your machine."
+---
+
 # Developer quickstart
 
 Use the approved public checkout and supported `main` ref. From the parent directory
