@@ -6,7 +6,9 @@ import styles from "./overview.module.css";
 const signInPath = "/?sign-in=1";
 const registrationPath = "https://account.onesa.eu/register?product=ai&platform=web&audience=user";
 
-// One short line per card; the detail lives in each feature and its help.
+// One short line per card; the detail lives in each feature and its help. Only features
+// available to every account are shown: Industrial AI stays off the public overview while
+// production keeps it switched off.
 const features = [
   { path: signInPath, icon: "chat", en: ["Chat", "Ask, draft and pick up where you left off."], de: ["Chat", "Fragen, entwerfen und dort weitermachen, wo Sie aufgehört haben."] },
   { path: "/knowledge", icon: "knowledge", en: ["Knowledge", "Answers from your documents, with sources."], de: ["Wissen", "Antworten aus Ihren Dokumenten – mit Quellen."] },
@@ -14,7 +16,6 @@ const features = [
   { path: "/work", icon: "work", en: ["Work", "Big requests, broken into clear steps."], de: ["Arbeiten", "Große Aufträge in klaren Schritten."] },
   { path: "/plugins", icon: "plugins", en: ["Plugins", "See which tools your workspace allows."], de: ["Plugins", "Sehen, welche Werkzeuge freigegeben sind."] },
   { path: "/travel", icon: "travel", en: ["Travel", "Trip ideas, neatly organised."], de: ["Reisen", "Reiseideen, übersichtlich geordnet."] },
-  { path: "/industrial", icon: "industrial", en: ["Industrial AI", "Findings traced back to their evidence."], de: ["Industrial AI", "Befunde bis zu ihren Belegen verfolgt."] },
 ] as const;
 
 // Our own line icons (24px grid, current colour); decorative, so hidden from assistive technology.
@@ -25,7 +26,6 @@ const icons: Record<(typeof features)[number]["icon"], React.ReactNode> = {
   work: <><path d="M10 6h10M10 12h10M10 18h10" /><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17" /></>,
   plugins: <><path d="M9 3v5M15 3v5" /><path d="M6 8h12v3a6 6 0 0 1-12 0z" /><path d="M12 17v4" /></>,
   travel: <><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></>,
-  industrial: <><path d="M4 18a8 8 0 1 1 16 0" /><path d="M12 18l4-5" /><path d="M4 18h16" /></>,
 };
 
 export default function ProductOverview() {

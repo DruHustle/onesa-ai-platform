@@ -568,6 +568,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage
+         * @description Signed-in people can see whether today's shared free allowance is running low.
+         */
+        get: operations["usage_api_v1_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/{identifier}": {
         parameters: {
             query?: never;
@@ -2072,6 +2092,19 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * Allowance
+         * @description Coarse state of today's shared free AI allowance; counts are never exposed.
+         */
+        Allowance: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "available" | "low" | "used_up" | "unmetered";
+            /** Resets At */
+            resets_at: string | null;
         };
         /** Approved */
         Approved: {
@@ -5081,6 +5114,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelList"];
+                };
+            };
+        };
+    };
+    usage_api_v1_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Allowance"];
                 };
             };
         };

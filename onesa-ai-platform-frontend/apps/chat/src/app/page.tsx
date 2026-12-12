@@ -10,7 +10,7 @@ import {documentationUrls} from "../lib/documentation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "../components/onesa-sign-in";
 import { parseBrowserLogout } from "../lib/identity-method";
-import { describeChatFailure } from "../lib/chat-failure";
+import { describeAllowance, describeChatFailure } from "../lib/chat-failure";
 
 const MessageContent = lazy(() => import("../components/message-content"));
 
@@ -22,7 +22,7 @@ type Message = {
   content: { text: string; sources?: { document_id: string; title: string }[] };
 };
 import { chatEvents } from "../../../../packages/api-client/sse";
-import { call, csrf, api, ApiError } from "../lib/api";
+import { call, csrf, api, ApiError, type Allowance } from "../lib/api";
 import Link from "next/link";
 import { LanguageSelect, useLocale } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
@@ -125,6 +125,17 @@ export default function Chat() {
       abort.current?.abort();
     };
   }, [acceptUser, sessionAttempt]);
+  const [allowance, setAllowance] = useState<Allowance | null>(null);
+  useEffect(() => {
+    // Re-read the shared allowance on sign-in and after each reply; it is optional context.
+    if (!user || busy) return;
+    const controller = new AbortController();
+    api("GET /usage", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) })
+      .then(setAllowance)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [user, busy]);
+  const allowanceText = describeAllowance(allowance);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -724,6 +735,9 @@ export default function Chat() {
           )}
         </div>
         <div className="composer">
+          {allowanceText && allowanceText.level !== "available" && (
+            <p className={`allowance-note allowance-${allowanceText.level}`} role="status">{allowanceText.detail}</p>
+          )}
           {(!!documents.length || knowledge.error || knowledge.loading) && (
             <details className="document-picker">
               <summary>Use documents ({documentIds.length} selected)</summary>

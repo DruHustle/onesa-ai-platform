@@ -728,3 +728,22 @@ a.brand { min-height: 44px; }
 .onesa-lockup-word { font-weight: 800; letter-spacing: -.03em; }
 .onesa-lockup-product { margin-left: .5em; font-size: .42em; font-weight: 400; letter-spacing: 0; color: var(--onesa-lockup-tint); }
 @media (forced-colors: active) { .onesa-lockup-product { color: CanvasText; } }
+
+/* Today's shared free AI allowance: shown only when it is low or used up. */
+.allowance-note {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: var(--onesa-radius);
+  background: var(--onesa-info-surface);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.allowance-note.allowance-used_up {
+  background: var(--onesa-warning-surface);
+  color: var(--onesa-warning);
+}
+.allowance-summary.allowance-used_up { color: var(--onesa-warning); }
+@media (forced-colors: active) {
+  .allowance-note { border: 1px solid CanvasText; }
+}

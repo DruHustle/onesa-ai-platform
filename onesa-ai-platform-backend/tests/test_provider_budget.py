@@ -4,9 +4,11 @@ import asyncio
 import json
 import secrets
 from collections.abc import Iterator
+from datetime import UTC, datetime, time, timedelta
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
@@ -167,3 +169,69 @@ def test_application_factory_meters_the_configured_cloudflare_client(ledger: Eng
     application = create_app(config)
     assert isinstance(provider_budget.current(config), provider_budget.NeuronBudget)
     assert application.state.model_client.settings is config
+
+
+def next_midnight() -> datetime:
+    return datetime.combine(datetime.now(UTC).date() + timedelta(days=1), time(), UTC)
+
+
+def test_allowance_state_follows_what_a_send_would_meet(ledger: Engine) -> None:
+    config = settings(ledger, cloudflare_daily_neuron_limit=1000)
+    provider_budget.attach(config, ledger)
+    budget = provider_budget.current(config)
+    assert budget is not None
+    endpoint = config.model_base_url
+    smallest = provider_budget.milli_neurons(
+        provider_budget.TEMPLATE_TOKENS_PER_REQUEST, provider_budget.GENERATION_RATES[GEMMA][0]
+    ) + provider_budget.milli_neurons(
+        config.model_max_output_tokens, provider_budget.GENERATION_RATES[GEMMA][1]
+    )
+    assert provider_budget.allowance(config) == ("available", next_midnight())
+    # Leave just under a fifth of the day's ceiling.
+    budget.reserve(endpoint, budget.limit - budget.limit // 5 + 1)
+    assert provider_budget.allowance(config) == ("low", next_midnight())
+    # Leave one milli-neuron less than the smallest reply: a send is refused now.
+    budget.reserve(endpoint, budget.limit // 5 - smallest)
+    assert provider_budget.allowance(config) == ("used_up", next_midnight())
+    with pytest.raises(provider_budget.BudgetExhausted):
+        budget.reserve(endpoint, smallest)
+    # Embeddings share the same account row, so they count against the same state.
+    assert budget.used(config.embedding_base_url + "/") == budget.used(endpoint)
+
+
+def test_allowance_is_unmetered_off_cloudflare_or_without_a_development_ledger(
+    ledger: Engine,
+) -> None:
+    assert provider_budget.allowance(Settings()) == ("unmetered", None)
+    config = settings(ledger)
+    assert provider_budget.current(config) is None
+    assert provider_budget.allowance(config) == ("unmetered", None)
+
+
+def test_protected_environment_without_a_ledger_reads_as_used_up(ledger: Engine) -> None:
+    config = settings(ledger).model_copy(update={"environment": "staging"})
+    assert provider_budget.allowance(config) == ("used_up", next_midnight())
+
+
+def test_usage_requires_sign_in_and_returns_only_a_coarse_state(ledger: Engine) -> None:
+    with ledger.begin() as connection:
+        connection.execute(text("TRUNCATE users CASCADE"))
+    config = settings(ledger, auth_rate_limit=100)
+    with TestClient(create_app(config)) as client:
+        client.headers["Origin"] = config.public_origin
+        assert client.get("/api/v1/usage").status_code == 401
+        response = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "allowance@example.com",
+                "password": "correct-horse-123!",
+                "display_name": "Allowance",
+            },
+        )
+        assert response.status_code == 201, response.text
+        response = client.get("/api/v1/usage")
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "state": "available",
+        "resets_at": next_midnight().isoformat().replace("+00:00", "Z"),
+    }

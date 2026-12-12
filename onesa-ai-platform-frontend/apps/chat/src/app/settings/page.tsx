@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import FeatureShell from "../../components/feature-shell";
-import { api, type SafeUser, type SessionList } from "../../lib/api";
+import { api, type Allowance, type SafeUser, type SessionList } from "../../lib/api";
+import { describeAllowance } from "../../lib/chat-failure";
 import { useOnesaIdentity } from "../../components/onesa-sign-in";
 import RequireSession from "../../components/require-session";
 import { useLocale } from "../../lib/i18n";
@@ -19,6 +20,7 @@ function AccountSettings() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [allowance, setAllowance] = useState<Allowance | null>(null);
   const load = useCallback(async () => {
     const [profile, active] = await Promise.all([
       api("GET /auth/me"),
@@ -40,8 +42,11 @@ function AccountSettings() {
       .catch((reason: Error) => {
         if (!controller.signal.aborted) setError(reason.message);
       });
+    // Optional: Settings stays fully usable when the allowance cannot be read.
+    api("GET /usage", { signal: controller.signal }).then(setAllowance).catch(() => {});
     return () => controller.abort();
   }, []);
+  const allowanceText = describeAllowance(allowance);
 
   async function submit(
     event: React.FormEvent<HTMLFormElement>,
@@ -225,6 +230,13 @@ function AccountSettings() {
             </button>
           </form>
           </>}
+          {allowanceText && (
+            <section className="feature-card" aria-labelledby="allowance-heading">
+              <h2 id="allowance-heading">Today&apos;s AI allowance</h2>
+              <p className={`allowance-summary allowance-${allowanceText.level}`}><strong>{allowanceText.summary}</strong></p>
+              <p>{allowanceText.detail}</p>
+            </section>
+          )}
           <section className="feature-card" aria-labelledby="sessions-heading">
             <h2 id="sessions-heading">{user.identity_mode === "onesa" ? "AI Platform sessions" : "Active sessions"}</h2>
             {sessions && (
