@@ -1,15 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { documentationUrls } from "../lib/documentation";
 import OnesaLockup from "../components/onesa-lockup";
+import { localizedTitle, requestLocale } from "../lib/server/locale";
 
-export const metadata: Metadata = { title: "Page not found" };
+export const generateMetadata = localizedTitle("Page not found", "Seite nicht gefunden");
 
 /** Unknown addresses keep people inside the product instead of a bare framework page. */
 export default async function NotFound() {
-  const preference = (await cookies()).get("onesa_ui_locale")?.value;
-  const german = (preference || process.env.ONESA_UI_LOCALE) === "de";
+  const german = (await requestLocale()) === "de";
   return (
     <main className="not-found">
       <p className="brand"><OnesaLockup/></p>
