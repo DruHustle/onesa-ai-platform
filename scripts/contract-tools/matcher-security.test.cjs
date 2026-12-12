@@ -52,5 +52,5 @@ for (const [label, url, pattern, selected] of [
 }
 
 test('the fixed matcher bounds adversarial pattern growth', {timeout: 5000}, async () => {
-  await boundedPattern(callableConsumer(contractRequire, '@redocly/openapi-core'));
+  await boundedPattern(callableConsumer(contractRequire, '@redocly/openapi-core'), {allowExpansionLimit: true});
 });

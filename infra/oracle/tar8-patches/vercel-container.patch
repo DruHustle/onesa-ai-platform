@@ -1,0 +1,17 @@
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1780 +1780 @@
+-    (0, import_tar.extract)({ file: archivePath, cwd: destinationDir, sync: true });
++    (0, import_tar.extractSync)({ file: archivePath, cwd: destinationDir });
+--- a/package.json
++++ b/package.json
+@@ -3 +3 @@
+-  "version": "22.0.1",
++  "version": "22.0.1+onesa.tar8.1",
+@@ -17 +17 @@
+-    "tar": "7.5.11"
++    "tar": "8.0.5"
+@@ -37 +37 @@
+-}
+\ No newline at end of file
++}

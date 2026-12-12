@@ -1,0 +1,213 @@
+{
+  "schema": 1,
+  "tar": {
+    "version": "8.0.5",
+    "source": "https://registry.npmjs.org/tar/8.0.5",
+    "archive_sha256": "0105d40ba4e9add00bff55c5f55cfad7a678b8f614dcb4af59c04078d96f41c3",
+    "license": "BlueOak-1.0.0",
+    "git_head": "d33749a3dfde56a50aad02759691d9c4894a5143"
+  },
+  "packages": [
+    {
+      "name": "@mapbox/node-pre-gyp",
+      "folder": "vercel-tools",
+      "version": "2.0.3",
+      "url": "https://registry.npmjs.org/@mapbox/node-pre-gyp/-/node-pre-gyp-2.0.3.tgz",
+      "integrity": "sha512-uwPAhccfFJlsfCxMYTwOdVfOz3xqyj8xYL3zJj8f0pb30tLohnnFPhLuqp4/qoEz8sNxe4SESZedcBojRefIzg==",
+      "license": "BSD-3-Clause",
+      "slug": "mapbox-node-pre-gyp",
+      "archive_sha256": "945de1b744b422c0400890ff11661d575e74a5f4238bee66eddadf723ce9cab2",
+      "archive_bytes": 47769,
+      "files": 41,
+      "expanded_bytes": 192858,
+      "version_patched": "2.0.3+onesa.tar8.1",
+      "patch": "infra/oracle/tar8-patches/mapbox-node-pre-gyp.patch",
+      "patch_sha256": "9f20b6d31be55ba68bee8dd1849d07d72072932198861fdf7f6100d987ed035a",
+      "changed_files": [
+        "lib/install.js",
+        "lib/package.js",
+        "package.json"
+      ],
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "sha256": "5e3b2b8138f20dbf2e7558d81b8bcad48d0f45b731eb276fa4de21b94f4447bd"
+        }
+      ],
+      "output": "infra/oracle/vercel-tools/vendor/onesa-mapbox-node-pre-gyp-2.0.3-tar8.1.tgz",
+      "output_sha256": "5a3f505b761fc67f642881b61a961de015a478d1e4df1ad0b3916bc327b3f5bd",
+      "output_integrity": "sha512-fLMjdhyL68qVpW8XFW4T/lx51S4t7T4pLfjTmSKSYazXu3HcJe8zkAAOIlnAMMEs8btLk1uyjRtGZCEpPGLBnA==",
+      "output_bytes": 47847
+    },
+    {
+      "name": "@vercel/container",
+      "folder": "vercel-tools",
+      "version": "22.0.1",
+      "url": "https://registry.npmjs.org/@vercel/container/-/container-22.0.1.tgz",
+      "integrity": "sha512-cjawCL3ONDaL/BcpmGAlxeWxi9HOKtbJGmQF7ER6LIpmyiuGYWJRPBFZ4S8nPsAEcrEQ4h5lWLtDnpqVCB5s6Q==",
+      "license": "Apache-2.0",
+      "slug": "vercel-container",
+      "archive_sha256": "2a9246611da3c4466dbf4812bebc008e6b9a900ce5b7b9de2c3675e3d0d9db87",
+      "archive_bytes": 36478,
+      "files": 3,
+      "expanded_bytes": 141158,
+      "version_patched": "22.0.1+onesa.tar8.1",
+      "patch": "infra/oracle/tar8-patches/vercel-container.patch",
+      "patch_sha256": "0eca8e02bbb2c31288a029249ab409bbd71250214ef46588a8b49eb478167cb2",
+      "changed_files": [
+        "dist/index.js",
+        "package.json"
+      ],
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "sha256": "b070d77bfb2c52a1dd6996de0ce5f64c49a0ca55c889b163a963ddf5cb001ee2"
+        }
+      ],
+      "output": "infra/oracle/vercel-tools/vendor/onesa-vercel-container-22.0.1-tar8.1.tgz",
+      "output_sha256": "ff615e6d2784dbc12ede11d7be80d789145703e9c73b612225a171c354b2222e",
+      "output_integrity": "sha512-q8ARU9xca5fClrwzuV0W4cPeAMNKZZEEoql3kdObQK6dm47KrAXhGMgNE09Nn+nQ6ju2PNrO9vF6d7vE6BbjNw==",
+      "output_bytes": 36270
+    },
+    {
+      "name": "@vercel/fun",
+      "folder": "vercel-tools",
+      "version": "1.3.6",
+      "url": "https://registry.npmjs.org/@vercel/fun/-/fun-1.3.6.tgz",
+      "integrity": "sha512-c05ioJxn3ShXAPoQAX7UbLVaKw7HSMDfJt2yljfCsDqGHN+Iw6mK4AMor4vcA+zsGFPngmJO0kVWP4zF2Q9rTQ==",
+      "license": "Apache-2.0",
+      "slug": "vercel-fun",
+      "archive_sha256": "4bcfa5f2afab829e56961821380c474baedb0b3ae5940a101dd03120cf5c875a",
+      "archive_bytes": 36735,
+      "files": 129,
+      "expanded_bytes": 145377,
+      "version_patched": "1.3.6+onesa.tar8.1",
+      "patch": "infra/oracle/tar8-patches/vercel-fun.patch",
+      "patch_sha256": "6fa6f5a9cf0b44e64e0eb5173b357c4214793af2a98bf0cdb24a8a8049aac3ee",
+      "changed_files": [
+        "dist/src/install-node.js",
+        "dist/src/install-python.js",
+        "package.json"
+      ],
+      "licenses": [
+        {
+          "path": "license.md",
+          "sha256": "57733ccccc79a9a3638bbb06387027b2e2271ec5efb181234f872532354d09c3"
+        }
+      ],
+      "output": "infra/oracle/vercel-tools/vendor/onesa-vercel-fun-1.3.6-tar8.1.tgz",
+      "output_sha256": "7f523fecc34089cf64b3620f02620120cf2232715ce6beeafc0629f1aba0fbba",
+      "output_integrity": "sha512-v3XZ5l5WcSGWkuVnWZTrwg7kpD/ECL2H5qp34e4Kmgn57pRSOJp6hYju6h3zfvjwm7Qz3/FYeMJMZi+WJKlMwA==",
+      "output_bytes": 38371
+    },
+    {
+      "name": "pacote",
+      "folder": "npm-runtime",
+      "version": "22.0.1",
+      "url": "https://registry.npmjs.org/pacote/-/pacote-22.0.1.tgz",
+      "integrity": "sha512-pu51B21E5u3MXD+ujjYO09ppqXmFLph1iPR17ySgKoakAj/iDApcMoQprUff8Wj96emV2tFhMRFkCvEMFnIDPQ==",
+      "license": "ISC",
+      "slug": "pacote",
+      "archive_sha256": "7d97cd6a838742d781fb5f777c7b4acfedc5c118e9852061682896c2a43c6ebe",
+      "archive_bytes": 25876,
+      "files": 18,
+      "expanded_bytes": 82685,
+      "version_patched": "22.0.1+onesa.tar8.1",
+      "patch": "infra/oracle/tar8-patches/pacote.patch",
+      "patch_sha256": "e6e7572b5ced7bab6db9114273bb76d1788b1b3f1d5d007029f455238473ddd7",
+      "changed_files": [
+        "lib/dir.js",
+        "lib/fetcher.js",
+        "lib/util/tar-create-options.js",
+        "package.json"
+      ],
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "sha256": "36ec394cd0f976603cfec687c19175a703c1c0d9db717a76915391e756522c8e"
+        }
+      ],
+      "output": "infra/oracle/npm-runtime/vendor/onesa-pacote-22.0.1-tar8.1.tgz",
+      "output_sha256": "76d33988dcebe195f3dfaac888481feb78681b196d0fe985209b8147c5843de9",
+      "output_integrity": "sha512-goXS+IXE5fk9EbF1IMPtEtsvd6TXwTLb0grsKiwxBF3Jrs3ZUmlidZlYfyMrUq4fObEDZu5f8sbksgzQu0SwaQ==",
+      "output_bytes": 25211
+    },
+    {
+      "name": "node-gyp",
+      "folder": "npm-runtime",
+      "version": "13.1.0",
+      "url": "https://registry.npmjs.org/node-gyp/-/node-gyp-13.1.0.tgz",
+      "integrity": "sha512-FpNzOLFACKG0oRBYbZ5WOeWD1EqRTIWX90MaRIWTO18lVYPx8fqIjrdS3pihjnCkSmgop6zVGkSqg1vXZLksuw==",
+      "license": "MIT",
+      "slug": "node-gyp",
+      "archive_sha256": "15663ca4944844139023390f057e86f1897d855959ea7e96f151d4873be8c71f",
+      "archive_bytes": 466065,
+      "files": 112,
+      "expanded_bytes": 1888634,
+      "version_patched": "13.1.0+onesa.tar8.1",
+      "patch": "infra/oracle/tar8-patches/node-gyp.patch",
+      "patch_sha256": "6a3aeb5c44d96619aff1326bcbfe56e4a772b67b35db6c4b31e86032c49e18d0",
+      "changed_files": [
+        "lib/install.js",
+        "package.json"
+      ],
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "sha256": "662a1b0115251cfb29c6aed0f221f8847bc49c6365d1c53a62c9f4bccc2489c3"
+        },
+        {
+          "path": "gyp/LICENSE",
+          "sha256": "ca90abb6ed71de0774461ef9f928de33e748b617aeb79f9e52415cf08d69230e"
+        },
+        {
+          "path": "gyp/pylib/packaging/LICENSE",
+          "sha256": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48"
+        },
+        {
+          "path": "gyp/pylib/packaging/LICENSE.APACHE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+        },
+        {
+          "path": "gyp/pylib/packaging/LICENSE.BSD",
+          "sha256": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5"
+        }
+      ],
+      "output": "infra/oracle/npm-runtime/vendor/onesa-node-gyp-13.1.0-tar8.1.tgz",
+      "output_sha256": "5130b7a403eab79c54bca06fb83cc32cd51ee0c7f3b1463aaa2350d077fc740c",
+      "output_integrity": "sha512-FEPqWE4iSv3w9ydXMGDh6AGqpxvtCLKuI5lj+wfucuE3Vjfb6JpbBsF6B6afQuJqJcadmzR4pLLKxw0V7EheQQ==",
+      "output_bytes": 464111
+    },
+    {
+      "name": "libnpmdiff",
+      "folder": "npm-runtime",
+      "version": "9.0.4",
+      "url": "https://registry.npmjs.org/libnpmdiff/-/libnpmdiff-9.0.4.tgz",
+      "integrity": "sha512-yMXW5Uu/ELhrHmnMQLZ1JXZxErCHCr/eq6ubMzV8ZCzzVOLTOK3ItTld+dYJTmqfM7w9tiuhYtI6ScWA+n88Dw==",
+      "license": "ISC",
+      "slug": "libnpmdiff",
+      "archive_sha256": "78e3786e98d706017170fb9f5db654e2e292bc9983e23f4ae40ab207bfce981b",
+      "archive_bytes": 6240,
+      "files": 8,
+      "expanded_bytes": 15175,
+      "version_patched": "9.0.4+onesa.tar8.1",
+      "patch": "infra/oracle/tar8-patches/libnpmdiff.patch",
+      "patch_sha256": "2d9d30d6c2dd152999d73dbd61981506c05f7d889db1573e96e09afa2cb848f2",
+      "changed_files": [
+        "lib/tarball.js",
+        "lib/untar.js",
+        "package.json"
+      ],
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "sha256": "7967f87257c7d5f0ef29012d472a8b99a0fb1c5202b6d861a2c81671329a2ee4"
+        }
+      ],
+      "output": "infra/oracle/npm-runtime/vendor/onesa-libnpmdiff-9.0.4-tar8.1.tgz",
+      "output_sha256": "5a8e8a941b45bf9224653adf1bb868ccc02846c2de17541d77104c0cfc5fb596",
+      "output_integrity": "sha512-dgJ5cCKPGCNjAX1YsRYYN3oZHY2ZA5hc/+myXOyOHJ+hf2sdkCRzBDNUP9XQOsAZLaK+QO0RD3pNs7YGL/5C7w==",
+      "output_bytes": 6176
+    }
+  ]
+}

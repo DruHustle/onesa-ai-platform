@@ -51,7 +51,8 @@ See [visual tutorials](/tutorials) and [API examples](examples.md).
 Open **Account settings** from Chat or any workspace feature. Update your display
 name, change your password, review active sessions or sign out other sessions.
 Password changes sign out all previous sessions and rotate this browser’s session.
-Your interface language is a browser preference, independent of your profile.
+Your interface language is a browser preference, independent of your profile. The workspace is
+available in English and German.
 
 Download an account JSON export after confirming your password. It contains private
 content: store it securely. The export includes live profile, conversations, extracted

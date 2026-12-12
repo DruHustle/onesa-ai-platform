@@ -274,7 +274,7 @@ function WorkspacePage() {
         : null
       : eventCursor || null;
   return (
-    <FeatureShell title="Cybersecurity" wide>
+    <FeatureShell title="Cybersecurity" wide contentLang="en">
       <p className={styles.intro}>
         Review security evidence, understand affected assets, and record
         investigation decisions. Findings explain observed conditions; they do

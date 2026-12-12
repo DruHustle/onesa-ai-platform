@@ -28,7 +28,9 @@ function controller() {
     if (![...drafts.values()].some((d) => d.dirty())) return true;
     if (
       !window.confirm(
-        "You have unsaved changes. Choose Cancel to keep editing, or OK to discard them and leave.",
+        document.documentElement.lang === "de"
+          ? "Sie haben ungespeicherte Änderungen. Wählen Sie Abbrechen, um weiterzuarbeiten, oder OK, um sie zu verwerfen und die Seite zu verlassen."
+          : "You have unsaved changes. Choose Cancel to keep editing, or OK to discard them and leave.",
       )
     )
       return false;

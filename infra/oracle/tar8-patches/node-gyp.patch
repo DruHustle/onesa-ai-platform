@@ -1,0 +1,14 @@
+--- a/lib/install.js
++++ b/lib/install.js
+@@ -234 +234,2 @@
+-              tar.extract({
++              source => tar.extract({
++                input: source,
+--- a/package.json
++++ b/package.json
+@@ -14 +14 @@
+-  "version": "13.1.0",
++  "version": "13.1.0+onesa.tar8.1",
+@@ -31 +31 @@
+-    "tar": "^7.5.7",
++    "tar": "8.0.5",

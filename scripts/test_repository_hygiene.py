@@ -6,6 +6,22 @@ from repository_hygiene import secrets
 
 
 class RepositoryHygieneTests(unittest.TestCase):
+    def test_exact_ergo_mock_token_is_path_scoped(self):
+        path = "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py"
+        fixture = b'TOKEN = "fixture-only-ergo-token"\n'
+        self.assertNotIn("credential-assignment", secrets(fixture, path))
+        self.assertIn("credential-assignment", secrets(fixture, "app/config.py"))
+
+    def test_changed_ergo_mock_token_is_not_exempt(self):
+        path = "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py"
+        for value in (
+            b"fixture-only-ergo-token-extra",
+            b"fixture-only-ergo-token:tail",
+        ):
+            with self.subTest(length=len(value)):
+                assignment = b'TOKEN = "' + value + b'"\n'
+                self.assertIn("credential-assignment", secrets(assignment, path))
+
     def test_exact_historical_synthetic_fixture_is_path_scoped(self):
         path = "onesa-ai-platform-backend/tests/test_embedding_service.py"
         fixture = b'        embedding_api_key="synthetic-embedding-key",\n'
@@ -85,6 +101,20 @@ class RepositoryHygieneTests(unittest.TestCase):
                 credential, "onesa-ai-platform-backend/tests/test_embedding_service.py"
             ),
         )
+
+    def test_historical_bedrock_fixture_is_scoped_to_its_complete_assignment(self):
+        path = "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py"
+        fixture = b'TOKEN = "fixture-only-ergo-token"\n'
+        self.assertEqual(secrets(fixture, path), [])
+
+        for label, name, data in (
+            ("other path", "app/config.py", fixture),
+            ("changed value", path, fixture.replace(b"ergo-token", b"ergo-token-tail")),
+            ("modified line", path, fixture.rstrip() + b" # other assignment\n"),
+            ("another value", path, fixture + b'TOKEN = "unapprovedValue81726354"\n'),
+        ):
+            with self.subTest(label=label):
+                self.assertIn("credential-assignment", secrets(data, name))
 
     def test_explicit_replacement_prefixes_remain_ignored(self):
         for value in (

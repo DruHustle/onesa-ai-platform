@@ -1,6 +1,7 @@
 "use client";
 import {useRecordPage, RecordPageControls, useRecordSelection} from "../lib/record-page";
 import ApplicationsNav from "../components/applications-nav";
+import { accountInitials } from "../lib/account-initials";
 import ProductionWorkspaceCue from "../components/production-workspace-cue";
 import DocumentationNav from "../components/documentation-nav";
 import IndustrialNav from "../components/industrial-nav";
@@ -9,6 +10,7 @@ import {documentationUrls} from "../lib/documentation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "../components/onesa-sign-in";
 import { parseBrowserLogout } from "../lib/identity-method";
+import { describeAllowance, describeChatFailure, draftRestoredNote } from "../lib/chat-failure";
 
 const MessageContent = lazy(() => import("../components/message-content"));
 
@@ -20,12 +22,18 @@ type Message = {
   content: { text: string; sources?: { document_id: string; title: string }[] };
 };
 import { chatEvents } from "../../../../packages/api-client/sse";
-import { call, csrf, api, ApiError } from "../lib/api";
+import { call, csrf, api, ApiError, type Allowance } from "../lib/api";
 import Link from "next/link";
-import { LanguageSelect, useLocale } from "../lib/i18n";
+import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
+import OnesaLockup from "../components/onesa-lockup";
+const providers: Record<string, string> = {
+  cloudflare: "Cloudflare Workers AI", ollama: "Ollama", vllm: "vLLM", llamacpp: "llama.cpp", mock: "mock",
+};
+const providerLabel = (backend: string) => providers[backend] || backend;
 export default function Chat() {
   const { copy, locale } = useLocale();
+  const t = useText();
   const identityMethod = useOnesaIdentity();
   const [hasWorkspace, setHasWorkspace] = useState(false);
   const [model, setModel] = useState<{
@@ -54,6 +62,8 @@ export default function Chat() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [menu, setMenu] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const followLatest = useRef(true);
   const sidebar = useRef<HTMLElement | null>(null);
   const toggle = useRef<HTMLButtonElement | null>(null);
@@ -79,7 +89,7 @@ export default function Chat() {
     // Ordinary chat does not depend on the optional document list.
     setKnowledgeReady(!new URLSearchParams(window.location.search).get("document"));
     const intended = new URLSearchParams(window.location.search).get("next");
-    if (intended === "/agents" || intended === "/work" || intended === "/plugins" || intended === "/travel" || intended === "/knowledge" || intended === "/industrial" || intended === "/industrial/twins") {window.location.replace(intended); return;}
+    if (intended === "/agents" || intended === "/work" || intended === "/plugins" || intended === "/settings" || intended === "/travel" || intended === "/knowledge" || intended === "/industrial" || intended === "/industrial/twins") {window.location.replace(intended); return;}
     setLinkedDocument(null); setDocumentIds([]);
     setUser(current);
   }, []);
@@ -89,7 +99,7 @@ export default function Chat() {
       abort.current?.abort();
       setUser(null); setBusy(false); setMessages([]); setSelected(null);
       setLinkedDocument(null); setDocumentIds([]); setKnowledgeReady(false); setPartial(null);
-      setError("Your session expired. Sign in with the same account to continue your draft.");
+      setError(pageText("Your session expired. Sign in with the same account to continue your draft.", "Ihre Sitzung ist abgelaufen. Melden Sie sich mit demselben Konto an, um Ihren Entwurf fortzusetzen."));
     };
     window.addEventListener("onesa-session-expired", expired);
     return () => window.removeEventListener("onesa-session-expired", expired);
@@ -116,6 +126,17 @@ export default function Chat() {
       abort.current?.abort();
     };
   }, [acceptUser, sessionAttempt]);
+  const [allowance, setAllowance] = useState<Allowance | null>(null);
+  useEffect(() => {
+    // Re-read the shared allowance on sign-in and after each reply; it is optional context.
+    if (!user || busy) return;
+    const controller = new AbortController();
+    api("GET /usage", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) })
+      .then(setAllowance)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [user, busy]);
+  const allowanceText = describeAllowance(allowance, undefined, locale);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -132,7 +153,7 @@ export default function Chat() {
           if (!active) return;
           setLinkedDocument(document); setDocumentIds([document.id]); setKnowledgeReady(true);
         })
-        .catch(() => { if (active) setError("The selected document is unavailable or access could not be verified. Open Knowledge or reload to retry."); });
+        .catch(() => { if (active) setError(pageText("The selected document is unavailable or access could not be verified. Open Knowledge or reload to retry.", "Das gewählte Dokument ist nicht verfügbar oder der Zugriff konnte nicht bestätigt werden. Öffnen Sie Wissen oder laden Sie die Seite neu.")); });
     }
     return () => {
       active = false;
@@ -212,7 +233,7 @@ export default function Chat() {
       if (controller.signal.aborted || sequence !== detailRequest.current) return;
       followLatest.current = true;
       setMessages(result.messages); setSelected(selectedLocation); setPartial(null);
-    }).catch(() => {if (!controller.signal.aborted) setError("Unable to reopen this conversation. Select it again to retry.");});
+    }).catch(() => {if (!controller.signal.aborted) setError(pageText("Unable to reopen this conversation. Select it again to retry.", "Dieses Gespräch konnte nicht geöffnet werden. Wählen Sie es erneut aus."));});
     return () => controller.abort();
   }, [user, selectedLocation, selected, busy]);
 
@@ -238,7 +259,7 @@ export default function Chat() {
   async function create(): Promise<string> {
     const epoch = identityEpoch.current;
     const r = await call("/conversations", "POST", {
-      title: input.trim().slice(0, 70) || "New conversation",
+      title: input.trim().slice(0, 70) || t("New conversation", "Neues Gespräch"),
     });
     const row = await r.json();
     if (epoch !== identityEpoch.current) return row.id;
@@ -255,10 +276,10 @@ export default function Chat() {
     if (!run) return;
     try {
       const response = await call(`/conversations/${run.conversation_id}/cancel`, "POST", { run_id: run.run_id });
-      if (!response.ok) throw new Error("Unable to confirm cancellation; retry Stop.");
+      if (!response.ok) throw new Error(t("Unable to confirm cancellation; retry Stop.", "Der Abbruch konnte nicht bestätigt werden; klicken Sie erneut auf Stopp."));
       abort.current?.abort();
     } catch {
-      setError("Unable to confirm cancellation; retry Stop.");
+      setError(t("Unable to confirm cancellation; retry Stop.", "Der Abbruch konnte nicht bestätigt werden; klicken Sie erneut auf Stopp."));
     }
   }
   async function send(event: React.FormEvent) {
@@ -271,6 +292,7 @@ export default function Chat() {
     setError("");
     setInput("");
     let id = selected;
+    let accepted = false;
     try {
       if (!id) id = await create();
       if (epoch !== identityEpoch.current) return;
@@ -293,25 +315,33 @@ export default function Chat() {
         }),
       });
       if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error?.message || "Unable to generate response");
+        const data = await response.json().catch(() => ({}));
+        throw new ApiError(data.error?.message || t("Unable to generate response", "Es konnte keine Antwort erstellt werden"), response.status, data.error?.code || "request_failed");
       }
       if (!response.body) throw new Error("Streaming unavailable");
       for await (const event of chatEvents(response.body)) {
         if (epoch !== identityEpoch.current) break;
-        if (event.kind === "message_start") { activeRun.current = event; setCanStop(true); }
+        if (event.kind === "message_start") { accepted = true; activeRun.current = event; setCanStop(true); }
         if (event.kind === "content_delta") setPartial(p => (p || "") + event.text);
-        if (event.kind === "error") throw new Error(event.message);
+        if (event.kind === "error") throw new ApiError(event.message, 0, event.code);
         if (event.kind === "message_end") setModel(event.model);
       }
       setPartial(null);
     } catch (e) {
       if (epoch !== identityEpoch.current) return;
-      setError(
-        (e as Error).name === "AbortError"
-          ? "Generation stopped."
-          : (e as Error).message,
-      );
+      const failure = describeChatFailure({
+        status: e instanceof ApiError ? e.status : 0,
+        code: e instanceof ApiError ? e.code : "interrupted",
+        accepted,
+        stopped: (e as Error).name === "AbortError",
+        network: e instanceof TypeError && !accepted,
+      }, new Date(), undefined, locale);
+      // An empty "Interrupted" bubble says nothing; keep only text that actually arrived.
+      setPartial(previous => (previous ? previous : null));
+      // Never overwrite a newer draft the user started typing while waiting.
+      const restore = failure.restoreDraft && !entry.current?.value.trim();
+      if (restore) setInput(content);
+      setError(failure.message + (restore ? draftRestoredNote(locale) : ""));
     } finally {
       if (epoch === identityEpoch.current) {
       abort.current = null;
@@ -334,7 +364,7 @@ export default function Chat() {
   }
   async function rename() {
     const title = window.prompt(
-      "Conversation title",
+      t("Conversation title", "Titel des Gesprächs"),
       list.find((c) => c.id === selected)?.title,
     );
     if (!title || !selected) return;
@@ -348,7 +378,7 @@ export default function Chat() {
   async function remove() {
     if (
       !selected ||
-      !window.confirm("Delete this conversation and its messages?")
+      !window.confirm(t("Delete this conversation and its messages?", "Dieses Gespräch und seine Nachrichten löschen?"))
     )
       return;
     try {
@@ -372,7 +402,7 @@ export default function Chat() {
         if (response.status === 200) {
           const handoff: unknown = await response.json().catch(() => null);
           redirect = parseBrowserLogout(handoff, window.location.origin);
-          if (!redirect) notice = "Signed out here. Onesa sign-out could not be opened.";
+          if (!redirect) notice = t("Signed out here. Onesa sign-out could not be opened.", "Hier abgemeldet. Die Onesa-Abmeldung konnte nicht geöffnet werden.");
         }
       } catch (reason) {
         if (!(reason instanceof ApiError && reason.code === "identity_logout_incomplete")) throw reason;
@@ -398,14 +428,17 @@ export default function Chat() {
   }
   if (!user && (!identityMethod || identityMethod.unavailable))
     return <main className="auth-shell"><section className="auth-card">
-      <div className="brand">Onesa <span>AI Platform</span></div>
-      <h1>{locale === "de" ? "Dein Onesa-Arbeitsbereich" : "Your Onesa workspace"}</h1>
+      <div className="brand"><OnesaLockup/></div>
+      <h1>{locale === "de" ? "Ihr Onesa-Arbeitsbereich" : "Your Onesa workspace"}</h1>
       <IdentityEntryStatus method={identityMethod}/><LanguageSelect/>
     </section></main>;
   if (!user && identityMethod?.enabled)
     return <main className="auth-shell"><section className="auth-card">
-      <div className="brand">Onesa <span>AI Platform</span></div>
-      <h1>{locale === "de" ? "Ein Konto. Dein Onesa-Arbeitsbereich." : "One account. Your Onesa workspace."}</h1>
+      <div className="brand"><OnesaLockup/></div>
+      <h1>{locale === "de" ? "Gemeinsam weiterdenken." : "Think it through, together."}</h1>
+      <p className="auth-lede">{locale === "de"
+        ? "Chat, Dokumente und Aufgaben an einem geschützten Ort."
+        : "Chat, documents and tasks in one private place."}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <OnesaSignIn method={identityMethod} preserveDraft={hasWorkspace} onAuthenticated={acceptUser}/>
       <LanguageSelect/>
@@ -415,10 +448,10 @@ export default function Chat() {
       <main className="auth-shell">
         <section className="auth-card">
           <div className="brand">
-            Onesa <span>AI Platform</span>
+            <OnesaLockup/>
           </div>
           <h1>{signup ? copy.createTitle : copy.welcome}</h1>
-          <p>{locale==='de'?'Gespräche führen, eigenes Wissen nutzen und Aufgaben mit geführten Werkzeugen bearbeiten. Onesa AI Platform ist unser geschützter KI-Arbeitsbereich.':'Talk through ideas, use your own knowledge and work with guided tools. Onesa AI Platform is our protected AI workspace.'}</p>
+          <p>{locale==='de'?'Ideen, Wissen und geführte Werkzeuge an einem geschützten Ort.':'Ideas, knowledge and guided tools in one protected place.'}</p>
           <p>{signup?(locale==='de'?'Die Registrierung hängt von der Freigabe dieser Umgebung ab. Wenn eine Einladung erforderlich ist, verwenden Sie Ihren privaten Einladungslink.':'Registration depends on this environment’s access policy. If an invitation is required, use your private invitation link.'):(locale==='de'?'Mit Ihrem bestehenden Plattformkonto anmelden. Ein Plattformkonto gewährt keinen Administrator-, Engineering- oder Robot-Zugriff.':'Sign in with your existing platform account. A platform account does not grant administrator, engineering or Robot access.')}</p>
           <nav className="auth-orientation" aria-label={locale==='de'?'Plattform kennenlernen':'Learn about the platform'}><a href={documentationUrls.public+'/docs/public/ai-platform'}>{locale==='de'?'Produkt und Funktionen':'Product and capabilities'}</a><a href={documentationUrls.public+'/docs/public/quickstart'}>{locale==='de'?'Entwickler-Schnellstart':'Developer quickstart'}</a></nav>
           {(checking || identityMethod?.pending) && <p role="status">{copy.opening}</p>}
@@ -493,31 +526,31 @@ export default function Chat() {
         className={`sidebar ${menu ? "open" : ""}`}
         role={menu ? "dialog" : undefined}
         aria-modal={menu ? true : undefined}
-        aria-label="Conversation navigation"
+        aria-label={t("Conversation navigation", "Gesprächsnavigation")}
       >
         {menu && (
           <button
             className="mobile-toggle"
-            aria-label="Close conversations"
+            aria-label={t("Close conversations", "Gespräche schließen")}
             onClick={closeMenu}
           >
-            Close ×
+            {t("Close ×", "Schließen ×")}
           </button>
         )}
         <div className="brand">
-          Onesa <span>AI Platform</span>
+          <OnesaLockup/>
         </div>
-        <nav className="feature-nav" aria-label="AI workspace">
+        <nav className="feature-nav" aria-label={t("AI workspace", "KI-Arbeitsbereich")}>
           <Link href="/" aria-current="page">{copy.chat}</Link>
-          <Link href="/work">{locale === "de" ? "Arbeiten" : "Work"}</Link>
+          <Link href="/work">{t("Work", "Arbeiten")}</Link>
           <Link href="/plugins">Plugins</Link>
           <Link href="/knowledge">{copy.knowledge}</Link>
           <Link href="/agents">{copy.agents}</Link>
           <Link href="/travel">{copy.travel}</Link>
           <IndustrialNav />
         </nav>
-        <nav className="workspace-resources" aria-label="Workspace resources">
-          <Link href="/settings" prefetch={false} lang="en">Account settings</Link>
+        <nav className="workspace-resources" aria-label={t("Workspace resources", "Arbeitsbereich-Ressourcen")}>
+          <Link href="/settings" prefetch={false}>{t("Account settings", "Kontoeinstellungen")}</Link>
           {user.administrator && identityMethod?.account_url && (
             <>
               <a href={identityMethod.account_url + "?tab=access"}>
@@ -547,7 +580,7 @@ export default function Chat() {
         >
           {copy.newConversation}
         </button>
-        <nav className="conversation-history" aria-label="Conversations">
+        <nav className="conversation-history" aria-label={t("Conversations", "Gespräche")}>
           <RecordPageControls page={history} />
           {list.map((c) => (
             <button
@@ -560,12 +593,12 @@ export default function Chat() {
             </button>
           ))}
           {!history.loading && !history.error && !list.length && (
-            <p className="caption">Your saved conversations appear here.</p>
+            <p className="caption">{t("Your saved conversations appear here.", "Hier erscheinen Ihre gespeicherten Gespräche.")}</p>
           )}
         </nav>
         <LanguageSelect />
         <div className="account">
-          <span>{user.display_name}</span>
+          <span className="account-name"><span className="account-avatar" aria-hidden="true">{accountInitials(user.display_name)}</span><span className="account-display-name">{user.display_name}</span></span>
           <button disabled={busy} onClick={logout}>
             {user.identity_mode === "onesa" ? (locale === "de" ? "Von Onesa abmelden" : "Sign out of Onesa") : copy.signOut}
           </button>
@@ -574,69 +607,70 @@ export default function Chat() {
       {menu && (
         <button
           className="nav-backdrop"
-          aria-label="Close navigation backdrop"
+          aria-label={t("Close navigation", "Navigation schließen")}
           onClick={closeMenu}
         />
       )}
-      <section lang="en" className="main" inert={menu ? true : undefined}>
+      <section lang={locale} className="main" inert={menu ? true : undefined}>
         <ProductionWorkspaceCue authenticated />
         <header className="topbar">
           <button
             ref={toggle}
             className="mobile-toggle"
-            aria-label="Toggle conversations"
+            aria-label={t("Toggle conversations", "Gespräche ein- oder ausblenden")}
             aria-expanded={menu}
             aria-controls="conversation-sidebar"
             onClick={() => setMenu(!menu)}
           >
             ☰
           </button>
-          <h1 title={list.find((c) => c.id === selected)?.title || "Chat"}>{list.find((c) => c.id === selected)?.title || "Chat"}</h1>
+          <h1 title={list.find((c) => c.id === selected)?.title || copy.chat}>{list.find((c) => c.id === selected)?.title || copy.chat}</h1>
           {selected && (
             <>
               <button disabled={busy} onClick={rename}>
-                Rename
+                {t("Rename", "Umbenennen")}
               </button>
-              <button disabled={busy} onClick={remove}>
-                Delete
+              <button className="danger" disabled={busy} onClick={remove}>
+                {t("Delete", "Löschen")}
               </button>
             </>
           )}
+          <Link href="/settings" prefetch={false} className="account-avatar account-avatar-link" aria-label={locale === "de" ? "Mein Konto öffnen" : "Open my account"} title={user.display_name}>{accountInitials(user.display_name)}</Link>
         </header>
-        <p className="inference-status" role="status">
+        <p className="inference-status" role="status" title={model ? `${model.backend} · ${model.model_identifier}` : undefined}>
           {model ? <>
             {model.real_inference
-              ? "Real inference"
-              : "Mock inference — no AI model"}
+              ? t("Real inference", "Echte KI-Antworten")
+              : t("Mock inference — no AI model", "Simulierte Antworten – kein KI-Modell")}
             {" · "}
-            {model.backend}
+            {providerLabel(model.backend)}
             {" · "}
             {model.model_identifier}
-          </> : "Loading inference configuration…"}
+          </> : t("Loading inference configuration…", "KI-Konfiguration wird geladen…")}
         </p>
-        <p className="inference-status conversation-status" role="status">{busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : "")}</p>
+        <p className="conversation-status visually-hidden" role="status">{announcement || (busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : ""))}</p>
         <div ref={messageViewport} className="messages" aria-busy={busy} onScroll={event => {
           const element = event.currentTarget;
           followLatest.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
         }}>
           {!messages.length && partial === null && (
             <div className="welcome">
-              <p className="eyebrow">YOUR AI WORKSPACE</p>
+              <p className="eyebrow">{locale === "de" ? "BEREIT, WENN SIE ES SIND" : "READY WHEN YOU ARE"}</p>
               <h2>
-                What would you like
+                {locale === "de" ? "Große Ideen beginnen" : "Great ideas start"}
                 <br />
-                to explore?
+                {locale === "de" ? "mit Fragen." : "with questions."}
               </h2>
               <p>
-                {locale==='de'?'Beginnen Sie mit einer Frage. Für Antworten aus eigenen Dokumenten fügen Sie zunächst unter Knowledge eine Quelle hinzu.':'Start with a question. For answers based on your documents, add a source in Knowledge first.'}
+                {locale==='de'?'Fragen Sie einfach los. Für Antworten aus Ihren Dateien fügen Sie unter Knowledge Dokumente hinzu.':'Ask anything. For answers from your own files, add documents in Knowledge.'}
               </p>
               <p><Link href="/knowledge">{locale==='de'?'Eigene Wissensquelle hinzufügen':'Add your first knowledge source'}</Link>{' · '}<a href={documentationUrls.public+'/docs/public/applications'}>{locale==='de'?'Anwendungsleitfaden lesen':'Read the application guide'}</a></p>
               <div className="suggestions">
                 {[
-                  "Explain a complex idea simply",
-                  "Help me plan my next project",
-                  "Review a piece of code",
-                  "Explore a new perspective",
+                  t("Explain a complex idea simply", "Eine komplexe Idee einfach erklären"),
+                  t("Help me plan my next project", "Mein nächstes Projekt planen"),
+                  t("Review a piece of code", "Ein Stück Code prüfen"),
+                  t("Explore a new perspective", "Eine neue Perspektive entdecken"),
                 ].map((text) => (
                   <button
                     key={text}
@@ -645,7 +679,7 @@ export default function Chat() {
                       entry.current?.focus({ preventScroll: true });
                     }}
                   >
-                    {text} ↗
+                    {text}
                   </button>
                 ))}
               </div>
@@ -654,15 +688,14 @@ export default function Chat() {
           {messages.map((m) => (
             <article key={m.id} className={`message ${m.role}`}>
               <div className="label">
-                {m.role === "user" ? "You" : "Onesa AI"}
+                {m.role === "user" ? t("You", "Sie") : "Onesa AI"}
               </div>
               <Suspense fallback={<div style={{whiteSpace: "pre-wrap"}}>{m.content.text}</div>}>
                 <MessageContent text={m.content.text}/>
               </Suspense>
-              {m.role === "assistant" && <SpeechReader text={m.content.text} language={locale === "de" ? "de-DE" : "en-US"}/>}
               {!!m.content.sources?.length && (
                 <div className="sources">
-                  Sources:{" "}
+                  {t("Sources:", "Quellen:")}{" "}
                   {m.content.sources.map((source, i) => (
                     <Link key={i} href="/knowledge">
                       {source.title}
@@ -670,21 +703,31 @@ export default function Chat() {
                   ))}
                 </div>
               )}
-              <button
-                onClick={() =>
-                  navigator.clipboard
-                    .writeText(m.content.text)
-                    .catch(() => setError("Unable to copy message"))
-                }
-              >
-                Copy message
-              </button>
+              <div className="message-actions">
+                <button
+                  type="button"
+                  aria-label={t("Copy message", "Nachricht kopieren")}
+                  onClick={() =>
+                    navigator.clipboard
+                      .writeText(m.content.text)
+                      .then(() => {
+                        setCopied(m.id);
+                        setAnnouncement(t("Message copied.", "Nachricht kopiert."));
+                        window.setTimeout(() => { setCopied(current => current === m.id ? null : current); setAnnouncement(""); }, 2000);
+                      })
+                      .catch(() => setError(t("Unable to copy message", "Die Nachricht konnte nicht kopiert werden")))
+                  }
+                >
+                  {copied === m.id ? t("Copied", "Kopiert") : t("Copy", "Kopieren")}
+                </button>
+                {m.role === "assistant" && <SpeechReader text={m.content.text} language={locale === "de" ? "de-DE" : "en-US"}/>}
+              </div>
             </article>
           ))}
           {partial !== null && (
             <article className="message">
               <div className="label">
-                Onesa AI {busy ? "· Generating" : "· Interrupted"}
+                Onesa AI {busy ? t("· Generating", "· Antwortet") : t("· Interrupted", "· Unterbrochen")}
               </div>
               <Suspense fallback={<div style={{whiteSpace: "pre-wrap"}}>{partial || "…"}</div>}>
                 <MessageContent text={partial || "…"} highlight={false}/>
@@ -693,11 +736,14 @@ export default function Chat() {
           )}
         </div>
         <div className="composer">
+          {allowanceText && allowanceText.level !== "available" && (
+            <p className={`allowance-note allowance-${allowanceText.level}`} role="status">{allowanceText.detail}</p>
+          )}
           {(!!documents.length || knowledge.error || knowledge.loading) && (
             <details className="document-picker">
-              <summary>Use documents ({documentIds.length} selected)</summary>
+              <summary>{t(`Use documents (${documentIds.length} selected)`, `Dokumente verwenden (${documentIds.length} ausgewählt)`)}</summary>
               <RecordPageControls page={knowledge} />
-              {!!documentIds.length && <button type="button" disabled={busy} onClick={() => setDocumentIds([])}>Clear selected documents</button>}
+              {!!documentIds.length && <button type="button" disabled={busy} onClick={() => setDocumentIds([])}>{t("Clear selected documents", "Auswahl aufheben")}</button>}
               {documents.map((d) => (
                 <label key={d.id}>
                   <input
@@ -725,9 +771,9 @@ export default function Chat() {
           <form onSubmit={send} className="input-wrap">
             <textarea
               ref={entry}
-              aria-label="Message Onesa AI"
+              aria-label={t("Message Onesa AI", "Nachricht an Onesa AI")}
               disabled={!knowledgeReady}
-              placeholder="Message Onesa AI…"
+              placeholder={t("Message Onesa AI…", "Nachricht an Onesa AI…")}
               value={input}
               maxLength={32000}
               onChange={(e) => setInput(e.target.value)}
@@ -751,21 +797,21 @@ export default function Chat() {
               }}/>
             {busy ? (
               <button type="button" disabled={!canStop} onClick={() => void stop()}>
-                Stop
+                {t("Stop", "Stopp")}
               </button>
             ) : (
               <button
                 className="send"
                 disabled={!input.trim() || !knowledgeReady}
-                aria-label="Send message"
+                aria-label={t("Send message", "Nachricht senden")}
               >
-                Send ↑
+                {t("Send ↑", "Senden ↑")}
               </button>
             )}
           </form>
           <div className="caption">
-            <span className="composer-shortcuts">Enter to send · Shift + Enter for a new line.</span>
-            <DocumentationHelp topic="chat" /> · Check important information.
+            <span className="composer-shortcuts">{t("Enter to send · Shift + Enter for a new line.", "Eingabetaste zum Senden · Umschalt + Eingabetaste für eine neue Zeile.")}</span>
+            <DocumentationHelp topic="chat" /> · {t("Check important information.", "Prüfen Sie wichtige Informationen.")}
           </div>
         </div>
       </section>

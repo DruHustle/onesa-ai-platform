@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-export const metadata: Metadata = { title: "Agents" };
+import { localizedTitle } from "../../lib/server/locale";
+export const generateMetadata = localizedTitle("Agents", "Agenten");
 export default function Layout({ children }: { children: React.ReactNode }) {
   return children;
 }
