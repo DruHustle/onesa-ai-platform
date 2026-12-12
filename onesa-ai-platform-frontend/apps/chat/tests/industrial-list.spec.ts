@@ -67,10 +67,15 @@ test("Industrial navigation requires a valid eligible response and marks German 
   await expect(page.locator('nav[aria-label="AI workspace"] a[href="/industrial"]')).toHaveCount(0);
 });
 
-test("untranslated Travel content stays English after changing the interface language", async ({ page }) => {
+test("Travel content follows the interface language without a reload", async ({ page }) => {
   await page.goto("/travel");
   await page.getByLabel("Interface language").selectOption("de");
-  await expect(page.locator("main.feature-shell > section").last()).toHaveAttribute("lang", "en");
+  const content = page.locator("main.feature-shell > section").last();
+  await expect(content).toHaveAttribute("lang", "de");
+  await expect(content.getByLabel("Reiseziel")).toBeVisible();
+  await page.getByLabel("Sprache der Oberfläche").selectOption("en");
+  await expect(content).toHaveAttribute("lang", "en");
+  await expect(content.getByLabel("Destination")).toBeVisible();
 });
 
 test("German investigation keeps untranslated narrative and source passages marked English", async ({ page }) => {

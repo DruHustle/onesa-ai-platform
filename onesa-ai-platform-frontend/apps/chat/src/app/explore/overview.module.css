@@ -5,12 +5,38 @@
 }
 
 .header {
-  margin-block-end: 2.5rem;
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+  margin-block-end: 3rem;
+}
+
+@media (min-width: 56rem) {
+  .header { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+}
+
+.intro { min-width: 0; }
+
+.intro > p {
+  margin-block: 0 1.5rem;
+  font-size: clamp(1.125rem, 2.5vw, 1.375rem);
+}
+
+/* The product screen keeps its own colours inside a readable frame in both modes. */
+.screen {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--onesa-divider);
+  border-radius: calc(var(--onesa-radius) * 2);
+  background: #ffffff;
+  box-shadow: 0 18px 48px #10263e1f;
 }
 
 .header h1 {
-  margin-block: 0 0.5rem;
+  margin-block: 0 0.75rem;
   font-size: clamp(2rem, 7vw, 3.5rem);
+  line-height: 1.05;
 }
 
 .header p,
@@ -26,8 +52,7 @@
 }
 
 .actions > a,
-.feature > a,
-.feature summary {
+.feature > a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
@@ -60,16 +85,30 @@
 }
 
 .feature h3 {
-  margin-block: 0;
+  margin-block: 0.75rem 0;
 }
 
-.feature details {
-  inline-size: 100%;
+.feature p {
+  margin-block: 0.25rem 0.5rem;
+}
+
+.feature > a {
   margin-block-start: auto;
+  color: var(--onesa-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
-.feature summary {
-  display: list-item;
-  cursor: pointer;
-  align-content: center;
+.icon {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0.5rem;
+  border-radius: var(--onesa-radius);
+  background: var(--onesa-info-surface);
+  color: var(--onesa-accent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

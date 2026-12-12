@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type SetStateAction } from "react";
 import { call } from "./api";
+import { useLocale } from "./i18n";
 
 const subscribe = (changed: () => void) => {
   window.addEventListener("popstate", changed);
@@ -22,6 +23,7 @@ export function useRecordSelection(parameter: string): [string | null, (value: s
 
 /** One bounded page in memory; URL cursors survive reload and browser Back. */
 export function useRecordPage<T extends { id: string }>(path: string, identity = "session", subject = "history") {
+  const { locale } = useLocale();
   const search = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const cursor = new URLSearchParams(search).get(`page_${path.split("/").pop()}`);
   const [attempt, setAttempt] = useState(0);
@@ -47,10 +49,12 @@ export function useRecordPage<T extends { id: string }>(path: string, identity =
           nextCursor: value.next_cursor || null, error: ""}));
       })
       .catch(() => { if (!controller.signal.aborted) setResult({key, items: [], nextCursor: null,
-        error: `${subject[0].toUpperCase() + subject.slice(1)} is unavailable. Retry this page or return to the first page.`}); })
+        error: locale === "de"
+          ? "Diese Liste ist nicht verfügbar. Versuchen Sie es erneut oder kehren Sie zur ersten Seite zurück."
+          : `${subject[0].toUpperCase() + subject.slice(1)} is unavailable. Retry this page or return to the first page.`}); })
       .finally(() => { if (!controller.signal.aborted) pending.current = false; });
     return () => controller.abort();
-  }, [identity, key, cursor, path, subject]);
+  }, [identity, key, cursor, path, subject, locale]);
   function go(value: string | null) {
     if (pending.current) return;
     pending.current = true;
@@ -73,10 +77,11 @@ export function RecordPageControls({page, subject = "records"}: {subject?: strin
   loading: boolean; error: string; cursor: string | null; nextCursor: string | null;
   reload: () => void; first: () => void; next: () => void;
 }}) {
-  return <div role="group" aria-label="Record pages">
-    {page.loading && <p role="status">Loading {subject}…</p>}
-    {page.error && <p role="alert">{page.error} <button onClick={page.reload}>Retry history</button></p>}
-    {page.cursor && <button disabled={page.loading} onClick={page.first}>First page</button>}
-    {page.nextCursor && <button disabled={page.loading} onClick={page.next}>Older records</button>}
+  const { locale } = useLocale(), de = locale === "de";
+  return <div role="group" aria-label={de ? "Seiten" : "Record pages"}>
+    {page.loading && <p role="status">{de ? "Wird geladen…" : `Loading ${subject}…`}</p>}
+    {page.error && <p role="alert">{page.error} <button onClick={page.reload}>{de ? "Erneut laden" : "Retry history"}</button></p>}
+    {page.cursor && <button disabled={page.loading} onClick={page.first}>{de ? "Erste Seite" : "First page"}</button>}
+    {page.nextCursor && <button disabled={page.loading} onClick={page.next}>{de ? "Ältere Einträge" : "Older records"}</button>}
   </div>;
 }

@@ -250,7 +250,9 @@ test("late model metadata does not move Send out from under an in-progress click
     model.release();
     await expect(page.locator(".inference-status").first()).toContainText("deterministic-mock");
     await page.mouse.up();
-    await expect(page.locator("main").getByRole("alert")).toContainText("Synthetic submission reached the API");
+    // The click reached the API exactly once; customers see plain wording, never the raw server error.
+    await expect(page.locator("main").getByRole("alert")).toContainText("The answer was interrupted. Send your message again to retry.");
+    await expect(page.locator("main").getByRole("alert")).not.toContainText("Synthetic submission reached the API");
     expect(submissions).toBe(1);
   } finally {
     model.release();

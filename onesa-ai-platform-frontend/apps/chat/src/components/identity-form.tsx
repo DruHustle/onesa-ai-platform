@@ -3,9 +3,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "./onesa-sign-in";
 import { call } from "../lib/api";
+import { useText } from "../lib/i18n";
 
 export default function IdentityForm({ invitation = false }: { invitation?: boolean }) {
   const method = useOnesaIdentity();
+  const t = useText();
   const [token, setToken] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,27 +59,27 @@ export default function IdentityForm({ invitation = false }: { invitation?: bool
       } else if (submittedToken) {
         await call("/auth/recovery/complete", "POST", { token: submittedToken, new_password: form.get("password") }, request.signal);
         if (isCurrent()) {
-          currentToken.current = ""; setToken(""); setMessage("Password changed. Your old sessions have been revoked. Sign in with your new password.");
+          currentToken.current = ""; setToken(""); setMessage(t("Password changed. Your old sessions have been revoked. Sign in with your new password.", "Passwort geändert. Ihre bisherigen Sitzungen wurden beendet. Melden Sie sich mit Ihrem neuen Passwort an."));
         }
       } else {
         await call("/auth/recovery/request", "POST", { email: form.get("email") }, request.signal);
-        if (isCurrent()) setMessage("If this account is eligible, a recovery message has been queued. This does not confirm delivery.");
+        if (isCurrent()) setMessage(t("If this account is eligible, a recovery message has been queued. This does not confirm delivery.", "Wenn dieses Konto berechtigt ist, wurde eine Wiederherstellungsnachricht eingeplant. Das bestätigt nicht die Zustellung."));
       }
-    } catch (error) { if (isCurrent()) setMessage(error instanceof Error ? error.message : "Request failed"); }
+    } catch (error) { if (isCurrent()) setMessage(error instanceof Error ? error.message : t("Request failed", "Die Anfrage ist fehlgeschlagen")); }
     finally { if (isCurrent()) { pending.current = null; setBusy(false); } }
   }
   if (!method || method.unavailable || method.enabled) return <main className="auth-shell"><section className="auth-card">
-    <h1>{invitation ? "Your Onesa account" : "Onesa account recovery"}</h1>
+    <h1>{invitation ? t("Your account", "Ihr Konto") : t("Reset your password", "Passwort zurücksetzen")}</h1>
     {method?.enabled && !method.unavailable
-      ? <><p>Use your Onesa account to manage your credentials and recover access.</p><OnesaSignIn method={method} next="/settings" /></>
+      ? <><p>{t("Use your Onesa account to manage your credentials and recover access.", "Verwalten Sie Ihre Zugangsdaten und stellen Sie den Zugriff über Ihr Onesa-Konto wieder her.")}</p><OnesaSignIn method={method} next="/settings" /></>
       : <IdentityEntryStatus method={method}/>}
   </section></main>;
-  return <main className="auth-shell"><section className="auth-card"><h1>{invitation ? "Accept invitation" : "Account recovery"}</h1>
-    {invitation && !token ? <p role="alert">Open your private invitation link. An invitation is required.</p> : <form onSubmit={submit}>
-      {(invitation || !token) && <label>Email<input type="email" name="email" autoComplete="email" required /></label>}
-      {invitation && <label>Display name<input name="name" maxLength={80} required /></label>}
-      {(invitation || token) && <label>New password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>}
-      <button disabled={busy || method.pending}>{busy ? "Please wait…" : invitation ? "Create invited account" : token ? "Set new password" : "Request recovery"}</button>
+  return <main className="auth-shell"><section className="auth-card"><h1>{invitation ? t("Accept invitation", "Einladung annehmen") : t("Account recovery", "Konto wiederherstellen")}</h1>
+    {invitation && !token ? <p role="alert">{t("Open your private invitation link. An invitation is required.", "Öffnen Sie Ihren privaten Einladungslink. Eine Einladung ist erforderlich.")}</p> : <form onSubmit={submit}>
+      {(invitation || !token) && <label>{t("Email", "E-Mail")}<input type="email" name="email" autoComplete="email" required /></label>}
+      {invitation && <label>{t("Display name", "Anzeigename")}<input name="name" maxLength={80} required /></label>}
+      {(invitation || token) && <label>{t("New password", "Neues Passwort")}<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>}
+      <button disabled={busy || method.pending}>{busy ? t("Please wait…", "Bitte warten…") : invitation ? t("Create invited account", "Eingeladenes Konto erstellen") : token ? t("Set new password", "Neues Passwort festlegen") : t("Request recovery", "Wiederherstellung anfordern")}</button>
     </form>}
-    <p role="status">{message}</p><Link href="/">Back to sign in</Link></section></main>;
+    <p role="status">{message}</p><Link href="/">{t("Back to sign in", "Zurück zur Anmeldung")}</Link></section></main>;
 }

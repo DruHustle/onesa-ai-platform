@@ -1,4 +1,6 @@
 import { csrf } from "./api";
+import { localizeApiMessage } from "./api-messages";
+import { pageText } from "./i18n";
 const maximum = 5 * 1024 * 1024,
   chunkBytes = 512 * 1024;
 function base64(bytes: Uint8Array) {
@@ -13,7 +15,7 @@ export async function uploadDocument(
 ): Promise<void> {
   const file = data.get("file");
   if (!(file instanceof File) || file.size < 1 || file.size > maximum)
-    throw new Error("Upload a document between 1 byte and 5 MiB");
+    throw new Error(pageText("Upload a document between 1 byte and 5 MiB", "Laden Sie ein Dokument zwischen 1 Byte und 5 MiB hoch"));
   const headers = {
     "X-CSRF-Token": csrf(),
     "Content-Type": "application/json",
@@ -44,7 +46,9 @@ export async function uploadDocument(
         window.dispatchEvent(new Event("onesa-session-expired"));
       }
       const error = await result.json().catch(() => ({}));
-      throw new Error(error.error?.message || "Upload failed");
+      throw new Error(error.error?.message
+        ? localizeApiMessage(error.error.message, document.documentElement.lang)
+        : pageText("Upload failed", "Der Upload ist fehlgeschlagen"));
     }
     return result.status === 204 ? undefined : result.json();
   }

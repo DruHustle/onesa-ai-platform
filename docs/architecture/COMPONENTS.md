@@ -23,9 +23,10 @@ African/regional use cases are optional specializations. See ADR 0003 and AI_SOV
 GPU model execution, semantic embedding service, real travel providers, distributed job
 queues, object-storage adapters and robotics integrations are not implemented deployments.
 
-onesa-ai-platform-frontend/apps/chat/src/lib/i18n.tsx supplies English/German navigation/sign-in catalogs and a persisted
-non-sensitive preference; server layout reads a validated preference/ONESA_UI_LOCALE. Other
-workspace text remains English. training/pipeline.py accepts extensible language/domain metadata;
+onesa-ai-platform-frontend/apps/chat/src/lib/i18n.tsx supplies English/German catalogs, side-by-side page copy and a persisted
+non-sensitive preference; server layout reads a validated preference/ONESA_UI_LOCALE. The workspace
+is German apart from the operator-only Digital Twins and Cybersecurity areas and model output;
+lib/api-messages.ts gives API error messages German wording. training/pipeline.py accepts extensible language/domain metadata;
 registry.py adds logical profiles/provenance/evaluation evidence; evaluate.py adds optional paired
 base regression reporting. These are additive extensions with stable API/database contracts.
 
