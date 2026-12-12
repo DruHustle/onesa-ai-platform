@@ -52,12 +52,11 @@ def check(folder, binding, operation):
         r.require(
             plan["binding"] == binding
             and r.profiles.workflow_mode("identity", enabled) == "foundation"
-            and plan.get("migration_revision")
-            == plan.get("expected_schema_revision")
-            == r.IDENTITY_SCHEMA,
+            and plan.get("migration_revision") == plan.get("expected_schema_revision")
+            and plan.get("expected_schema_revision") in r.IDENTITY_SCHEMAS,
             "EXACT_IDENTITY_FOUNDATION_FORWARD_PROFILE_REQUIRED",
         )
-        revision = r.IDENTITY_SCHEMA
+        revision = plan["expected_schema_revision"]
     name = "onesa-forward-check-" + UUID(operation).hex
     socket = folder / "forward-check-socket"
     socket.mkdir(mode=0o700)

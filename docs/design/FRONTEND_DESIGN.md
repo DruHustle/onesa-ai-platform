@@ -51,13 +51,21 @@ behavior only and do not replace backend, real-model or hosted acceptance.
 
 English remains default. Shared auth/navigation copy is externalized in lib/i18n.tsx with
 English/German catalogs and typed keys; language selection persists in a non-sensitive cookie.
+Page copy keeps both languages side by side at each call site (`useText()`, or `pageText()` in
+effects and handlers that outlive a render), and German uses the formal "Sie" throughout.
 Server layout validates cookie and ONESA_UI_LOCALE against installed catalogs, renders html.lang
 and initializes context. Invalid preferences fall back to the configured catalog; invalid
 operator configuration fails explicitly. The shared company footer consumes this context,
 so its contact and legal link labels and Portal destinations follow language changes
 immediately while retaining the server-selected locale on first render.
-Other chat/knowledge/agent/travel workspace text and
-API error messages remain English. Complete reviewed translations are separate work, not claimed.
+Chat, Knowledge, Work, Plugins, Agents, Travel, Settings, Industrial, sign-in, recovery and
+the 404 page are translated, including browser tab titles, dates (de-DE) and the AI allowance.
+API error messages are shown in German through `lib/api-messages.ts`, keyed by the exact
+English text; a unit test fails when a customer-facing backend message has no German entry,
+and an unknown message is shown unchanged in English. Digital Twins and Cybersecurity, which
+are operator-only and switched off in production, stay English and are marked `lang="en"`,
+as are model output, synthetic fixture text and Industrial reference passages. The German
+copy has not had an independent linguistic review; that review is not claimed.
 Add French/Spanish/other catalogs and migrate remaining strings incrementally; retain model output
 verbatim and never infer language performance from interface availability. No official tagline
 or geographic identity is embedded in model routing. Draft translation needs linguistic review.

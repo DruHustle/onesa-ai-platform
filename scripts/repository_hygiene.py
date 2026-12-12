@@ -155,6 +155,9 @@ def secrets(data, name):
             }.get(name)
             if fixture is not None:
                 matches = [m for m in matches if matched_line(data, m) != fixture]
+            elif name == "onesa-ai-platform-backend/tests/test_bedrock_ergo_trial.py":
+                fixture = b'TOKEN = "fixture-only-ergo-token"'
+                matches = [m for m in matches if matched_line(data, m) != fixture]
             # Only explicit replacement instructions are placeholders. Substring
             # matches can hide real credentials containing ordinary words.
             matches = [

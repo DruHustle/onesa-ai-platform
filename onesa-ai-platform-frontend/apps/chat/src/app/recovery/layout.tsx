@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-export const metadata: Metadata = { title: "Account recovery" };
+import { localizedTitle } from "../../lib/server/locale";
+export const generateMetadata = localizedTitle("Account recovery", "Konto wiederherstellen");
 export default function Layout({ children }: { children: React.ReactNode }) {
   return children;
 }

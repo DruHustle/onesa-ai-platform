@@ -9,6 +9,79 @@ through npm overrides for Chat, Docs, the contract generator and both owner CLI
 runtimes. The release has the same dependencies, engines and BlueOak-1.0.0
 licence as 11.0.8. The adapter's packed source, archives and provenance are unchanged.
 
+## 12 December 2026 callable adapter 1.0.2
+
+The callable adapter now declares upstream minimatch 11.0.10 itself. Version 1.0.1
+still declared 11.0.8, so Dependabot reported
+[GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) against
+its manifest, although the 7 December overrides already installed 11.0.10. Those
+`minimatch-fixed` overrides are now redundant and are removed from Docs, the owner
+CLI and the contract generator. The adapter code, upstream implementation and
+BlueOak-1.0.0 licence are unchanged. The regenerated archive and provenance replace
+1.0.1 in all three consumers. The other vendored backports repack byte-identically.
+
+## 12 December 2026 selector parser pin
+
+The Docs audit reported css-what 6.2.2 for
+[re-emitted rule delimiters](https://github.com/advisories/GHSA-4x64-245j-54h4),
+[parser stack exhaustion](https://github.com/advisories/GHSA-2xp8-p559-r942) and
+[serializer stack exhaustion](https://github.com/advisories/GHSA-9j36-46c5-8qff).
+It reaches Docs through css-select 4 in renderkid and css-select 5 in cheerio-select
+and svgo 3. Only css-select 7 accepts the fix, and the current renderkid and
+cheerio-select releases still require older versions. An override selects css-what
+8.1.0, an ES module that Node 24 loads for those CommonJS callers. A Docs security
+test checks the advisory proof of concept, a 5,000-level selector, real css-select,
+cheerio and renderkid output, and a single locked copy. Remove the override once
+those callers move to css-select 7 upstream.
+
+## 4 December 2026 release pins
+
+The 4 December security release moved Docs to webpack-dev-server 6.1.0, with
+overrides for cross-spawn 7.1.2, Terser 5.51.4, ws 7.5.14 and ws 8.23.1. It reached
+`dev` through the 9 December reconciliation of `main`. webpack-dev-server 6 no
+longer installs SockJS or faye-websocket, so the 2 December websocket-driver 0.8.3
+override and its echo tests are retired. A Docs security test now fails if that
+chain returns to the lock. The owner release tools use glob 14.0.7. The callable
+adapter keeps its 2 December archive and provenance.
+
+## 2 December 2026 dependency refresh
+
+The exact-source platform audits identified newly published advisories in the
+existing build tools. Keep their audit thresholds unchanged. Scoped matcher pins
+now select upstream minimatch 11.0.8 for
+[quadratic compilation](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
+[literal escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
+[cache retention](https://github.com/advisories/GHSA-hqmv-qgp3-jx75). The callable
+adapter increments to 1.0.1, with regenerated archives and provenance for Docs,
+the owner CLI and the contract generator. Its upstream implementation and Blue
+Oak license remain intact. Existing real-consumer tests also check literal
+escaping and a long wildcard pattern inside the bounded worker.
+The owner tools also use glob 14.0.6 for its
+[ignore-pattern expansion limit](https://github.com/advisories/GHSA-qxr8-q827-836c).
+Their real ignore-pattern calls must refuse excessive expansion in bounded child
+processes, while the existing cancellation, workspace and packlist checks remain.
+
+The affected locks select compatible fixed releases of
+[cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+[http-proxy-middleware](https://github.com/advisories/GHSA-hvp5-3mrg-q5hg),
+[Terser](https://github.com/advisories/GHSA-6jpm-p5cq-9q44) and
+[ws](https://github.com/advisories/GHSA-37g9-w4hg-h9qr). The existing SockJS/Faye
+chain needs a scoped websocket-driver 0.8.3 override because its 0.7 range cannot
+select the upstream fixes for
+[malformed messages](https://github.com/advisories/GHSA-v36f-rjg3-3v46),
+[unsolicited pong](https://github.com/advisories/GHSA-9g4r-f5gq-qjrr),
+[empty fragments](https://github.com/advisories/GHSA-7487-9gcw-9w8w) and
+[input after close](https://github.com/advisories/GHSA-v674-7268-hvqh). Version 0.8.3
+also retains the upstream follow-up fixes for buffered handshake data and closing
+state. The tests exercise an actual local SockJS/Faye echo, server pong/close
+handling and Terser source-map inclusion controls. No framework major is changed.
+
+The frontend runtime independently requires Alpine libcrypto3/libssl3 3.5.10-r0
+or later. The [Alpine 3.24 security database](https://secdb.alpinelinux.org/v3.24/main.json)
+records the fixes for CVE-2026-107494 and CVE-2026-124709. This preserves the pinned
+Node base and existing runtime hardening. The rebuilt image must still pass its
+full advisory scan; package resolution or local tests do not establish that result.
+
 ## 28 October 2026 deepmerge backport
 
 The mandatory all-severity Docs audit now reports

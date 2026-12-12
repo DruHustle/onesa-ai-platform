@@ -15,10 +15,10 @@ export default function SignInComplete() {
     return () => controller.abort();
   }, []);
   return <main className="auth-shell"><section className="auth-card">
-    <h1>{de ? "Zurück zu deinem Arbeitsbereich" : "Return to your workspace"}</h1>
+    <h1>{de ? "Zurück zu Ihrem Arbeitsbereich" : "Return to your workspace"}</h1>
     {status === "checking" ? <p role="status">{de ? "Anmeldung wird geprüft…" : "Checking your sign-in…"}</p>
-      : status === "complete" ? <p>{de ? "Deine Onesa-Anmeldung ist bestätigt. Kehre zum ursprünglichen Fenster zurück, um weiterzuarbeiten." : "Your Onesa sign-in is confirmed. Return to the window where you started to continue your work."}</p>
-      : <p role="alert">{de ? "Deine Anmeldung konnte nicht bestätigt werden. Dein ursprünglicher Arbeitsbereich bleibt geöffnet." : "We could not confirm your sign-in. Your original workspace remains open."}</p>}
+      : status === "complete" ? <p>{de ? "Ihre Anmeldung ist bestätigt. Kehren Sie zum ursprünglichen Fenster zurück, um weiterzuarbeiten." : "Your sign-in is confirmed. Return to the window where you started to continue your work."}</p>
+      : <p role="alert">{de ? "Ihre Anmeldung konnte nicht bestätigt werden. Ihr ursprünglicher Arbeitsbereich bleibt geöffnet." : "We could not confirm your sign-in. Your original workspace remains open."}</p>}
     <a href="/">{de ? "AI Platform hier öffnen" : "Open AI Platform here"}</a>
   </section></main>;
 }

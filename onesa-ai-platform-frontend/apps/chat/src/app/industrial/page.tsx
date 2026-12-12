@@ -178,18 +178,18 @@ function Workspace() {
     if (reason instanceof Error && reason.name === "TimeoutError")
       return text(
         "The request timed out and may still finish on the server. Your entries are kept; refresh saved state before repeating a change.",
-        "Die Anfrage hat das Zeitlimit erreicht und kann auf dem Server noch abgeschlossen werden. Deine Eingaben bleiben erhalten; lade vor einer erneuten Änderung den gespeicherten Zustand.",
+        "Die Anfrage hat das Zeitlimit erreicht und kann auf dem Server noch abgeschlossen werden. Ihre Eingaben bleiben erhalten; laden Sie vor einer erneuten Änderung den gespeicherten Zustand.",
       );
     if (reason instanceof ApiError) {
       if (reason.status === 401)
         return text(
           "Session expired. Your draft is kept; sign in before trying again.",
-          "Sitzung abgelaufen. Dein Entwurf bleibt erhalten; melde dich erneut an.",
+          "Sitzung abgelaufen. Ihr Entwurf bleibt erhalten; melden Sie sich erneut an.",
         );
       if (reason.code === "revision_conflict")
         return text(
           "A newer revision exists. Your entries are kept; reopen the saved investigation before making a deliberate update.",
-          "Eine neuere Version ist vorhanden. Deine Eingaben bleiben erhalten; öffne die gespeicherte Untersuchung vor einer bewussten Änderung.",
+          "Eine neuere Version ist vorhanden. Ihre Eingaben bleiben erhalten; öffnen Sie die gespeicherte Untersuchung vor einer bewussten Änderung.",
         );
       if (reason.code === "industrial_demo_disabled")
         return text(
@@ -209,7 +209,7 @@ function Workspace() {
     }
     return text(
       "The request could not be confirmed. Your entries are kept. Reopen the investigation to check its saved state before retrying.",
-      "Die Anfrage konnte nicht bestätigt werden. Eingaben bleiben erhalten. Prüfe den gespeicherten Zustand vor einem erneuten Versuch.",
+      "Die Anfrage konnte nicht bestätigt werden. Eingaben bleiben erhalten. Prüfen Sie den gespeicherten Zustand vor einem erneuten Versuch.",
     );
   }
   useEffect(() => {
@@ -501,7 +501,7 @@ function Workspace() {
   }
   const facts = payload?.facts || preview?.facts;
   return (
-    <FeatureShell title="Industrial Investigation" contentLang={locale}>
+    <FeatureShell title={text("Industrial Investigation", "Industrial-Untersuchung")}>
       <div className={styles.banner}>
         <span>
           {text(
@@ -512,7 +512,7 @@ function Workspace() {
         <p>
           {text(
             "No connected equipment. Investigate evidence, then prepare an internal draft for human review.",
-            "Keine verbundenen Anlagen. Untersuche Belege und erstelle einen internen Entwurf zur menschlichen Prüfung.",
+            "Keine verbundenen Anlagen. Untersuchen Sie Belege und erstellen Sie einen internen Entwurf zur menschlichen Prüfung.",
           )}
         </p>
       </div>
@@ -665,7 +665,7 @@ function Workspace() {
               {importAvailable && <IndustrialFactsTool key={selected.id} investigation={selected} locked={locked} />}
               <button disabled={locked || generating} onClick={exportEvidence}>{text("Download synthetic evidence", "Synthetische Belege herunterladen")}</button>
               <details><summary>{text("Engineering review criteria", "Kriterien für die technische Prüfung")}</summary>
-                <p>{text("Check the asset, UTC window, coverage and source versions. Verify each fact and quoted source. Reject unsupported causes, invented certainty or operating instructions. Record missing evidence and useful corrections before accepting a draft.", "Prüfe Anlage, UTC-Zeitfenster, Abdeckung und Quellversionen. Prüfe jeden Fakt und jedes Zitat. Lehne unbelegte Ursachen, erfundene Gewissheit und Betriebsanweisungen ab. Dokumentiere fehlende Belege und Korrekturen vor Annahme eines Entwurfs.")}</p>
+                <p>{text("Check the asset, UTC window, coverage and source versions. Verify each fact and quoted source. Reject unsupported causes, invented certainty or operating instructions. Record missing evidence and useful corrections before accepting a draft.", "Prüfen Sie Anlage, UTC-Zeitfenster, Abdeckung und Quellversionen. Prüfen Sie jeden Fakt und jedes Zitat. Lehnen Sie unbelegte Ursachen, erfundene Gewissheit und Betriebsanweisungen ab. Dokumentieren Sie fehlende Belege und Korrekturen, bevor Sie einen Entwurf annehmen.")}</p>
                 <p>{text("Acceptance records your review of an internal draft. It does not authorize equipment work or establish independent human-domain validation.", "Die Annahme dokumentiert die Prüfung eines internen Entwurfs. Sie genehmigt keine Maschinenarbeit und belegt keine unabhängige fachliche Validierung.")}</p>
               </details>
               <div className={styles.actions}>
@@ -936,7 +936,7 @@ function Workspace() {
               <p>
                 {text(
                   "Saved only in your account. No ticket, work order or email is sent. You review your own draft; this is not an independent approval.",
-                  "Nur in deinem Konto gespeichert. Kein Ticket, Arbeitsauftrag oder E-Mail-Versand. Eigene Prüfung, keine unabhängige Freigabe.",
+                  "Nur in Ihrem Konto gespeichert. Kein Ticket, Arbeitsauftrag oder E-Mail-Versand. Eigene Prüfung, keine unabhängige Freigabe.",
                 )}
               </p>
               <form onSubmit={save}>

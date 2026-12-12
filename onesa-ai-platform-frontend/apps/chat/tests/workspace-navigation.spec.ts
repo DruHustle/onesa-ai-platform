@@ -86,18 +86,19 @@ test("mobile workspace options preserve the task and return keyboard focus", asy
   await expect(options).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("link", { name: "Account settings", exact: true })).toBeVisible();
   await page.getByLabel("Interface language").selectOption("de");
-  await expect(query).toHaveValue("Keep this search draft");
-  await page.getByRole("link", { name: "Account settings", exact: true }).focus();
+  // The page switches language in place: the draft stays and the controls read in German.
+  await expect(page.getByLabel("Ihre Dokumente durchsuchen", { exact: true })).toHaveValue("Keep this search draft");
+  await page.getByRole("link", { name: "Kontoeinstellungen", exact: true }).focus();
   await page.keyboard.press("Escape");
   const translatedOptions = page.getByRole("button", { name: "Arbeitsbereich-Menü", exact: true });
   await expect(translatedOptions).toBeFocused();
   await expect(translatedOptions).toHaveAttribute("aria-expanded", "false");
-  const navigation = page.getByRole("navigation", { name: "AI workspace", exact: true });
+  const navigation = page.getByRole("navigation", { name: "KI-Arbeitsbereich", exact: true });
   const chat = navigation.getByRole("link", { name: "Chat", exact: true });
   await expect(chat).toBeVisible();
   expect((await chat.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await chat.click();
-  await expect(page.getByLabel("Message Onesa AI")).toBeEnabled();
+  await expect(page.getByLabel("Nachricht an Onesa AI")).toBeEnabled();
 });
 
 for (const route of ["/", "/knowledge"]) {

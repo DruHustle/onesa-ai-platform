@@ -54,5 +54,6 @@ Dependency updates: edit pins, pip-compile runtime lock, regenerate dev pins wit
 paths, npm install with exact versions, run checks/audits and update OpenAPI/docs/handoff.
 
 ONESA_UI_LOCALE selects the default installed interface catalog (en or de). The language selector
-can override it with a non-sensitive preference cookie. German currently covers navigation/sign-in;
-workspace and API text remains English. This is independent of model-language evaluation.
+can override it with a non-sensitive preference cookie. German covers the workspace and API error
+messages, except the operator-only Digital Twins and Cybersecurity areas. This is independent of
+model-language evaluation: model answers keep the language the model produces.
