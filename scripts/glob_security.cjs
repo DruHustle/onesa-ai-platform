@@ -23,7 +23,7 @@ function callableConsumer(requireFrom, parent) {
     assert.equal(digest(fs.readFileSync(path.join(root, archive))), record.archive_sha256);
   }
   const adapter = createRequire(entry);
-  // npm overrides resolve the adapter's minimatch-fixed alias to the patched upstream release.
+  // The adapter's minimatch-fixed alias selects the patched upstream release (GHSA-3924-r96c-gp9w).
   assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.10');
   assert.equal(consumer('minimatch'), adapter('minimatch-fixed').minimatch);
   return entry;
@@ -67,7 +67,7 @@ async function boundedPattern(entry, {allowExpansionLimit = false} = {}) {
     const {parentPort, workerData} = require('node:worker_threads');
     const exported = require(workerData);
     const pattern = Array.from({length: 18}, (_, i) => '**/../segment' + i + '/leaf' + i).join('/');
-    // Upstream 11.0.8 explicitly refuses amplification over this ceiling;
+    // Upstream 11.0.8 and later explicitly refuse amplification over this ceiling;
     // silently dropping branches would change which paths a pattern selects.
     assert.throws(() => new exported.Minimatch(pattern, {optimizationLevel: 2, braceExpandMax: 64}),
       error => error instanceof RangeError && error.message === "optimizationLevel 2: too many patterns from '**/..'");

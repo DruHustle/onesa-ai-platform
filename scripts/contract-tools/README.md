@@ -5,13 +5,12 @@ These locked development tools generate the versioned client from the repository
 Use Node 24 and install with `npm ci --ignore-scripts --prefix scripts/contract-tools`.
 
 The exact `@redocly/openapi-core@1.34.20` dependency of `openapi-typescript@7.13.0`
-receives a scoped callable adapter for upstream `minimatch@11.0.8`, which addresses
+receives a scoped callable adapter for upstream `minimatch@11.0.10`, which addresses
 [globparts amplification](https://github.com/advisories/GHSA-g3hv-75wg-m249),
 [quadratic compilation](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
-[literal escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
-[cache memory retention](https://github.com/advisories/GHSA-hqmv-qgp3-jx75).
-An npm override resolves the adapter's `minimatch-fixed` to `minimatch@11.0.10`
-for [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
+[literal escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4),
+[cache memory retention](https://github.com/advisories/GHSA-hqmv-qgp3-jx75) and
+[cache-key weighting](https://github.com/advisories/GHSA-3924-r96c-gp9w).
 Redocly's installed `lib/utils.js` calls `require('minimatch')(url, pattern)` when
 selecting configured HTTP headers. The adapter preserves that call shape without
 changing the upstream matcher or downgrading the generator.
