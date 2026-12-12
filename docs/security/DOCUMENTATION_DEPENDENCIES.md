@@ -9,6 +9,17 @@ through npm overrides for Chat, Docs, the contract generator and both owner CLI
 runtimes. The release has the same dependencies, engines and BlueOak-1.0.0
 licence as 11.0.8. The adapter's packed source, archives and provenance are unchanged.
 
+## 12 December 2026 callable adapter 1.0.2
+
+The callable adapter now declares upstream minimatch 11.0.10 itself. Version 1.0.1
+still declared 11.0.8, so Dependabot reported
+[GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) against
+its manifest, although the 7 December overrides already installed 11.0.10. Those
+`minimatch-fixed` overrides are now redundant and are removed from Docs, the owner
+CLI and the contract generator. The adapter code, upstream implementation and
+BlueOak-1.0.0 licence are unchanged. The regenerated archive and provenance replace
+1.0.1 in all three consumers. The other vendored backports repack byte-identically.
+
 ## 12 December 2026 selector parser pin
 
 The Docs audit reported css-what 6.2.2 for
