@@ -5,16 +5,20 @@ import { api, type Allowance, type SafeUser, type SessionList } from "../../lib/
 import { describeAllowance } from "../../lib/chat-failure";
 import { useOnesaIdentity } from "../../components/onesa-sign-in";
 import RequireSession from "../../components/require-session";
-import { useLocale } from "../../lib/i18n";
+import { dateLocale, useLocale, useText } from "../../lib/i18n";
 
 export default function Settings() {
-  return <RequireSession title="Account settings" destination="/settings"><AccountSettings/></RequireSession>;
+  const t = useText();
+  return <RequireSession title={t("Account settings", "Kontoeinstellungen")} destination="/settings"><AccountSettings/></RequireSession>;
 }
 
 function AccountSettings() {
   const identityMethod = useOnesaIdentity();
   const { locale } = useLocale();
-  const when = (value: string) => new Date(value).toLocaleString(locale === "de" ? "de-DE" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+  const t = useText();
+  const when = (value: string) => new Date(value).toLocaleString(dateLocale(locale), { dateStyle: "medium", timeStyle: "short" });
+  // The API takes one fixed confirmation value; people type the phrase in their own language.
+  const deletePhrase = t("DELETE MY ACCOUNT", "MEIN KONTO LÖSCHEN");
   const [user, setUser] = useState<SafeUser | null>(null);
   const [sessions, setSessions] = useState<SessionList | null>(null);
   const [error, setError] = useState("");
@@ -46,7 +50,7 @@ function AccountSettings() {
     api("GET /usage", { signal: controller.signal }).then(setAllowance).catch(() => {});
     return () => controller.abort();
   }, []);
-  const allowanceText = describeAllowance(allowance);
+  const allowanceText = describeAllowance(allowance, undefined, locale);
 
   async function submit(
     event: React.FormEvent<HTMLFormElement>,
@@ -63,18 +67,18 @@ function AccountSettings() {
         const current = await api("GET /auth/me");
         if (current.id !== user.id) {
           setUser(current); setSessions(null);
-          throw new Error("The signed-in account changed. Review this account before continuing.");
+          throw new Error(t("The signed-in account changed. Review this account before continuing.", "Das angemeldete Konto hat sich geändert. Prüfen Sie dieses Konto, bevor Sie fortfahren."));
         }
       }
       if (action === "profile") {
         await api("PATCH /auth/profile", {
           body: { display_name: String(data.get("display_name") || "").trim() },
         });
-        setNotice("Display name saved.");
+        setNotice(t("Display name saved.", "Anzeigename gespeichert."));
       } else if (action === "password") {
         const newPassword = String(data.get("new_password") || "");
         if (newPassword !== data.get("confirm_password"))
-          throw new Error("New passwords must match.");
+          throw new Error(t("New passwords must match.", "Die neuen Passwörter müssen übereinstimmen."));
         await api("POST /auth/password", {
           body: {
             current_password: String(data.get("current_password") || ""),
@@ -82,7 +86,7 @@ function AccountSettings() {
           },
         });
         setNotice(
-          "Password changed. All previous sessions were signed out; this browser has a new session.",
+          t("Password changed. All previous sessions were signed out; this browser has a new session.", "Passwort geändert. Alle bisherigen Sitzungen wurden abgemeldet; dieser Browser hat eine neue Sitzung."),
         );
       } else if (action === "export") {
         const exported = await api("POST /account/export", {
@@ -101,11 +105,12 @@ function AccountSettings() {
         link.click();
         URL.revokeObjectURL(url);
         setNotice(
-          "Account export downloaded. Store it securely; it contains your private content.",
+          t("Account export downloaded. Store it securely; it contains your private content.", "Kontoexport heruntergeladen. Bewahren Sie ihn sicher auf; er enthält Ihre privaten Inhalte."),
         );
       } else if (action === "delete") {
-        if (data.get("confirmation") !== "DELETE MY ACCOUNT")
-          throw new Error("Type DELETE MY ACCOUNT to confirm.");
+        const typed = String(data.get("confirmation") || "").trim();
+        if (typed !== deletePhrase && typed !== "DELETE MY ACCOUNT")
+          throw new Error(t(`Type ${deletePhrase} to confirm.`, `Geben Sie zur Bestätigung ${deletePhrase} ein.`));
         await api("POST /account/delete", {
           body: {
             current_password: String(data.get("current_password") || ""),
@@ -115,8 +120,8 @@ function AccountSettings() {
         setUser(null);
         setSessions(null);
         setNotice(user?.identity_mode === "onesa"
-          ? "Your AI workspace data were deleted. Your account and other applications remain available. Backup retention is handled separately."
-          : "Your account and live application data were deleted. Backup retention is handled separately.");
+          ? t("Your AI workspace data were deleted. Your account and other applications remain available. Backup retention is handled separately.", "Ihre Daten im KI-Arbeitsbereich wurden gelöscht. Ihr Konto und andere Anwendungen bleiben verfügbar. Sicherungskopien werden gesondert behandelt.")
+          : t("Your account and live application data were deleted. Backup retention is handled separately.", "Ihr Konto und Ihre Anwendungsdaten wurden gelöscht. Sicherungskopien werden gesondert behandelt."));
         return;
       } else {
         await api("POST /auth/sessions/revoke-others", {
@@ -125,8 +130,8 @@ function AccountSettings() {
           },
         });
         setNotice(user?.identity_mode === "onesa"
-          ? "Other AI Platform sessions signed out. This browser remains signed in."
-          : "Other sessions signed out. This browser remains signed in.");
+          ? t("Other AI Platform sessions signed out. This browser remains signed in.", "Andere AI-Platform-Sitzungen wurden abgemeldet. Dieser Browser bleibt angemeldet.")
+          : t("Other sessions signed out. This browser remains signed in.", "Andere Sitzungen wurden abgemeldet. Dieser Browser bleibt angemeldet."));
       }
       await load();
     } catch (reason) {
@@ -142,10 +147,10 @@ function AccountSettings() {
   }
 
   return (
-    <FeatureShell title="Account settings">
+    <FeatureShell title={t("Account settings", "Kontoeinstellungen")}>
       <p className="intro">
-        Manage your profile and account access. Interface language is saved in
-        this browser using the language menu.
+        {t("Manage your profile and account access. Interface language is saved in this browser using the language menu.",
+          "Verwalten Sie Ihr Profil und Ihren Kontozugang. Die Sprache der Oberfläche wird über das Sprachmenü in diesem Browser gespeichert.")}
       </p>
       {error && (
         <p role="alert" className="error">
@@ -158,20 +163,20 @@ function AccountSettings() {
       {user && (
         <>
           {user.identity_mode === "onesa" ? <section className="feature-card">
-            <h2>Your account</h2><p>Signed in as {user.email}</p>
-            <p>Manage your profile, password, MFA and application access in one place.</p>
-            {identityMethod?.account_url && <p><a href={identityMethod.account_url}>Open account and access</a></p>}
-            <p>Before exporting or deleting data, confirm a recent sign-in. Your current workspace stays open.</p>
-            <a href="/auth/continue?next=/auth/complete&reauthenticate=true" target="_blank" rel="noopener noreferrer">Confirm sign-in in a new window</a>
+            <h2>{t("Your account", "Ihr Konto")}</h2><p>{t("Signed in as", "Angemeldet als")} {user.email}</p>
+            <p>{t("Manage your profile, password, MFA and application access in one place.", "Verwalten Sie Profil, Passwort, MFA und Anwendungszugriff an einem Ort.")}</p>
+            {identityMethod?.account_url && <p><a href={identityMethod.account_url}>{t("Open account and access", "Konto und Zugriff öffnen")}</a></p>}
+            <p>{t("Before exporting or deleting data, confirm a recent sign-in. Your current workspace stays open.", "Bestätigen Sie vor dem Exportieren oder Löschen eine aktuelle Anmeldung. Ihr Arbeitsbereich bleibt geöffnet.")}</p>
+            <a href="/auth/continue?next=/auth/complete&reauthenticate=true" target="_blank" rel="noopener noreferrer">{t("Confirm sign-in in a new window", "Anmeldung in einem neuen Fenster bestätigen")}</a>
           </section> : <>
           <form
             className="feature-card"
             onSubmit={(event) => submit(event, "profile")}
           >
-            <h2>Profile</h2>
-            <p>Signed in as {user.email}</p>
+            <h2>{t("Profile", "Profil")}</h2>
+            <p>{t("Signed in as", "Angemeldet als")} {user.email}</p>
             <label>
-              Display name
+              {t("Display name", "Anzeigename")}
               <input
                 name="display_name"
                 defaultValue={user.display_name}
@@ -181,16 +186,16 @@ function AccountSettings() {
               />
             </label>
             <button className="send" disabled={busy}>
-              Save display name
+              {t("Save display name", "Anzeigename speichern")}
             </button>
           </form>
           <form
             className="feature-card"
             onSubmit={(event) => submit(event, "password")}
           >
-            <h2>Change password</h2>
+            <h2>{t("Change password", "Passwort ändern")}</h2>
             <label>
-              Current password
+              {t("Current password", "Aktuelles Passwort")}
               <input
                 name="current_password"
                 type="password"
@@ -200,7 +205,7 @@ function AccountSettings() {
               />
             </label>
             <label>
-              New password
+              {t("New password", "Neues Passwort")}
               <input
                 name="new_password"
                 type="password"
@@ -211,7 +216,7 @@ function AccountSettings() {
               />
             </label>
             <label>
-              Confirm new password
+              {t("Confirm new password", "Neues Passwort bestätigen")}
               <input
                 name="confirm_password"
                 type="password"
@@ -222,36 +227,37 @@ function AccountSettings() {
               />
             </label>
             <p>
-              Use at least 12 characters. Changing your password signs out every
-              previous session.
+              {t("Use at least 12 characters. Changing your password signs out every previous session.",
+                "Verwenden Sie mindestens 12 Zeichen. Eine Passwortänderung meldet alle bisherigen Sitzungen ab.")}
             </p>
             <button className="send" disabled={busy}>
-              Change password
+              {t("Change password", "Passwort ändern")}
             </button>
           </form>
           </>}
           {allowanceText && (
             <section className="feature-card" aria-labelledby="allowance-heading">
-              <h2 id="allowance-heading">Today&apos;s AI allowance</h2>
+              <h2 id="allowance-heading">{t("Today's AI allowance", "KI-Kontingent heute")}</h2>
               <p className={`allowance-summary allowance-${allowanceText.level}`}><strong>{allowanceText.summary}</strong></p>
               <p>{allowanceText.detail}</p>
             </section>
           )}
           <section className="feature-card" aria-labelledby="sessions-heading">
-            <h2 id="sessions-heading">{user.identity_mode === "onesa" ? "AI Platform sessions" : "Active sessions"}</h2>
+            <h2 id="sessions-heading">{user.identity_mode === "onesa" ? t("AI Platform sessions", "AI-Platform-Sitzungen") : t("Active sessions", "Aktive Sitzungen")}</h2>
             {sessions && (
               <>
                 <p>
-                  {sessions.total} active{" "}
-                  {sessions.total === 1 ? "session" : "sessions"}. Showing up to{" "}
-                  {sessions.limit} most recent sessions.
+                  {sessions.total === 1
+                    ? t("1 active session.", "1 aktive Sitzung.")
+                    : t(`${sessions.total} active sessions.`, `${sessions.total} aktive Sitzungen.`)}{" "}
+                  {t(`Showing up to ${sessions.limit} most recent sessions.`, `Es werden bis zu ${sessions.limit} der neuesten Sitzungen angezeigt.`)}
                 </p>
                 <ul>
                   {sessions.items.map((session) => (
                     <li key={session.id}>
-                      {session.current ? "This browser" : "Other session"}:
-                      signed in {when(session.created_at)};
-                      expires {when(session.expires_at)}.
+                      {session.current ? t("This browser", "Dieser Browser") : t("Other session", "Andere Sitzung")}:{" "}
+                      {t(`signed in ${when(session.created_at)}; expires ${when(session.expires_at)}.`,
+                        `angemeldet am ${when(session.created_at)}; läuft ab am ${when(session.expires_at)}.`)}
                     </li>
                   ))}
                 </ul>
@@ -259,7 +265,7 @@ function AccountSettings() {
             )}
             <form onSubmit={(event) => submit(event, "sessions")}>
               {user.identity_mode !== "onesa" && <label>
-                Password to sign out other sessions
+                {t("Password to sign out other sessions", "Passwort zum Abmelden anderer Sitzungen")}
                 <input
                   name="current_password"
                   type="password"
@@ -268,22 +274,20 @@ function AccountSettings() {
                   autoComplete="current-password"
                 />
               </label>}
-              <button disabled={busy}>{user.identity_mode === "onesa" ? "Sign out other AI sessions" : "Sign out other sessions"}</button>
+              <button disabled={busy}>{user.identity_mode === "onesa" ? t("Sign out other AI sessions", "Andere KI-Sitzungen abmelden") : t("Sign out other sessions", "Andere Sitzungen abmelden")}</button>
             </form>
           </section>
           <form
             className="feature-card"
             onSubmit={(event) => submit(event, "export")}
           >
-            <h2>Export your data</h2>
+            <h2>{t("Export your data", "Ihre Daten exportieren")}</h2>
             <p>
-              Download your profile, conversations, extracted documents, tool
-              runs, trips and Industrial investigations with evidence, drafts and review decisions as JSON. Credentials and derived vectors are
-              excluded. Large exports require support; data is never silently
-              truncated.
+              {t("Download your profile, conversations, extracted documents, tool runs, trips and Industrial investigations with evidence, drafts and review decisions as JSON. Credentials and derived vectors are excluded. Large exports require support; data is never silently truncated.",
+                "Laden Sie Profil, Gespräche, extrahierte Dokumente, Werkzeugläufe, Reisen und Industrial-Untersuchungen mit Belegen, Entwürfen und Prüfentscheidungen als JSON herunter. Zugangsdaten und abgeleitete Vektoren sind nicht enthalten. Große Exporte laufen über den Support; Daten werden nie stillschweigend gekürzt.")}
             </p>
             {user.identity_mode !== "onesa" && <label>
-              Password to export your data
+              {t("Password to export your data", "Passwort für den Datenexport")}
               <input
                 name="current_password"
                 type="password"
@@ -292,23 +296,20 @@ function AccountSettings() {
                 autoComplete="current-password"
               />
             </label>}
-            <button disabled={busy}>{user.identity_mode === "onesa" ? "Download AI workspace export" : "Download account export"}</button>
+            <button disabled={busy}>{user.identity_mode === "onesa" ? t("Download AI workspace export", "Export des KI-Arbeitsbereichs herunterladen") : t("Download account export", "Kontoexport herunterladen")}</button>
           </form>
           <form
             className="feature-card"
             onSubmit={(event) => submit(event, "delete")}
           >
-            <h2>{user.identity_mode === "onesa" ? "Delete AI workspace data" : "Delete your account"}</h2>
-            {user.identity_mode === "onesa" && <p>Your account and access to other applications stay available.</p>}
+            <h2>{user.identity_mode === "onesa" ? t("Delete AI workspace data", "Daten im KI-Arbeitsbereich löschen") : t("Delete your account", "Ihr Konto löschen")}</h2>
+            {user.identity_mode === "onesa" && <p>{t("Your account and access to other applications stay available.", "Ihr Konto und der Zugriff auf andere Anwendungen bleiben erhalten.")}</p>}
             <p>
-              This permanently deletes your profile, sessions, conversations,
-              documents and their search vectors, tool runs, trips and Industrial investigations from the
-              live application. Stop active chat and tool runs first. Export
-              anything you want to keep. Backup copies require separate
-              retention processing.
+              {t("This permanently deletes your profile, sessions, conversations, documents and their search vectors, tool runs, trips and Industrial investigations from the live application. Stop active chat and tool runs first. Export anything you want to keep. Backup copies require separate retention processing.",
+                "Dadurch werden Profil, Sitzungen, Gespräche, Dokumente mit ihren Suchvektoren, Werkzeugläufe, Reisen und Industrial-Untersuchungen dauerhaft aus der Anwendung gelöscht. Beenden Sie zuerst laufende Chats und Werkzeugläufe. Exportieren Sie alles, was Sie behalten möchten. Sicherungskopien werden gesondert behandelt.")}
             </p>
             {user.identity_mode !== "onesa" && <label>
-              Password to delete your account
+              {t("Password to delete your account", "Passwort zum Löschen Ihres Kontos")}
               <input
                 name="current_password"
                 type="password"
@@ -318,10 +319,10 @@ function AccountSettings() {
               />
             </label>}
             <label>
-              Type DELETE MY ACCOUNT to confirm
+              {t(`Type ${deletePhrase} to confirm`, `Geben Sie zur Bestätigung ${deletePhrase} ein`)}
               <input name="confirmation" required autoComplete="off" />
             </label>
-            <button className="danger" disabled={busy}>{user.identity_mode === "onesa" ? "Delete AI workspace data permanently" : "Delete my account permanently"}</button>
+            <button className="danger" disabled={busy}>{user.identity_mode === "onesa" ? t("Delete AI workspace data permanently", "Daten im KI-Arbeitsbereich endgültig löschen") : t("Delete my account permanently", "Mein Konto endgültig löschen")}</button>
           </form>
         </>
       )}

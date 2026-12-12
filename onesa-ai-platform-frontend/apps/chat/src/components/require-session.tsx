@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, call, ApiError } from "../lib/api";
-import { useLocale } from "../lib/i18n";
+import { pageText, useLocale } from "../lib/i18n";
 import FeatureShell from "./feature-shell";
 import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "./onesa-sign-in";
 type Identity = { id: string };
@@ -50,7 +50,7 @@ export default function RequireSession({
         if (controller.signal.aborted) return;
         setExpired(true);
         if (!(reason instanceof ApiError && reason.status === 401))
-          setError("We could not verify your session. Please sign in again.");
+          setError(pageText("We could not verify your session. Please sign in again.", "Ihre Sitzung konnte nicht bestätigt werden. Bitte melden Sie sich erneut an."));
       })
       .finally(() => {
         if (!controller.signal.aborted) setChecking(false);
@@ -126,10 +126,10 @@ export default function RequireSession({
               >
                 {expired && identity
                   ? de
-                    ? "Deine Sitzung ist abgelaufen oder konnte nicht bestätigt werden. Dein Entwurf bleibt in diesem Fenster erhalten. Melde dich mit demselben Konto an und prüfe ihn vor dem erneuten Speichern. Anfragen werden nicht automatisch wiederholt."
+                    ? "Ihre Sitzung ist abgelaufen oder konnte nicht bestätigt werden. Ihr Entwurf bleibt in diesem Fenster erhalten. Melden Sie sich mit demselben Konto an und prüfen Sie ihn vor dem erneuten Speichern. Anfragen werden nicht automatisch wiederholt."
                     : "Your session expired or could not be verified. Your draft is kept in this window. Sign in with the same account and review it before saving again. Requests are never replayed automatically."
                   : de
-                    ? "Melde dich an, bevor du in deinem geschützten Arbeitsbereich beginnst."
+                    ? "Melden Sie sich an, bevor Sie in Ihrem geschützten Arbeitsbereich beginnen."
                     : "Sign in before starting work in your protected workspace."}
               </p>
               {error && (

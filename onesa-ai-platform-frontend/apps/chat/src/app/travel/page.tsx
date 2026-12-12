@@ -5,6 +5,8 @@ import RequireSession from "../../components/require-session";
 import { useDraftNavigation } from "../../components/draft-navigation";
 import FeatureShell from "../../components/feature-shell";
 import { api, type TripOut as Trip } from "../../lib/api";
+import { localizeApiMessage } from "../../lib/api-messages";
+import { useLocale, useText } from "../../lib/i18n";
 type Draft = {
   destination: string;
   duration: string;
@@ -20,17 +22,20 @@ const fields = (trip: Trip | null): Draft => ({
   preferences: trip?.preferences || "",
 });
 export default function Travel() {
+  const t = useText();
   return (
-    <RequireSession destination="/travel" title="Plan your next journey">
+    <RequireSession destination="/travel" title={t("Plan your next journey", "Ihre nächste Reise planen")}>
       <TravelWorkspace />
     </RequireSession>
   );
 }
 function TravelWorkspace() {
+  const t = useText();
+  const { locale } = useLocale();
   const [selectedLocation, setSelectedLocation] = useRecordSelection("trip");
   const loadedLocation = useRef<string | null>(null);
   const [detailAttempt, setDetailAttempt] = useState(0);
-  const [detailError, setDetailError] = useState("");
+  const [detailError, setDetailError] = useState(false);
   const page = useRecordPage<Trip>("/travel/trips");
   const {items: trips, setItems: setTrips} = page;
   const
@@ -55,10 +60,10 @@ function TravelWorkspace() {
         setSelected(trip);
         setBaseline(fields(trip));
         setDraft(fields(trip));
-        setDetailError("");
+        setDetailError(false);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setDetailError("The saved trip is unavailable. Retry or choose another trip.");
+        if (!controller.signal.aborted) setDetailError(true);
       });
     return () => controller.abort();
   }, [selectedLocation, detailAttempt]);
@@ -75,7 +80,7 @@ function TravelWorkspace() {
       setSelected(trip);
       loadedLocation.current = trip?.id || null;
       setSelectedLocation(trip?.id || null);
-      setDetailError("");
+      setDetailError(false);
       setError("");
     });
   }
@@ -121,7 +126,7 @@ function TravelWorkspace() {
     }
   }
   async function remove() {
-    if (!selected || pending.current || !window.confirm("Delete this trip?"))
+    if (!selected || pending.current || !window.confirm(t("Delete this trip?", "Diese Reise löschen?")))
       return;
     navigate(() => {
       void deleteSelected(selected);
@@ -135,7 +140,7 @@ function TravelWorkspace() {
       await api("DELETE /travel/trips/{identifier}", {
         params: { identifier: trip.id },
       });
-      setTrips((p) => p.filter((t) => t.id !== trip.id));
+      setTrips((p) => p.filter((item) => item.id !== trip.id));
       const next = fields(null);
       setBaseline(next);
       setDraft(next);
@@ -150,32 +155,32 @@ function TravelWorkspace() {
     }
   }
   return (
-    <FeatureShell title="Plan your next journey">
+    <FeatureShell title={t("Plan your next journey", "Ihre nächste Reise planen")}>
       <p className="intro">
-        Explore ideas, save a plan, and refine it as you go. Suggestions require
-        independent checks before you travel.
+        {t("Explore ideas, save a plan, and refine it as you go. Suggestions require independent checks before you travel.",
+          "Sammeln Sie Ideen, speichern Sie einen Plan und verfeinern Sie ihn unterwegs. Prüfen Sie Vorschläge vor der Reise selbst.")}
       </p>
       {error && (
         <div className="error" role="alert">
-          {error} Your entries are kept. Review the result before trying again.
+          {error} {t("Your entries are kept. Review the result before trying again.", "Ihre Eingaben bleiben erhalten. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen.")}
         </div>
       )}
-      {loadingTrip && <p role="status">Loading saved trip…</p>}
-      {detailError && <p role="alert">{detailError} <button onClick={() => {setDetailError(""); setDetailAttempt(value => value + 1);}}>Retry saved trip</button></p>}
+      {loadingTrip && <p role="status">{t("Loading saved trip…", "Gespeicherte Reise wird geladen…")}</p>}
+      {detailError && <p role="alert">{t("The saved trip is unavailable. Retry or choose another trip.", "Die gespeicherte Reise ist nicht verfügbar. Versuchen Sie es erneut oder wählen Sie eine andere Reise.")} <button onClick={() => {setDetailError(false); setDetailAttempt(value => value + 1);}}>{t("Retry saved trip", "Reise erneut laden")}</button></p>}
       <div className="travel-grid">
-        <nav aria-label="Saved trips">
+        <nav aria-label={t("Saved trips", "Gespeicherte Reisen")}>
           <button disabled={busy || loadingTrip} onClick={() => choose(null)}>
-            ＋ New trip
+            {t("＋ New trip", "＋ Neue Reise")}
           </button>
           <RecordPageControls page={page} />
-      {trips.map((t) => (
+      {trips.map((trip) => (
             <button
               disabled={busy || loadingTrip}
               className="trip-link"
-              key={t.id}
-              onClick={() => choose(t)}
+              key={trip.id}
+              onClick={() => choose(trip)}
             >
-              {t.destination} · {t.duration} days
+              {trip.destination} · {t(`${trip.duration} days`, `${trip.duration} Tage`)}
             </button>
           ))}
         </nav>
@@ -183,7 +188,7 @@ function TravelWorkspace() {
           <form className="feature-card" onSubmit={save} aria-busy={busy}>
             <fieldset disabled={busy || loadingTrip || Boolean(detailError)} className="travel-fields">
               <label>
-                Destination
+                {t("Destination", "Reiseziel")}
                 <input
                   name="destination"
                   required
@@ -196,7 +201,7 @@ function TravelWorkspace() {
               </label>
               <div className="form-row">
                 <label>
-                  Days
+                  {t("Days", "Tage")}
                   <input
                     name="duration"
                     type="number"
@@ -208,7 +213,7 @@ function TravelWorkspace() {
                   />
                 </label>
                 <label>
-                  Total budget
+                  {t("Total budget", "Gesamtbudget")}
                   <input
                     name="budget"
                     type="number"
@@ -220,7 +225,7 @@ function TravelWorkspace() {
                   />
                 </label>
                 <label>
-                  Currency
+                  {t("Currency", "Währung")}
                   <input
                     name="currency"
                     pattern="[A-Z]{3}"
@@ -232,7 +237,7 @@ function TravelWorkspace() {
                 </label>
               </div>
               <label>
-                Interests and preferences
+                {t("Interests and preferences", "Interessen und Wünsche")}
                 <textarea
                   name="preferences"
                   maxLength={4000}
@@ -240,27 +245,27 @@ function TravelWorkspace() {
                   onChange={(event) =>
                     change("preferences", event.target.value)
                   }
-                  placeholder="Nature, museums, a relaxed pace…"
+                  placeholder={t("Nature, museums, a relaxed pace…", "Natur, Museen, ein entspanntes Tempo…")}
                 />
               </label>
               <button className="send" disabled={busy}>
-                {busy ? "Planning…" : selected ? "Revise plan" : "Create plan"}
+                {busy ? t("Planning…", "Wird geplant…") : selected ? t("Revise plan", "Plan überarbeiten") : t("Create plan", "Plan erstellen")}
               </button>
             </fieldset>
           </form>
           {selected && selected.id === selectedLocation && (
             <section>
               <div className="notice">
-                {selected.notice}{" "}
+                {localizeApiMessage(selected.notice, locale)}{" "}
                 {selected.itinerary.backend === "mock" &&
-                  "This is a mock itinerary."}
+                  t("This is a mock itinerary.", "Dies ist ein simulierter Reiseplan.")}
               </div>
               <h2>
-                {selected.destination} · revision {selected.revision}
+                {selected.destination} · {t("revision", "Version")} {selected.revision}
               </h2>
               {selected.itinerary.days.map((day) => (
                 <article className="feature-card" key={day.day}>
-                  <p className="eyebrow">DAY {day.day}</p>
+                  <p className="eyebrow">{t("DAY", "TAG")} {day.day}</p>
                   {day.activities.map((activity, i) => (
                     <div key={i}>
                       <h3>{activity.title}</h3>
@@ -269,14 +274,14 @@ function TravelWorkspace() {
                   ))}
                 </article>
               ))}
-              <h3>Planning assumptions</h3>
+              <h3>{t("Planning assumptions", "Annahmen der Planung")}</h3>
               <ul>
                 {selected.itinerary.assumptions.map((a, i) => (
                   <li key={i}>{a}</li>
                 ))}
               </ul>
               <button onClick={remove} disabled={busy}>
-                Delete trip
+                {t("Delete trip", "Reise löschen")}
               </button>
             </section>
           )}

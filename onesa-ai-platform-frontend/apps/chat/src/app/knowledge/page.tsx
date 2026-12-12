@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRecordPage, RecordPageControls } from "../../lib/record-page";
+import { pageText, useText } from "../../lib/i18n";
 import RequireSession from "../../components/require-session";
 import FeatureShell from "../../components/feature-shell";
 import { uploadDocument } from "../../lib/uploads";
@@ -32,17 +33,19 @@ type PendingPreview = {
 const errorMessage = (reason: unknown) =>
   reason instanceof Error
     ? reason.message
-    : "The request could not be completed. Try again.";
+    : pageText("The request could not be completed. Try again.", "Die Anfrage konnte nicht abgeschlossen werden. Versuchen Sie es erneut.");
 
 export default function Knowledge() {
+  const t = useText();
   return (
-    <RequireSession destination="/knowledge" title="Your knowledge">
+    <RequireSession destination="/knowledge" title={t("Your knowledge", "Ihr Wissen")}>
       <KnowledgeWorkspace />
     </RequireSession>
   );
 }
 
 function KnowledgeWorkspace() {
+  const t = useText();
   const page = useRecordPage<Document>(
     "/knowledge/documents",
     "session",
@@ -121,21 +124,21 @@ function KnowledgeWorkspace() {
     const file = data.get("file");
     const pending = beginMutation({
       kind: "upload",
-      title: file instanceof File ? file.name : "document",
+      title: file instanceof File ? file.name : t("document", "Dokument"),
     });
     if (!pending) return;
     try {
       const limit = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_BYTES || 5242880);
       if (file instanceof File && file.size > limit) {
         throw new Error(
-          `Maximum file size is ${Math.floor(limit / 1048576)} MiB`,
+          t(`Maximum file size is ${Math.floor(limit / 1048576)} MiB`, `Die maximale Dateigröße beträgt ${Math.floor(limit / 1048576)} MiB`),
         );
       }
       await uploadDocument(data, pending.controller.signal);
       if (!isCurrentMutation(pending)) return;
       form.reset();
       setNotice(
-        `Uploaded “${pending.title}”. You can now search it or ask about it in Chat.`,
+        t(`Uploaded “${pending.title}”. You can now search it or ask about it in Chat.`, `„${pending.title}“ wurde hochgeladen. Sie können es jetzt durchsuchen oder im Chat danach fragen.`),
       );
       page.reload();
     } catch (reason) {
@@ -182,7 +185,7 @@ function KnowledgeWorkspace() {
   async function remove(document: Document, trigger: HTMLButtonElement) {
     if (
       mutationRequest.current ||
-      !window.confirm("Delete this document and its search index?")
+      !window.confirm(t("Delete this document and its search index?", "Dieses Dokument und seinen Suchindex löschen?"))
     )
       return;
     const pending = beginMutation({
@@ -199,7 +202,7 @@ function KnowledgeWorkspace() {
       if (!isCurrentMutation(pending)) return;
       page.setItems((items) => items.filter((item) => item.id !== document.id));
       page.reload();
-      setNotice(`Deleted “${document.title}” and its search index.`);
+      setNotice(t(`Deleted “${document.title}” and its search index.`, `„${document.title}“ und sein Suchindex wurden gelöscht.`));
       if (
         window.document.activeElement === trigger ||
         window.document.activeElement === window.document.body
@@ -257,7 +260,7 @@ function KnowledgeWorkspace() {
       if (!isCurrentMutation(pending)) return;
       page.reload();
       setNotice(
-        `Document search index rebuilt using the configured embedding service: “${document.title}”.`,
+        t(`Document search index rebuilt using the configured embedding service: “${document.title}”.`, `Der Suchindex für „${document.title}“ wurde mit dem eingerichteten Indexierungsdienst neu erstellt.`),
       );
     } catch (reason) {
       if (isCurrentMutation(pending)) setError(errorMessage(reason));
@@ -268,19 +271,19 @@ function KnowledgeWorkspace() {
 
   const pendingLabel =
     mutation?.kind === "upload"
-      ? `Uploading “${mutation.title}”…`
+      ? t(`Uploading “${mutation.title}”…`, `„${mutation.title}“ wird hochgeladen…`)
       : mutation?.kind === "delete"
-        ? `Deleting “${mutation.title}”…`
+        ? t(`Deleting “${mutation.title}”…`, `„${mutation.title}“ wird gelöscht…`)
         : mutation
-          ? `Rebuilding the search index for “${mutation.title}”…`
+          ? t(`Rebuilding the search index for “${mutation.title}”…`, `Der Suchindex für „${mutation.title}“ wird neu erstellt…`)
           : "";
 
   return (
-    <FeatureShell title="Your knowledge">
+    <FeatureShell title={t("Your knowledge", "Ihr Wissen")}>
       <div className={styles.workspace}>
         <p className={`intro ${styles.intro}`}>
-          Bring your documents into the conversation. Add a source, find a
-          useful passage, or ask Onesa about it in Chat.
+          {t("Bring your documents into the conversation. Add a source, find a useful passage, or ask Onesa about it in Chat.",
+            "Holen Sie Ihre Dokumente ins Gespräch. Fügen Sie eine Quelle hinzu, finden Sie eine passende Stelle oder fragen Sie Onesa im Chat danach.")}
         </p>
         <div
           role="status"
@@ -298,8 +301,7 @@ function KnowledgeWorkspace() {
         </div>
         {error && (
           <p className={`error ${styles.feedback}`} role="alert">
-            {error} Your file selection and search text are kept so you can try
-            again.
+            {error} {t("Your file selection and search text are kept so you can try again.", "Ihre Dateiauswahl und Ihr Suchtext bleiben erhalten, damit Sie es erneut versuchen können.")}
           </p>
         )}
 
@@ -310,13 +312,13 @@ function KnowledgeWorkspace() {
             aria-labelledby="upload-heading"
             aria-busy={mutation?.kind === "upload"}
           >
-            <h2 id="upload-heading">Add a document</h2>
+            <h2 id="upload-heading">{t("Add a document", "Dokument hinzufügen")}</h2>
             <p className={styles.supporting}>
-              Choose a text file or a text-based PDF. Scanned pages need
-              selectable text before upload.
+              {t("Choose a text file or a text-based PDF. Scanned pages need selectable text before upload.",
+                "Wählen Sie eine Textdatei oder ein textbasiertes PDF. Gescannte Seiten brauchen vor dem Hochladen markierbaren Text.")}
             </p>
             <label className={styles.label} htmlFor="knowledge-upload">
-              Document (.txt or .pdf, up to 5 MiB)
+              {t("Document (.txt or .pdf, up to 5 MiB)", "Dokument (.txt oder .pdf, bis 5 MiB)")}
             </label>
             <input
               id="knowledge-upload"
@@ -333,15 +335,15 @@ function KnowledgeWorkspace() {
             />
             <button className="send" disabled={Boolean(mutation)}>
               {mutation?.kind === "upload"
-                ? "Uploading document…"
-                : "Upload document"}
+                ? t("Uploading document…", "Dokument wird hochgeladen…")
+                : t("Upload document", "Dokument hochladen")}
             </button>
           </form>
           <section className={styles.panel} aria-labelledby="search-heading">
-            <h2 id="search-heading">Find a passage</h2>
+            <h2 id="search-heading">{t("Find a passage", "Textstelle finden")}</h2>
             <p className={styles.supporting}>
-              Search the documents in your account. Results show the source and
-              its extracted text.
+              {t("Search the documents in your account. Results show the source and its extracted text.",
+                "Durchsuchen Sie die Dokumente in Ihrem Konto. Ergebnisse zeigen die Quelle und ihren extrahierten Text.")}
             </p>
             <form
               onSubmit={searchDocuments}
@@ -349,7 +351,7 @@ function KnowledgeWorkspace() {
               aria-busy={search.status === "pending"}
             >
               <label className={styles.label} htmlFor="knowledge-query">
-                Search your documents
+                {t("Search your documents", "Ihre Dokumente durchsuchen")}
               </label>
               <input
                 id="knowledge-query"
@@ -357,7 +359,7 @@ function KnowledgeWorkspace() {
                 onChange={(event) => setQuery(event.target.value)}
                 required
                 maxLength={4000}
-                placeholder="Ask a question or enter a few keywords"
+                placeholder={t("Ask a question or enter a few keywords", "Stellen Sie eine Frage oder geben Sie Stichwörter ein")}
               />
               <button
                 disabled={
@@ -367,7 +369,7 @@ function KnowledgeWorkspace() {
                 }
                 className="send"
               >
-                {search.status === "pending" ? "Searching…" : "Search"}
+                {search.status === "pending" ? t("Searching…", "Suche läuft…") : t("Search", "Suchen")}
               </button>
             </form>
             <div
@@ -377,35 +379,35 @@ function KnowledgeWorkspace() {
               className={`${styles.searchStatus} ${styles.liveStatus}`}
             >
               {search.status === "idle" && (
-                <p>Choose a question to search your uploaded sources.</p>
+                <p>{t("Choose a question to search your uploaded sources.", "Wählen Sie eine Frage, um Ihre hochgeladenen Quellen zu durchsuchen.")}</p>
               )}
               {search.status === "pending" && (
-                <p>Searching for “{search.query}”…</p>
+                <p>{t(`Searching for “${search.query}”…`, `Suche nach „${search.query}“…`)}</p>
               )}
               {search.status === "cleared" && (
                 <p>
-                  Previous search results were cleared for the document action.
-                  Search again to use the current documents.
+                  {t("Previous search results were cleared for the document action. Search again to use the current documents.",
+                    "Die bisherigen Suchergebnisse wurden wegen der Dokumentänderung entfernt. Suchen Sie erneut, um die aktuellen Dokumente zu verwenden.")}
                 </p>
               )}
               {search.status === "complete" &&
                 (search.sources.length ? (
                   <p>
-                    {search.sources.length}{" "}
-                    {search.sources.length === 1 ? "passage" : "passages"} found
-                    for “{search.query}”.
+                    {search.sources.length === 1
+                      ? t(`1 passage found for “${search.query}”.`, `1 Textstelle für „${search.query}“ gefunden.`)
+                      : t(`${search.sources.length} passages found for “${search.query}”.`, `${search.sources.length} Textstellen für „${search.query}“ gefunden.`)}
                   </p>
                 ) : (
                   <p>
-                    No passages found for “{search.query}”. Try different words
-                    or check that the relevant document has been uploaded.
+                    {t(`No passages found for “${search.query}”. Try different words or check that the relevant document has been uploaded.`,
+                      `Keine Textstellen für „${search.query}“ gefunden. Versuchen Sie andere Wörter oder prüfen Sie, ob das passende Dokument hochgeladen ist.`)}
                   </p>
                 ))}
             </div>
             {search.status === "error" && (
               <p className={`error ${styles.feedback}`} role="alert">
-                Search for “{search.query}” failed. {search.message} Your search
-                text is kept; you can try again.
+                {t(`Search for “${search.query}” failed.`, `Die Suche nach „${search.query}“ ist fehlgeschlagen.`)} {search.message}{" "}
+                {t("Your search text is kept; you can try again.", "Ihr Suchtext bleibt erhalten; Sie können es erneut versuchen.")}
               </p>
             )}
           </section>
@@ -413,14 +415,14 @@ function KnowledgeWorkspace() {
 
         {search.status === "complete" && search.sources.length > 0 && (
           <section className={styles.results} aria-labelledby="results-heading">
-            <h2 id="results-heading">Search results for “{search.query}”</h2>
+            <h2 id="results-heading">{t(`Search results for “${search.query}”`, `Suchergebnisse für „${search.query}“`)}</h2>
             {search.sources.map((source) => (
               <article
                 className={styles.panel}
                 key={`${source.document_id}:${source.chunk}`}
               >
                 <h3>
-                  {source.title} · excerpt {source.chunk + 1}
+                  {source.title} · {t("excerpt", "Auszug")} {source.chunk + 1}
                 </h3>
                 <p className={styles.excerpt}>{source.text}</p>
               </article>
@@ -434,11 +436,11 @@ function KnowledgeWorkspace() {
         >
           <div className={styles.sectionHeading}>
             <h2 ref={documentsHeading} id="documents-heading" tabIndex={-1}>
-              Documents
+              {t("Documents", "Dokumente")}
             </h2>
             {!page.loading && !page.error && page.items.length > 0 && (
               <p className={styles.supporting}>
-                {page.items.length} on this page
+                {t(`${page.items.length} on this page`, `${page.items.length} auf dieser Seite`)}
               </p>
             )}
           </div>
@@ -452,14 +454,14 @@ function KnowledgeWorkspace() {
                   <h3>{document.title}</h3>
                   <p className={styles.supporting}>
                     {document.embedding_version.startsWith("lexical:")
-                      ? "Lexical retrieval baseline"
-                      : "Configured embedding model"}
+                      ? t("Lexical retrieval baseline", "Einfache Stichwortsuche")
+                      : t("Configured embedding model", "Eingerichtetes Indexierungsmodell")}
                   </p>
                   <Link
                     className={styles.documentLink}
                     href={`/?document=${document.id}`}
                   >
-                    Ask about this document →
+                    {t("Ask about this document →", "Zu diesem Dokument fragen →")}
                   </Link>
                   <div className={styles.actions}>
                     <button
@@ -471,8 +473,8 @@ function KnowledgeWorkspace() {
                       }
                     >
                       {previewLoading?.id === document.id
-                        ? "Loading preview…"
-                        : "Preview extracted text"}
+                        ? t("Loading preview…", "Vorschau wird geladen…")
+                        : t("Preview extracted text", "Extrahierten Text ansehen")}
                     </button>
                     <button
                       disabled={Boolean(mutation)}
@@ -480,8 +482,8 @@ function KnowledgeWorkspace() {
                     >
                       {mutation?.kind === "reindex" &&
                       mutation.id === document.id
-                        ? "Rebuilding search index…"
-                        : "Rebuild search index"}
+                        ? t("Rebuilding search index…", "Suchindex wird neu erstellt…")
+                        : t("Rebuild search index", "Suchindex neu erstellen")}
                     </button>
                     <button
                       className={styles.delete}
@@ -492,8 +494,8 @@ function KnowledgeWorkspace() {
                     >
                       {mutation?.kind === "delete" &&
                       mutation.id === document.id
-                        ? "Deleting document…"
-                        : "Delete document"}
+                        ? t("Deleting document…", "Dokument wird gelöscht…")
+                        : t("Delete document", "Dokument löschen")}
                     </button>
                   </div>
                 </article>
@@ -504,17 +506,18 @@ function KnowledgeWorkspace() {
             <div className={styles.empty}>
               <h3>
                 {page.cursor
-                  ? "No documents on this page."
-                  : "No documents yet."}
+                  ? t("No documents on this page.", "Keine Dokumente auf dieser Seite.")
+                  : t("No documents yet.", "Noch keine Dokumente.")}
               </h3>
               <p>
                 {page.cursor
-                  ? "Return to the first page to see your current sources."
-                  : "Start with a useful note, guide or text-based PDF. Once uploaded, you can search its passages and use it in Chat."}
+                  ? t("Return to the first page to see your current sources.", "Kehren Sie zur ersten Seite zurück, um Ihre aktuellen Quellen zu sehen.")
+                  : t("Start with a useful note, guide or text-based PDF. Once uploaded, you can search its passages and use it in Chat.",
+                    "Beginnen Sie mit einer Notiz, einer Anleitung oder einem textbasierten PDF. Danach können Sie es durchsuchen und im Chat verwenden.")}
               </p>
               {!page.cursor && (
                 <a className={styles.documentLink} href="#knowledge-upload">
-                  Choose your first document
+                  {t("Choose your first document", "Erstes Dokument auswählen")}
                 </a>
               )}
             </div>
@@ -529,22 +532,22 @@ function KnowledgeWorkspace() {
           >
             <h2 id="preview-heading">
               {preview
-                ? `Preview: ${preview.title}`
+                ? `${t("Preview", "Vorschau")}: ${preview.title}`
                 : previewLoading
-                  ? `Preview: ${previewLoading.title}`
-                  : "Document preview"}
+                  ? `${t("Preview", "Vorschau")}: ${previewLoading.title}`
+                  : t("Document preview", "Dokumentvorschau")}
             </h2>
-            {previewLoading && <p role="status">Loading extracted text…</p>}
+            {previewLoading && <p role="status">{t("Loading extracted text…", "Extrahierter Text wird geladen…")}</p>}
             {previewError && (
               <p className="error" role="alert">
-                {previewError} Close the preview and try again.
+                {previewError} {t("Close the preview and try again.", "Schließen Sie die Vorschau und versuchen Sie es erneut.")}
               </p>
             )}
             {preview && (
               <>
                 <p className={styles.supporting}>
-                  Extracted text, showing the first 12,000 characters. This
-                  preview does not display the original PDF layout.
+                  {t("Extracted text, showing the first 12,000 characters. This preview does not display the original PDF layout.",
+                    "Extrahierter Text, die ersten 12.000 Zeichen. Diese Vorschau zeigt nicht das ursprüngliche PDF-Layout.")}
                 </p>
                 <p className={styles.excerpt}>{preview.text.slice(0, 12000)}</p>
               </>
@@ -559,7 +562,7 @@ function KnowledgeWorkspace() {
                   });
                 }}
               >
-                Close preview
+                {t("Close preview", "Vorschau schließen")}
               </button>
             </div>
           </section>

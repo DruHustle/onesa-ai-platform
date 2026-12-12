@@ -20,8 +20,8 @@ export default function ContinueSignIn() {
       } catch { /* The existing product OIDC flow can resume at the homepage. */ }
     }
     void beginOnesaSignIn(next, { reauthenticate: params.get("reauthenticate") === "true", fromRegistration })
-      .catch(reason => setError(reason instanceof Error ? reason.message : "Sign-in is unavailable"));
-  }, []);
+      .catch(reason => setError(reason instanceof Error ? reason.message : de ? "Die Anmeldung ist nicht verfügbar" : "Sign-in is unavailable"));
+  }, [de]);
   return <main className="auth-shell"><section className="auth-card">
     <h1>{de ? "Anmelden" : "Sign in"}</h1>
     {error ? <>

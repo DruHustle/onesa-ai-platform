@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect, useRef, useState, useSyncExternalStore} from "react";
+import {useText} from "../lib/i18n";
 
 type Result = {isFinal: boolean; [index: number]: {transcript: string}};
 type RecognitionEvent = {resultIndex: number; results: ArrayLike<Result>};
@@ -50,6 +51,7 @@ export function SpeechDictation({
   disabled: boolean;
   onTranscript: (text: string) => void;
 }) {
+  const t = useText();
   const supported = useSyncExternalStore(subscribeBrowserCapability, canTranscribe, unavailableOnServer);
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
@@ -70,14 +72,14 @@ export function SpeechDictation({
 
   function stop() {
     recognizer.current?.stop();
-    setNotice("Finishing dictation…");
+    setNotice(t("Finishing dictation…", "Diktat wird abgeschlossen…"));
   }
   function start() {
     if (disabled || recognizer.current) return;
     const speech = window as RecognitionWindow;
     const Recognition = speech.SpeechRecognition || speech.webkitSpeechRecognition;
     if (!Recognition) {
-      setNotice("Speech recognition is unavailable in this browser.");
+      setNotice(t("Speech recognition is unavailable in this browser.", "Spracherkennung ist in diesem Browser nicht verfügbar."));
       return;
     }
     const current = new Recognition();
@@ -99,14 +101,14 @@ export function SpeechDictation({
       }
       if (words.length) {
         onTranscript(words.join(" "));
-        setNotice("Transcript added. Review and edit it before sending.");
+        setNotice(t("Transcript added. Review and edit it before sending.", "Text eingefügt. Prüfen und bearbeiten Sie ihn vor dem Senden."));
       }
     };
     current.onerror = event => {
       if (recognizer.current !== current || event.error === "aborted") return;
       setNotice(event.error === "not-allowed" || event.error === "service-not-allowed"
-        ? "Microphone access was denied by your browser."
-        : "Dictation failed (" + event.error + "). You can type your message.");
+        ? t("Microphone access was denied by your browser.", "Ihr Browser hat den Mikrofonzugriff verweigert.")
+        : t("Dictation failed (" + event.error + "). You can type your message.", "Das Diktat ist fehlgeschlagen (" + event.error + "). Sie können Ihre Nachricht eintippen."));
     };
     current.onend = () => {
       if (deadline.current) clearTimeout(deadline.current);
@@ -115,20 +117,20 @@ export function SpeechDictation({
       setListening(false);
     };
     recognizer.current = current;
-    setNotice("Listening. Your browser may process audio using its speech provider.");
+    setNotice(t("Listening. Your browser may process audio using its speech provider.", "Hört zu. Ihr Browser verarbeitet Audio möglicherweise über seinen Sprachdienst."));
     try {
       current.start();
       setListening(true);
       deadline.current = setTimeout(() => {
         if (recognizer.current === current) {
           current.stop();
-          setNotice("Dictation ended after 30 seconds. Review your transcript.");
+          setNotice(t("Dictation ended after 30 seconds. Review your transcript.", "Das Diktat endete nach 30 Sekunden. Prüfen Sie den Text."));
         }
       }, 30000);
     } catch {
       recognizer.current = null;
       setListening(false);
-      setNotice("Unable to start dictation. Check browser microphone permissions.");
+      setNotice(t("Unable to start dictation. Check browser microphone permissions.", "Das Diktat konnte nicht starten. Prüfen Sie die Mikrofonberechtigung im Browser."));
     }
   }
   // A control that can only fail is worse than none: offer dictation only where it can work.
@@ -136,20 +138,21 @@ export function SpeechDictation({
   return (
     <span className="onesa-voice-control onesa-dictation">
       <button type="button" disabled={disabled}
-        aria-label={listening ? "Stop dictation" : "Dictate message"}
+        aria-label={listening ? t("Stop dictation", "Diktat beenden") : t("Dictate message", "Nachricht diktieren")}
         aria-pressed={listening}
         aria-describedby="dictation-notice"
         onClick={listening ? stop : start}>
-        {listening ? "Stop mic" : "🎙 Dictate"}
+        {listening ? t("Stop mic", "Mikro aus") : t("🎙 Dictate", "🎙 Diktieren")}
       </button>
       <span id="dictation-notice" className="onesa-voice-notice" role="status" aria-live="polite">
-        {notice || (listening ? "" : "Your browser may send audio to its speech provider.")}
+        {notice || (listening ? "" : t("Your browser may send audio to its speech provider.", "Ihr Browser sendet Audio möglicherweise an seinen Sprachdienst."))}
       </span>
     </span>
   );
 }
 
 export function SpeechReader({text, language}: {text: string; language: string}) {
+  const t = useText();
   const supported = useSyncExternalStore(subscribeBrowserCapability, canSpeak, unavailableOnServer);
   const [status, setStatus] = useState<"idle"|"playing"|"paused">("idle");
   const [rate, setRate] = useState(1);
@@ -194,18 +197,18 @@ export function SpeechReader({text, language}: {text: string; language: string})
     utterance.onerror = () => {
       if (active.current === utterance) {
         active.current = null; setStatus("idle");
-        setError("Voice playback failed in this browser.");
+        setError(t("Voice playback failed in this browser.", "Die Sprachausgabe ist in diesem Browser fehlgeschlagen."));
       }
     };
     active.current = utterance;
     setError(text.length > 12000
-      ? "Playback is limited to the first 12,000 characters." : "");
+      ? t("Playback is limited to the first 12,000 characters.", "Die Wiedergabe ist auf die ersten 12.000 Zeichen begrenzt.") : "");
     setStatus("playing");
     try { engine.speak(utterance); }
     catch {
       active.current = null;
       setStatus("idle");
-      setError("Voice playback is unavailable.");
+      setError(t("Voice playback is unavailable.", "Die Sprachausgabe ist nicht verfügbar."));
     }
   }
   function stop() {
@@ -224,32 +227,32 @@ export function SpeechReader({text, language}: {text: string; language: string})
   }
   if (!supported) return null;
   return (
-    <div className="onesa-voice-control onesa-reader" role="group" aria-label="AI response speech">
+    <div className="onesa-voice-control onesa-reader" role="group" aria-label={t("AI response speech", "Antwort vorlesen")}>
       <button type="button" onClick={play}
-        aria-label={status === "idle" ? "Listen to AI response" : "Replay AI response"}>
-        {status === "idle" ? "▶ Listen" : "↻ Replay"}
+        aria-label={status === "idle" ? t("Listen to AI response", "KI-Antwort anhören") : t("Replay AI response", "KI-Antwort erneut abspielen")}>
+        {status === "idle" ? t("▶ Listen", "▶ Anhören") : t("↻ Replay", "↻ Wiederholen")}
       </button>
-      {status === "playing" && <button type="button" onClick={pause} aria-label="Pause speech">Pause</button>}
-      {status === "paused" && <button type="button" onClick={resume} aria-label="Resume speech">Resume</button>}
-      {status !== "idle" && <button type="button" onClick={stop} aria-label="Stop speech">Stop</button>}
+      {status === "playing" && <button type="button" onClick={pause} aria-label={t("Pause speech", "Vorlesen pausieren")}>{t("Pause", "Pause")}</button>}
+      {status === "paused" && <button type="button" onClick={resume} aria-label={t("Resume speech", "Vorlesen fortsetzen")}>{t("Resume", "Weiter")}</button>}
+      {status !== "idle" && <button type="button" onClick={stop} aria-label={t("Stop speech", "Vorlesen beenden")}>{t("Stop", "Stopp")}</button>}
       <details className="voice-options">
-        <summary>Voice options</summary>
+        <summary>{t("Voice options", "Stimmoptionen")}</summary>
         <div>
-          <label>Speed
-            <select aria-label="Voice speed" value={rate} onChange={e => setRate(Number(e.target.value))}>
+          <label>{t("Speed", "Tempo")}
+            <select aria-label={t("Voice speed", "Sprechtempo")} value={rate} onChange={e => setRate(Number(e.target.value))}>
               <option value="0.75">0.75×</option>
               <option value="1">1×</option>
               <option value="1.25">1.25×</option>
               <option value="1.5">1.5×</option>
             </select>
           </label>
-          {voices.length > 0 && <label>Voice
-            <select aria-label="Voice selection" value={voiceId} onChange={e => setVoiceId(e.target.value)}>
-              <option value="">Browser default</option>
+          {voices.length > 0 && <label>{t("Voice", "Stimme")}
+            <select aria-label={t("Voice selection", "Stimmauswahl")} value={voiceId} onChange={e => setVoiceId(e.target.value)}>
+              <option value="">{t("Browser default", "Browser-Standard")}</option>
               {voices.map(voice => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name}</option>)}
             </select>
           </label>}
-          <span className="onesa-voice-notice">Synthetic browser voice. Availability depends on your device.</span>
+          <span className="onesa-voice-notice">{t("Synthetic browser voice. Availability depends on your device.", "Synthetische Browserstimme. Die Verfügbarkeit hängt von Ihrem Gerät ab.")}</span>
         </div>
       </details>
       <span className="onesa-voice-notice" role="status" aria-live="polite">{error}</span>

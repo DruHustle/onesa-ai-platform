@@ -241,7 +241,7 @@ function Workspace() {
     safeDetail?.state.filter((s) => s.binding.component_id === selectedId) ||
     [];
   return (
-    <FeatureShell title="Digital Twins" wide>
+    <FeatureShell title="Digital Twins" wide contentLang="en">
       <div className={styles.workspace}>
         <div className={styles.topline}>
           <p>Industrial AI / Digital Twins</p>
