@@ -43,6 +43,41 @@ test('Terser omits original source content unless explicitly requested',async()=
  }
 });
 
+test('GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff: CSS selectors are bounded and never re-emit structure',()=>{
+ // css-what 8 is ESM-only; Node 24 loads it for the CommonJS css-select 4 (renderkid) and
+ // 5 (cheerio-select, svgo 3). One deduplicated copy must remain at the patched release.
+ assert.equal(docsRequire('css-what/package.json').version,'8.1.0');
+ const lock=JSON.parse(fs.readFileSync(path.join(root,'onesa-ai-platform-frontend/apps/docs/package-lock.json'),'utf8'));
+ const copies=Object.entries(lock.packages).filter(([key])=>/(^|\/)node_modules\/css-what$/.test(key)).map(([,entry])=>entry.version);
+ assert.deepEqual(copies,['8.1.0']);
+ const {parse,stringify}=docsRequire('css-what');
+ const cssSelect=docsRequire('css-select');
+ const {parseDocument}=docsRequire('htmlparser2');
+ const doc=parseDocument('<main class="owned"><p data-k="1">one</p><p>two</p></main>');
+ assert.equal(cssSelect.selectAll('main.owned > p[data-k="1"], p:nth-child(2)',doc).length,2);
+ // 6.2.2 re-emitted ".scope{} body" for the escaped form and accepted the raw rule boundary.
+ assert.equal(stringify(parse('.scope\\{\\} body')),'.scope\\{\\} body');
+ assert.throws(()=>parse('.scope }body{color:red}x'),/Unmatched selector/);
+ // 6.2.2 overflowed the call stack on this depth in both parse and stringify.
+ const depth=5000;
+ const nested=':not('.repeat(depth)+'p'+')'.repeat(depth);
+ const ast=parse(nested);
+ assert.equal(stringify(ast).length,nested.length);
+ assert.equal(docsRequire('cheerio').load('<ul><li class="a">1</li><li>2</li></ul>')('li:not(.a)').length,1);
+ const RenderKid=docsRequire('renderkid');
+ const kid=new RenderKid();
+ kid.style({'.owned':{marginLeft:'2'}});
+ const plain=html=>kid.render(html).replace(/\u001b\[[0-9;]*m/g,'');
+ // The two-column margin appears only when css-select matches the class selector.
+ assert.equal(plain('<div class="owned">synthetic</div>'),'  synthetic');
+ assert.equal(plain('<div class="other">synthetic</div>'),'synthetic');
+ // svgo inlines a class rule only into the element css-select matches.
+ const svg='<svg xmlns="http://www.w3.org/2000/svg"><style>.owned{fill:red}</style>'+
+  '<rect class="owned" width="10" height="10"/><rect class="other" width="5" height="5"/></svg>';
+ assert.equal(docsRequire('svgo').optimize(svg).data,
+  '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h10v10H0z" style="fill:red"/><path d="M0 0h5v5H0z" class="other"/></svg>');
+});
+
 test('GHSA-6pq8-jhm2-2vcw: comma arrays tolerate non-callable own toString values',()=>{
  const qs=docsRequire('qs');
  for(const options of [{arrayFormat:'comma'},{arrayFormat:'comma',encodeValuesOnly:true}]){
