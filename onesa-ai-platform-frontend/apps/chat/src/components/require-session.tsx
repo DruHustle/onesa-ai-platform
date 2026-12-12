@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, call, ApiError } from "../lib/api";
-import { useLocale } from "../lib/i18n";
+import { pageText, useLocale } from "../lib/i18n";
 import FeatureShell from "./feature-shell";
 import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "./onesa-sign-in";
 type Identity = { id: string };
@@ -50,7 +50,7 @@ export default function RequireSession({
         if (controller.signal.aborted) return;
         setExpired(true);
         if (!(reason instanceof ApiError && reason.status === 401))
-          setError(de ? "Ihre Sitzung konnte nicht bestätigt werden. Bitte melden Sie sich erneut an." : "We could not verify your session. Please sign in again.");
+          setError(pageText("We could not verify your session. Please sign in again.", "Ihre Sitzung konnte nicht bestätigt werden. Bitte melden Sie sich erneut an."));
       })
       .finally(() => {
         if (!controller.signal.aborted) setChecking(false);

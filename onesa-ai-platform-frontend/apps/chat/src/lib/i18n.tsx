@@ -93,6 +93,13 @@ export function useText() {
   const { locale } = useLocale();
   return useCallback((en: string, de: string) => (locale === "de" ? de : en), [locale]);
 }
+/**
+ * The same choice for event handlers and effects that outlive a render: reads the
+ * page language when the text is needed, so effects never re-run on a language switch.
+ */
+export function pageText(en: string, de: string) {
+  return typeof document !== "undefined" && document.documentElement.lang === "de" ? de : en;
+}
 /** Dates and times in the reader's language, always day-month-year and 24-hour. */
 export function dateLocale(locale: Locale) {
   return locale === "de" ? "de-DE" : "en-GB";

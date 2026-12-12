@@ -24,7 +24,7 @@ type Message = {
 import { chatEvents } from "../../../../packages/api-client/sse";
 import { call, csrf, api, ApiError, type Allowance } from "../lib/api";
 import Link from "next/link";
-import { LanguageSelect, useLocale, useText } from "../lib/i18n";
+import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
 import OnesaLockup from "../components/onesa-lockup";
 const providers: Record<string, string> = {
@@ -99,7 +99,7 @@ export default function Chat() {
       abort.current?.abort();
       setUser(null); setBusy(false); setMessages([]); setSelected(null);
       setLinkedDocument(null); setDocumentIds([]); setKnowledgeReady(false); setPartial(null);
-      setError(t("Your session expired. Sign in with the same account to continue your draft.", "Ihre Sitzung ist abgelaufen. Melden Sie sich mit demselben Konto an, um Ihren Entwurf fortzusetzen."));
+      setError(pageText("Your session expired. Sign in with the same account to continue your draft.", "Ihre Sitzung ist abgelaufen. Melden Sie sich mit demselben Konto an, um Ihren Entwurf fortzusetzen."));
     };
     window.addEventListener("onesa-session-expired", expired);
     return () => window.removeEventListener("onesa-session-expired", expired);
@@ -153,7 +153,7 @@ export default function Chat() {
           if (!active) return;
           setLinkedDocument(document); setDocumentIds([document.id]); setKnowledgeReady(true);
         })
-        .catch(() => { if (active) setError(t("The selected document is unavailable or access could not be verified. Open Knowledge or reload to retry.", "Das gewählte Dokument ist nicht verfügbar oder der Zugriff konnte nicht bestätigt werden. Öffnen Sie Wissen oder laden Sie die Seite neu.")); });
+        .catch(() => { if (active) setError(pageText("The selected document is unavailable or access could not be verified. Open Knowledge or reload to retry.", "Das gewählte Dokument ist nicht verfügbar oder der Zugriff konnte nicht bestätigt werden. Öffnen Sie Wissen oder laden Sie die Seite neu.")); });
     }
     return () => {
       active = false;
@@ -233,7 +233,7 @@ export default function Chat() {
       if (controller.signal.aborted || sequence !== detailRequest.current) return;
       followLatest.current = true;
       setMessages(result.messages); setSelected(selectedLocation); setPartial(null);
-    }).catch(() => {if (!controller.signal.aborted) setError(t("Unable to reopen this conversation. Select it again to retry.", "Dieses Gespräch konnte nicht geöffnet werden. Wählen Sie es erneut aus."));});
+    }).catch(() => {if (!controller.signal.aborted) setError(pageText("Unable to reopen this conversation. Select it again to retry.", "Dieses Gespräch konnte nicht geöffnet werden. Wählen Sie es erneut aus."));});
     return () => controller.abort();
   }, [user, selectedLocation, selected, busy]);
 
@@ -667,10 +667,10 @@ export default function Chat() {
               <p><Link href="/knowledge">{locale==='de'?'Eigene Wissensquelle hinzufügen':'Add your first knowledge source'}</Link>{' · '}<a href={documentationUrls.public+'/docs/public/applications'}>{locale==='de'?'Anwendungsleitfaden lesen':'Read the application guide'}</a></p>
               <div className="suggestions">
                 {[
-                  t("Explain a complex idea simply", "Erkläre eine komplexe Idee einfach"),
-                  t("Help me plan my next project", "Hilf mir, mein nächstes Projekt zu planen"),
-                  t("Review a piece of code", "Prüfe ein Stück Code"),
-                  t("Explore a new perspective", "Zeig mir eine neue Perspektive"),
+                  t("Explain a complex idea simply", "Eine komplexe Idee einfach erklären"),
+                  t("Help me plan my next project", "Mein nächstes Projekt planen"),
+                  t("Review a piece of code", "Ein Stück Code prüfen"),
+                  t("Explore a new perspective", "Eine neue Perspektive entdecken"),
                 ].map((text) => (
                   <button
                     key={text}

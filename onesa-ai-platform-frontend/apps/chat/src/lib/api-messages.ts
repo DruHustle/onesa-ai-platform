@@ -86,6 +86,8 @@ export const germanApiMessages: Readonly<Record<string, string>> = {
   "Start sign-in again": "Starten Sie die Anmeldung erneut",
   "Start sign-in again in the app": "Starten Sie die Anmeldung in der App erneut",
   "Start sign-in again with your current account": "Starten Sie die Anmeldung mit Ihrem aktuellen Konto erneut",
+  "Suggestions only. Current prices, availability, opening hours, travel times and bookings have not been verified.":
+    "Nur Vorschläge. Aktuelle Preise, Verfügbarkeit, Öffnungszeiten, Reisezeiten und Buchungen wurden nicht geprüft.",
   "Stop active chat and tool runs before deleting your account": "Beenden Sie laufende Chats und Werkzeugläufe, bevor Sie Ihr Konto löschen",
   "Text documents must use UTF-8": "Textdokumente müssen UTF-8 verwenden",
   "The application account is unavailable": "Das Anwendungskonto ist nicht verfügbar",

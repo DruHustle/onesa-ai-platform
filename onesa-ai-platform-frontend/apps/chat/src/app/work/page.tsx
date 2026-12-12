@@ -6,6 +6,8 @@ import RequireSession from "../../components/require-session";
 import FeatureShell from "../../components/feature-shell";
 import {call} from "../../lib/api";
 import {useRecordPage, RecordPageControls} from "../../lib/record-page";
+import {dateLocale, useLocale, useText} from "../../lib/i18n";
+import {runStatus, toolEffect, toolName} from "../../lib/tool-labels";
 import styles from "./work.module.css";
 
 type Tool = {
@@ -23,17 +25,19 @@ type Run = {
   steps: Step[];
   created_at: string;
 };
-const label = (name: string) => name.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 
 export default function Work() {
+  const t = useText();
   return (
-    <RequireSession destination="/work" title="Work">
+    <RequireSession destination="/work" title={t("Work", "Arbeiten")}>
       <WorkWorkspace />
     </RequireSession>
   );
 }
 
 function WorkWorkspace() {
+  const t = useText();
+  const {locale} = useLocale();
   const history = useRecordPage<Run>("/agents/runs", "session", "work history");
   const [tools, setTools] = useState<Tool[]>([]);
   const [permissions, setPermissions] = useState<string[]>([]);
@@ -41,7 +45,7 @@ function WorkWorkspace() {
   const [busy, setBusy] = useState(false);
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [catalogError, setCatalogError] = useState("");
+  const [catalogError, setCatalogError] = useState(false);
   const [activeRun, setActiveRun] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
 
@@ -52,7 +56,7 @@ function WorkWorkspace() {
       .then(response => response.json())
       .then((data: {items: Tool[]}) => setTools(data.items))
       .catch(() => {
-        if (!request.signal.aborted) setCatalogError("Tools are unavailable. Reload to retry.");
+        if (!request.signal.aborted) setCatalogError(true);
       });
     return () => {
       request.abort();
@@ -85,7 +89,7 @@ function WorkWorkspace() {
       setSelectedRun(result.id);
       history.reload();
     } catch {
-      setError("The run could not be confirmed. Review saved history before retrying. No action was automatically replayed.");
+      setError(t("The run could not be confirmed. Review saved history before retrying. No action was automatically replayed.", "Der Lauf konnte nicht bestätigt werden. Prüfen Sie den Verlauf, bevor Sie es erneut versuchen. Es wurde nichts automatisch wiederholt."));
       history.reload();
     } finally {
       controller.current = null;
@@ -99,86 +103,83 @@ function WorkWorkspace() {
     try {
       await call(`/agents/runs/${encodeURIComponent(activeRun)}/cancel`, "POST");
       controller.current?.abort();
-      setError("The saved run was cancelled. Completed read-only steps may remain in history.");
+      setError(t("The saved run was cancelled. Completed read-only steps may remain in history.", "Der gespeicherte Lauf wurde abgebrochen. Abgeschlossene Leseschritte können im Verlauf bleiben."));
       history.reload();
     } catch {
       // Planning may still be in progress, before the run record exists.
       controller.current?.abort();
-      setError("Request disconnected. Cancellation was not confirmed: check run history.");
+      setError(t("Request disconnected. Cancellation was not confirmed: check run history.", "Die Verbindung wurde getrennt. Der Abbruch ist nicht bestätigt: Prüfen Sie den Verlauf."));
       history.reload();
     }
   }
 
   return (
-    <FeatureShell title="Work" wide>
+    <FeatureShell title={t("Work", "Arbeiten")} wide>
       <div className={styles.intro}>
         <div>
-          <p className="eyebrow">AGENTIC WORKSPACE</p>
-          <h2>Give Onesa AI a task, not just a question.</h2>
+          <p className="eyebrow">{t("AGENTIC WORKSPACE", "AGENTEN-ARBEITSBEREICH")}</p>
+          <h2>{t("Give Onesa AI a task, not just a question.", "Geben Sie Onesa AI eine Aufgabe, nicht nur eine Frage.")}</h2>
           <p>
-            Onesa AI can plan and run up to eight registered tool steps.
-            Choose the tools it may use before starting. Results are stored
-            in your private execution history.
+            {t("Onesa AI can plan and run up to eight registered tool steps. Choose the tools it may use before starting. Results are stored in your private execution history.",
+              "Onesa AI plant und führt bis zu acht registrierte Werkzeugschritte aus. Wählen Sie vor dem Start, welche Werkzeuge sie nutzen darf. Ergebnisse landen in Ihrem privaten Verlauf.")}
           </p>
         </div>
-        <Link href="/plugins" className={styles.catalogLink}>Explore plugins</Link>
+        <Link href="/plugins" className={styles.catalogLink}>{t("Explore plugins", "Plugins ansehen")}</Link>
       </div>
 
       <div className={styles.columns}>
         <div className={styles.taskPanel}>
           <form onSubmit={execute} aria-busy={busy}>
-            <label htmlFor="work-goal">What should Onesa AI work on?</label>
+            <label htmlFor="work-goal">{t("What should Onesa AI work on?", "Woran soll Onesa AI arbeiten?")}</label>
             <textarea id="work-goal" rows={5} maxLength={4000} required
-              placeholder="For example: Analyze my document and summarize its key findings"
+              placeholder={t("For example: Analyze my document and summarize its key findings", "Zum Beispiel: Mein Dokument analysieren und die wichtigsten Ergebnisse zusammenfassen")}
               value={goal} disabled={busy} onChange={event => setGoal(event.target.value)}/>
             <fieldset className={styles.permissions} disabled={busy}>
-              <legend>Plugin permissions for this run</legend>
+              <legend>{t("Plugin permissions for this run", "Plugin-Berechtigungen für diesen Lauf")}</legend>
               <p>
-                Only checked tools may be called. All currently available
-                tools are local computation or read-only. Tools cannot install
-                other plugins, access arbitrary websites, or make purchases.
+                {t("Only checked tools may be called. All currently available tools are local computation or read-only. Tools cannot install other plugins, access arbitrary websites, or make purchases.",
+                  "Nur angehakte Werkzeuge dürfen aufgerufen werden. Alle derzeit verfügbaren Werkzeuge rechnen lokal oder lesen nur. Werkzeuge können keine Plugins installieren, keine beliebigen Websites aufrufen und nichts kaufen.")}
               </p>
-              {catalogError && <p role="alert" className="error">{catalogError}</p>}
-              {!catalogError && !tools.length && <p role="status">Loading registered tools…</p>}
+              {catalogError && <p role="alert" className="error">{t("Tools are unavailable. Reload to retry.", "Werkzeuge sind nicht verfügbar. Laden Sie die Seite neu.")}</p>}
+              {!catalogError && !tools.length && <p role="status">{t("Loading registered tools…", "Registrierte Werkzeuge werden geladen…")}</p>}
               {tools.map(tool => (
                 <label className={styles.toolToggle} key={tool.name}>
                   <input type="checkbox" value={tool.name} checked={permissions.includes(tool.name)}
                     onChange={event => setPermissions(previous => event.target.checked
                       ? [...previous, tool.name] : previous.filter(name => name !== tool.name))}/>
                   <span>
-                    <strong>{label(tool.name)}</strong>
-                    <small>{tool.effect}</small>
+                    <strong lang={toolName(tool.name, t).english ? "en" : undefined}>{toolName(tool.name, t).text}</strong>
+                    <small>{toolEffect(tool.effect, t)}</small>
                   </span>
                 </label>
               ))}
             </fieldset>
             <p className={styles.notice}>
-              Work runs use the configured inference provider. If inference is
-              in mock mode, only the deterministic text-statistics plan runs;
-              a mock result is not an AI-generated answer.
+              {t("Work runs use the configured inference provider. If inference is in mock mode, only the deterministic text-statistics plan runs; a mock result is not an AI-generated answer.",
+                "Läufe in Work nutzen den eingerichteten KI-Anbieter. Im simulierten Modus läuft nur der feste Textstatistik-Plan; ein simuliertes Ergebnis ist keine KI-Antwort.")}
             </p>
             {error && <p className="error" role="alert">{error}</p>}
             <div className={styles.actions}>
               {busy ? (
-                <button type="button" onClick={() => void stop()}>Stop run</button>
+                <button type="button" onClick={() => void stop()}>{t("Stop run", "Lauf stoppen")}</button>
               ) : (
                 <button className="send" disabled={!goal.trim() || !allowed.length || !tools.length}>
-                  Approve tools &amp; run
+                  {t("Approve tools & run", "Werkzeuge freigeben & starten")}
                 </button>
               )}
-              <span role="status">{busy ? "Planning and executing your approved tools…" : ""}</span>
+              <span role="status">{busy ? t("Planning and executing your approved tools…", "Ihre freigegebenen Werkzeuge werden geplant und ausgeführt…") : ""}</span>
             </div>
           </form>
         </div>
 
-        <section className={styles.history} aria-label="Saved Work and tool runs">
+        <section className={styles.history} aria-label={t("Saved Work and tool runs", "Gespeicherte Läufe")}>
           <div className={styles.historyHeading}>
-            <h2>Execution history</h2>
-            <button type="button" onClick={history.reload} disabled={history.loading}>Refresh</button>
+            <h2>{t("Execution history", "Verlauf")}</h2>
+            <button type="button" onClick={history.reload} disabled={history.loading}>{t("Refresh", "Aktualisieren")}</button>
           </div>
           <RecordPageControls page={history} subject="work history"/>
           {!history.loading && !history.error && !history.items.length &&
-            <p>No runs yet. Your completed tool evidence will appear here.</p>}
+            <p>{t("No runs yet. Your completed tool evidence will appear here.", "Noch keine Läufe. Ihre abgeschlossenen Ergebnisse erscheinen hier.")}</p>}
           <div className={styles.runList}>
             {history.items.map(run => (
               <button type="button" key={run.id}
@@ -186,7 +187,7 @@ function WorkWorkspace() {
                 className={selectedRun === run.id ? styles.activeRun : styles.run}
                 onClick={() => setSelectedRun(run.id)}>
                 <strong>{run.goal}</strong>
-                <span>{run.status} · {new Date(run.created_at).toLocaleString()}</span>
+                <span>{runStatus(run.status, t)} · {new Date(run.created_at).toLocaleString(dateLocale(locale))}</span>
               </button>
             ))}
           </div>
@@ -195,23 +196,23 @@ function WorkWorkspace() {
 
       {current && (
         <section className={styles.results} aria-live="polite">
-          <h2>Run result</h2>
-          <p><strong>Goal:</strong> {current.goal}</p>
-          <p><strong>Status:</strong> {current.status}</p>
+          <h2>{t("Run result", "Ergebnis")}</h2>
+          <p><strong>{t("Goal:", "Ziel:")}</strong> {current.goal}</p>
+          <p><strong>{t("Status:", "Status:")}</strong> {runStatus(current.status, t)}</p>
           {current.steps.map((step, index) => (
             <article key={index} className={styles.step}>
               {step.status === "failed" ? (
                 <>
-                  <h3>Step {index + 1} · Unavailable</h3>
+                  <h3>{t(`Step ${index + 1} · Unavailable`, `Schritt ${index + 1} · Nicht verfügbar`)}</h3>
                   <p role="status">{step.error}</p>
                 </>
               ) : (
                 <>
-                  <h3>{step.tool === "work_report" ? "AI work report" :
-                    `Step ${index + 1} · ${label(step.tool)}`}</h3>
+                  <h3>{step.tool === "work_report" ? t("AI work report", "KI-Arbeitsbericht") :
+                    `${t("Step", "Schritt")} ${index + 1} · ${toolName(step.tool, t).text}`}</h3>
                   {step.tool === "work_report" ? (
                     <>
-                      <p className={styles.notice}>Model-generated analysis of saved tool results.</p>
+                      <p className={styles.notice}>{t("Model-generated analysis of saved tool results.", "Vom Modell erstellte Auswertung gespeicherter Werkzeugergebnisse.")}</p>
                       <p className={styles.report}>{String(step.result.text || "")}</p>
                     </>
                   ) : (

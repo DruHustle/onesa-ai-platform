@@ -49,7 +49,7 @@ export async function beginOnesaSignIn(next: string, { reauthenticate = false, f
   const value = await response.json();
   const url = new URL(value.authorize_url);
   if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)))
-    throw new Error("Sign-in is unavailable. Please try again.");
+    throw new Error(document.documentElement.lang === "de" ? "Die Anmeldung ist nicht verfügbar. Bitte versuchen Sie es erneut." : "Sign-in is unavailable. Please try again.");
   if (fromRegistration) {
     try { sessionStorage.removeItem(registrationPageKey); } catch { /* Session storage is optional. */ }
     window.location.replace(url.href);
@@ -121,7 +121,7 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
         await beginOnesaSignIn(next === "/" ? destination.pathname + destination.search : next);
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Sign-in is unavailable");
+      setError(reason instanceof Error ? reason.message : de ? "Die Anmeldung ist nicht verfügbar" : "Sign-in is unavailable");
       pending.current = false; setBusy(false);
     }
   }
@@ -136,7 +136,7 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
       const value = await response.json();
       window.location.replace(value.next.startsWith("/") && !value.next.startsWith("//") ? value.next : "/");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The account could not be connected");
+      setError(reason instanceof Error ? reason.message : de ? "Das Konto konnte nicht verbunden werden" : "The account could not be connected");
       pending.current = false; setBusy(false);
       const password = form.querySelector<HTMLInputElement>('input[type="password"]');
       if (password) password.value = "";
