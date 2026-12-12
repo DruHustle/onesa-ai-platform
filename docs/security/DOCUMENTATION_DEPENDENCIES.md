@@ -9,6 +9,20 @@ through npm overrides for Chat, Docs, the contract generator and both owner CLI
 runtimes. The release has the same dependencies, engines and BlueOak-1.0.0
 licence as 11.0.8. The adapter's packed source, archives and provenance are unchanged.
 
+## 12 December 2026 selector parser pin
+
+The Docs audit reported css-what 6.2.2 for
+[re-emitted rule delimiters](https://github.com/advisories/GHSA-4x64-245j-54h4),
+[parser stack exhaustion](https://github.com/advisories/GHSA-2xp8-p559-r942) and
+[serializer stack exhaustion](https://github.com/advisories/GHSA-9j36-46c5-8qff).
+It reaches Docs through css-select 4 in renderkid and css-select 5 in cheerio-select
+and svgo 3. Only css-select 7 accepts the fix, and the current renderkid and
+cheerio-select releases still require older versions. An override selects css-what
+8.1.0, an ES module that Node 24 loads for those CommonJS callers. A Docs security
+test checks the advisory proof of concept, a 5,000-level selector, real css-select,
+cheerio and renderkid output, and a single locked copy. Remove the override once
+those callers move to css-select 7 upstream.
+
 ## 4 December 2026 release pins
 
 The 4 December security release moved Docs to webpack-dev-server 6.1.0, with
