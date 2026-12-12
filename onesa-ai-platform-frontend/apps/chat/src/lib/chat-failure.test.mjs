@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeChatFailure, localResetTime, nextAllowanceReset } from "./chat-failure.ts";
+import { describeAllowance, describeChatFailure, localResetTime, nextAllowanceReset } from "./chat-failure.ts";
 
 const evening = new Date("2026-12-10T22:30:00Z");
 
@@ -39,4 +39,20 @@ test("unknown and generic failures never leak raw backend wording", () => {
   }
   assert.match(describeChatFailure({ status: 0, code: "inference_timeout", accepted: true }).message, /took too long/);
   assert.match(describeChatFailure({ status: 401, code: "unauthorized", accepted: false }).message, /session ended/);
+});
+
+test("the allowance wording follows the API's coarse state and renews at local time", () => {
+  const resets_at = "2026-12-11T00:00:00Z";
+  assert.equal(describeAllowance({ state: "unmetered", resets_at: null }), null);
+  assert.equal(describeAllowance(null), null);
+  assert.deepEqual(describeAllowance({ state: "available", resets_at }, "Europe/Berlin"), {
+    level: "available",
+    summary: "Available today",
+    detail: "Everyone shares one free AI allowance. It renews every day at 01:00 your time.",
+  });
+  assert.equal(describeAllowance({ state: "low", resets_at }, "Europe/Berlin").detail,
+    "Today's free AI allowance is running low. It renews at 01:00 your time.");
+  const usedUp = describeAllowance({ state: "used_up", resets_at }, "Africa/Harare");
+  assert.equal(usedUp.level, "used_up");
+  assert.match(usedUp.detail, /^Today's free AI allowance is used up\. It renews at 02:00 your time\./);
 });

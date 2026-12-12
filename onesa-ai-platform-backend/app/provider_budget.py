@@ -12,10 +12,10 @@ import hashlib
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
-from typing import Any
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any, Literal
 
-from sqlalchemy import Engine, func, update
+from sqlalchemy import Engine, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,10 @@ EMBEDDING_RATES = {"@cf/qwen/qwen3-embedding-0.6b": 1_075}
 TEMPLATE_TOKENS_PER_TEXT = 16
 TEMPLATE_TOKENS_PER_REQUEST = 64
 PROTECTED_ENVIRONMENTS = frozenset({"staging", "production"})
+# People see a coarse state of the shared allocation, never counts: "low" once less
+# than a fifth of the day's ceiling remains.
+LOW_ALLOWANCE_DIVISOR = 5
+AllowanceState = Literal["available", "low", "used_up", "unmetered"]
 
 
 class BudgetExhausted(ValueError):
@@ -58,20 +62,27 @@ def token_ceiling(texts: Iterable[str]) -> int:
     return count + TEMPLATE_TOKENS_PER_TEXT * pieces + TEMPLATE_TOKENS_PER_REQUEST
 
 
+def ledger_key(endpoint: str, day: date) -> str | None:
+    """One ledger row per Cloudflare account and UTC day, shared by chat and embeddings."""
+    account = re.search(r"/accounts/([a-f0-9]{32})/", endpoint)
+    if account is None:
+        return None
+    return hashlib.sha256(
+        f"cloudflare-neurons:{account.group(1)}:{day.isoformat()}".encode()
+    ).hexdigest()
+
+
 class NeuronBudget:
     def __init__(self, engine: Engine | None, config: Settings):
         self.engine = engine
         self.limit = config.cloudflare_daily_neuron_limit * 1000
 
     def reserve(self, endpoint: str, amount: int) -> Reservation:
-        account = re.search(r"/accounts/([a-f0-9]{32})/", endpoint)
-        if self.engine is None or account is None or not 0 <= amount <= self.limit:
-            raise BudgetExhausted
         # Cloudflare resets its daily allocation at 00:00 UTC.
         day = datetime.now(UTC).date()
-        key = hashlib.sha256(
-            f"cloudflare-neurons:{account.group(1)}:{day.isoformat()}".encode()
-        ).hexdigest()
+        key = ledger_key(endpoint, day)
+        if self.engine is None or key is None or not 0 <= amount <= self.limit:
+            raise BudgetExhausted
         with Session(self.engine) as db:
             # The upsert holds the row lock until commit, serialising concurrent callers.
             count = db.scalar(
@@ -105,6 +116,14 @@ class NeuronBudget:
             )
             db.commit()
 
+    def used(self, endpoint: str) -> int | None:
+        """Milli-neurons reserved or settled today for the endpoint's account."""
+        key = ledger_key(endpoint, datetime.now(UTC).date())
+        if self.engine is None or key is None:
+            return None
+        with Session(self.engine) as db:
+            return db.scalar(select(RateBucket.count).where(RateBucket.key == key)) or 0
+
 
 def attach(config: Settings, engine: Engine | None) -> None:
     config._neuron_budget = NeuronBudget(engine, config)
@@ -118,3 +137,36 @@ def current(config: Settings) -> NeuronBudget | None:
     if config.environment in PROTECTED_ENVIRONMENTS:
         raise BudgetExhausted
     return None
+
+
+def allowance(config: Settings) -> tuple[AllowanceState, datetime | None]:
+    """Today's shared free allocation as a coarse state and its next 00:00 UTC reset.
+
+    "used_up" means the smallest possible chat reply would be refused now, matching what
+    a send does; an unreadable ledger also refuses calls, so it reads as "used_up".
+    """
+    if config.model_backend != "cloudflare":
+        return "unmetered", None
+    resets_at = datetime.combine(datetime.now(UTC).date() + timedelta(days=1), time(), UTC)
+    try:
+        budget = current(config)
+    except BudgetExhausted:
+        return "used_up", resets_at
+    if budget is None:  # Development without a ledger: calls are not metered here.
+        return "unmetered", None
+    rates = GENERATION_RATES.get(config.model_name)
+    try:
+        used = budget.used(config.model_base_url)
+    except Exception:
+        used = None
+    if rates is None or used is None:
+        return "used_up", resets_at
+    smallest_reply = milli_neurons(TEMPLATE_TOKENS_PER_REQUEST, rates[0]) + milli_neurons(
+        config.model_max_output_tokens, rates[1]
+    )
+    remaining = budget.limit - used
+    if remaining < smallest_reply:
+        return "used_up", resets_at
+    if remaining * LOW_ALLOWANCE_DIVISOR < budget.limit:
+        return "low", resets_at
+    return "available", resets_at

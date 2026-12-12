@@ -18,7 +18,9 @@ test("the product overview requires no workspace API and opens the chosen featur
   const screen = page.getByRole("img", { name: /chat, ready for a first question/ });
   await expect(screen).toBeVisible();
   await expect.poll(() => screen.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  await expect(page.locator("main li")).toHaveCount(7);
+  await expect(page.locator("main li")).toHaveCount(6);
+  // Features switched off in production are not advertised to prospects.
+  await expect(page.getByRole("link", { name: "Open Industrial AI" })).toHaveCount(0);
   for (const card of await page.locator("main li").all()) {
     await expect(card.locator("svg[aria-hidden=true]")).toHaveCount(1);
     expect((await card.locator("p").innerText()).split(/\s+/).length).toBeLessThanOrEqual(12);
