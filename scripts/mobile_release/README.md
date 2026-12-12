@@ -4,7 +4,12 @@ The repository owns `.github/workflows/mobile-internal-release.yml` and its loca
 `scripts/mobile_release/` implementation. Pull requests run credential-free native
 source and release-contract checks. Publication is an explicit `workflow_dispatch`
 on **current main**, with the exact reviewed `source_sha`, a deliberately chosen
-unused positive `build_number`, and `android`, `ios`, or `both`.
+unused positive `build_number`, and `android`, `ios`, `both` or `android-console`.
+
+For every Android dispatch (`android`, `both` or `android-console`), check this app's
+Play Console Publishing overview first: nothing unrelated ready for review and no
+other writer. Then set `play_console_reviewed=true`. Without it, or on a re-run, the
+Android job stops before any build or signing.
 
 The workflow runs source checks first, then builds, signs, verifies and uploads the
 same artifact. Its protected environment is **mobile-internal**, restricted to main.
@@ -31,11 +36,26 @@ tracked changes, staged changes and unexpected untracked source block signing or
 upload. The signed receipt binds the prepared-source snapshot digest as well as
 the artifact digest; the previous unconditional dirty-tree exception is absent.
 
-## Existing identity
+## Store identity
+
+Store builds use the permanent identifier `eu.onesa.aiplatform` on both platforms:
+the iOS bundle ID and the Android `applicationId`. A store identifier cannot change
+after its first upload. Create the App Store Connect record and the Google Play app
+for `eu.onesa.aiplatform`, both named **Onesa AI Platform**, which matches the
+on-device display name.
 
 See `.github/mobile-release.json` for this product's package, Xcode target and app ID.
 A mismatched package, version, signing certificate, Apple team or provisioning
-profile stops before upload. These are existing identifiers, not a migration.
+profile stops before upload.
+
+## First Google Play upload
+
+Google Play accepts API uploads only after a first bundle has been uploaded in Play
+Console. For that first release, dispatch `platform=android-console` with a fresh
+Console observation. The job runs the same source, build, signing and recheck gates,
+requests no Google credential and uploads nothing. It keeps the verified
+`upload.aab` as a direct workflow artifact for seven days. Upload that file to the
+internal testing track in Play Console. Later releases use `android` or `both`.
 
 ## Protected inputs
 
@@ -48,12 +68,33 @@ values in this repository's protected `mobile-internal` environment.
 | `ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64` | Base64 bytes of the existing Google Play upload keystore |
 | `ANDROID_PLAY_UPLOAD_STORE_PASSWORD` | Its keystore password |
 | `ANDROID_PLAY_UPLOAD_KEY_PASSWORD` | The independently confirmed upload-key password |
-| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Existing service account with access to this Play app |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Only for `GOOGLE_PLAY_AUTH_MODE=service_account_json`: service-account key with access to this Play app |
 
 | Android variable | Purpose |
 | --- | --- |
 | `ANDROID_PLAY_UPLOAD_ALIAS` | Existing upload-key alias |
 | `ANDROID_PLAY_UPLOAD_CERT_SHA256` | SHA-256 fingerprint independently read from Play Console |
+| `GOOGLE_PLAY_AUTH_MODE` | `workload_identity_federation` (keyless, preferred) or `service_account_json` (default fallback) |
+| `GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER` | Federation only: full provider resource, `projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>` |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL` | Federation only: the dedicated Play publisher, `<name>@<project>.iam.gserviceaccount.com` |
+
+With keyless publishing, only the Android job has `id-token: write`. After build,
+signing and a second source check, the pinned `google-github-actions/auth` step
+exchanges this run's GitHub OIDC token for a 10-minute access token. The token is
+scoped to `androidpublisher` for the configured service account, and the step
+writes no credential file or environment export. The upload step receives it as
+`GOOGLE_PLAY_ACCESS_TOKEN`.
+
+A federation route never falls back to a JSON key: a missing or malformed token
+stops the upload. Selecting JSON while federation variables are set, or the
+reverse, stops preflight. The build script unsets the OIDC request variables
+before running dependency scripts or compilers.
+
+Set up the Google side as follows:
+- Restrict the provider's attribute condition to
+  `assertion.repository == 'DruHustle/onesa-ai-platform'` and the `main` ref.
+- Grant that provider `roles/iam.workloadIdentityUser` on this publisher only.
+- Give the publisher access to this Play app only, with release permissions.
 
 The key password is not assumed to equal the store password. An existing direct APK
 `android-distribution` key is not automatically the Play upload key. No replacement
