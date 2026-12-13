@@ -48,7 +48,7 @@ function Application() {
   }
   return <Theme.Provider value={color}><SafeAreaView style={[layout.page, { backgroundColor: color.background }]}><StatusBar barStyle={dark ? 'light-content' : 'dark-content'} /><KeyboardAvoidingView style={layout.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={layout.content} keyboardShouldPersistTaps="handled">
-      <View style={layout.row}><Image source={require('./assets/icon.png')} accessibilityLabel="Onesa AI Platform" style={{ width: 44, height: 44, borderRadius: 12 }} /><View style={{ flex: 1, minWidth: 200 }}><Heading>Onesa AI Platform</Heading><Copy muted small>Your workspace, wherever you are</Copy></View></View>
+      <View style={layout.row}><Image source={require('./assets/icon.png')} accessibilityLabel="Onesa AI" style={{ width: 44, height: 44, borderRadius: 12 }} /><View style={{ flex: 1, minWidth: 200 }}><Heading>Onesa AI</Heading><Copy muted small>Your workspace, wherever you are</Copy></View></View>
       <Notice message={error} error />
       {busy && <Busy label="Checking your session…" />}
       {!credential && !busy && <Panel><Heading level={2}>{owner ? 'Sign in to resume' : 'Welcome to your AI workspace'}</Heading><Copy>Use your Onesa account for Chat, Knowledge, Agents and Travel.</Copy><Button onPress={() => void connect()}>Continue with Onesa</Button><Copy small muted>Sign-in opens your system browser. This app never asks for your password.</Copy><Button secondary onPress={() => void WebBrowser.openBrowserAsync(ORIGIN)}>Open web workspace</Button></Panel>}
