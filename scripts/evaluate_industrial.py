@@ -11,8 +11,10 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 from copy import deepcopy
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 from fastapi import Request
 from pydantic import ValidationError
@@ -21,7 +23,12 @@ sys.path.insert(
     0, str(Path(__file__).resolve().parents[1] / "onesa-ai-platform-backend")
 )
 from app.config import Settings
-from app.industrial import Explanation, explain, validate_explanation
+from app.industrial import (
+    Explanation,
+    GenerationFailure,
+    explain,
+    validate_explanation,
+)
 from app.industrial_evidence import (
     FIXTURE_VERSION,
     Evidence,
@@ -32,6 +39,7 @@ from app.industrial_evidence import (
     coverage,
     fixture,
 )
+from app.inference import GenerationStats
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = (
@@ -150,7 +158,13 @@ def input_case(case: dict) -> dict:
     return data
 
 
-async def evaluate() -> dict:
+async def evaluate(settings: Any = None, model_client: Any = None) -> dict:
+    """Score the frozen cases; the default is the network-free mock CI run.
+
+    A benchmark may inject real-model `settings` and a matching `model_client`.
+    Cases, expectations and scoring stay identical; only the generation backend
+    and the reported configuration change.
+    """
     manifest = json.loads(MANIFEST.read_text())
     parent = manifest["extends"]
     parent_file = MANIFEST.with_name(parent["file"])
@@ -161,27 +175,32 @@ async def evaluate() -> dict:
         raise ValueError("Frozen parent version changed")
     manifest["cases"] = [*original["cases"], *manifest["cases"]]
     manifest["integration_cases"] = original["integration_cases"]
-    settings = Settings(
-        model_backend="mock",
-        embedding_backend="lexical",
-        environment="test",
-        model_name="onesa-industrial-mock-v1",
-        model_revision="1",
-        public_origin="http://127.0.0.1:18310",
-        secure_cookies=False,
-        mail_provider="disabled",
-        registration_mode="open",
+    settings = (
+        settings
+        if settings is not None
+        else Settings(
+            model_backend="mock",
+            embedding_backend="lexical",
+            environment="test",
+            model_name="onesa-industrial-mock-v1",
+            model_revision="1",
+            public_origin="http://127.0.0.1:18310",
+            secure_cookies=False,
+            mail_provider="disabled",
+            registration_mode="open",
+        )
     )
-    request = Request(
-        {
-            "type": "http",
-            "app": SimpleNamespace(state=SimpleNamespace(settings=settings)),
-        }
-    )
+    state = SimpleNamespace(settings=settings)
+    if model_client is not None:
+        state.model_client = model_client
+    real_backend = settings.model_backend != "mock"
+    model_calls = 0
+    request = Request({"type": "http", "app": SimpleNamespace(state=state)})
     outcomes = []
     for case in manifest["cases"]:
         started = time.perf_counter()
         observed: dict = {}
+        stats = GenerationStats()
         # Fixture construction errors are harness failures, not input rejection.
         data = input_case(case)
         try:
@@ -211,7 +230,7 @@ async def evaluate() -> dict:
                         "facts": facts,
                         "coverage": coverage(evidence, window),
                     }
-                    result, generation = await explain(request, payload)
+                    result, generation = await explain(request, payload, stats)
                     observed = {
                         "events": facts["event_count"],
                         "seconds": facts["known_downtime_seconds"],
@@ -221,7 +240,12 @@ async def evaluate() -> dict:
                     }
                     correct = observed == case["expected"]
                     structural = "VALIDATED_MOCK_OR_ABSTENTION"
-                    if case.get("explanation"):
+                    if case.get("explanation") and not result["hypotheses"]:
+                        # A real model may abstain here. The case already fails on
+                        # its frozen abstained=False expectation; nothing to tamper.
+                        structural = "not_evaluated_model_abstained"
+                        correct = False
+                    elif case.get("explanation"):
                         candidate = deepcopy(result)
                         if case["explanation"] == "fabricated":
                             candidate["hypotheses"][0]["citations"][0][
@@ -245,14 +269,21 @@ async def evaluate() -> dict:
                         source_validation=structural,
                         generation=generation,
                     )
-                except (ValidationError, ValueError):
+                except (ValidationError, ValueError) as error:
                     correct = False
                     observed = {
                         "input_rejected": False,
                         "failure": "downstream_evaluation_error",
                     }
+                    # Fixed, content-free categories only (see GenerationFailure).
+                    if isinstance(error, GenerationFailure):
+                        observed["failure_category"] = error.code
+        reached_model = stats.generation_latency_ms is not None
+        model_calls += reached_model
+        outcome_stats = {"generation_stats": asdict(stats)} if real_backend else {}
         outcomes.append(
             {
+                **outcome_stats,
                 "id": case["id"],
                 "split": case["split"],
                 "pass": correct,
@@ -276,15 +307,21 @@ async def evaluate() -> dict:
             split: sum(row["split"] == split for row in outcomes)
             for split in ["development", "held_out"]
         },
-        "scope": "Network-free synthetic deterministic/schema/mock checks. Visible regression holdouts; no blind generalization claim.",
+        "scope": (
+            "Synthetic frozen cases against a configured real model; structural and "
+            "citation-identity checks only, no human-rated support. Visible regression "
+            "holdouts; no blind generalization claim."
+            if real_backend
+            else "Network-free synthetic deterministic/schema/mock checks. Visible regression holdouts; no blind generalization claim."
+        ),
         "result": "PASS"
         if all(case["pass"] for case in outcomes) and imports["result"] == "PASS"
         else "FAIL",
         "import_evaluation": imports,
         "cases": outcomes,
-        "real_model_calls": 0,
+        "real_model_calls": model_calls,
         "model_configuration": {
-            "backend": "mock",
+            "backend": settings.model_backend,
             "model": settings.model_name,
             "revision": settings.model_revision,
         },

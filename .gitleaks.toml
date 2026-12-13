@@ -18,3 +18,14 @@ condition = "AND"
 paths = ['''^(?:.*/)?docs/ecosystem/source-revisions\.json$''']
 regexTarget = "secret"
 regexes = ['''^(?:0cb3867fd67d896a77fc68da8aeed4fcee416681146978a87c0c9caf963530cc|126a27b6870d280f7dc8bf348c7727cf57de0e2f0d452b79ca26d05b8c0f86fa|e71aa4e4eca7097d05277463ed6a53d70671c3f83d9069c9e143bb2ddbb5ef22)$''']
+
+# Five public identifiers in the benchmark model matrix, not credentials: four model
+# keys that the generic rule reads as `"key": <value>`, and the published sha256 that
+# pins Teuken's remote tokenizer file (verified against the pinned upstream revision).
+# Path AND exact captured value; any other match in the file still fails.
+[[allowlists]]
+description = "Benchmark matrix model keys and a pinned remote-code checksum"
+condition = "AND"
+paths = ['''^(?:.*/)?scripts/benchmarks/model_matrix/models\.json$''']
+regexTarget = "secret"
+regexes = ['''^(?:qwen3-4b-instruct-2507|eurollm-9b-instruct|teuken-7b-instruct-commercial-v0\.4|llama-3\.3-70b-instruct|9155c2e9467a088bd66c7b80d7cc8f30e08b1cd2feb98900071ebf83ceef430e)$''']

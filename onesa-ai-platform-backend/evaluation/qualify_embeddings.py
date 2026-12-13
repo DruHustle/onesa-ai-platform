@@ -52,6 +52,44 @@ def scores(documents, queries, doc_vectors, query_vectors):
     }
 
 
+def remote_vectors(client, endpoint, model, texts, dimension, timings):
+    """Fetch normalized vectors in batches of eight, as the original qualification did."""
+    output = []
+    for start in range(0, len(texts), 8):
+        before = time.perf_counter()
+        response = client.post(
+            endpoint,
+            json={"model": model, "input": texts[start : start + 8], "dimensions": dimension},
+        )
+        response.raise_for_status()
+        timings.append(time.perf_counter() - before)
+        rows = response.json()["data"]
+        assert [r["index"] for r in rows] == list(range(len(texts[start : start + 8])))
+        for row in rows:
+            vector = row["embedding"]
+            assert len(vector) == dimension and all(math.isfinite(v) for v in vector)
+            assert abs(sum(v * v for v in vector) - 1) < 0.001
+            output.append(vector)
+    return output
+
+
+def query_text(text):
+    return f"Instruct: {INSTRUCTION}\nQuery:{text}"
+
+
+def accepted(small, full, thresholds):
+    """The fixture's pre-declared thresholds; unchanged since the 2026-10-10 report."""
+    return (
+        small["top1"] >= thresholds["top1_minimum"]
+        and small["recall3"] >= thresholds["recall3_minimum"]
+        and all(
+            v >= thresholds["per_language_top1_minimum"]
+            for v in small["per_language_top1"].values()
+        )
+        and full["top1"] - small["top1"] <= thresholds["maximum_256_top1_drop"]
+    )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--endpoint", default="http://127.0.0.1:8364/v1/embeddings")
@@ -83,34 +121,17 @@ def main():
         timeout=90, headers={"Authorization": "Bearer " + args.key_file.read_text().strip()}
     ) as client:
         for dimension in [256, 1024]:
-            timings = []
-
-            def vectors(texts, dimension=dimension, timings=timings):
-                output = []
-                for start in range(0, len(texts), 8):
-                    before = time.perf_counter()
-                    response = client.post(
-                        args.endpoint,
-                        json={
-                            "model": MODEL,
-                            "input": texts[start : start + 8],
-                            "dimensions": dimension,
-                        },
-                    )
-                    response.raise_for_status()
-                    timings.append(time.perf_counter() - before)
-                    rows = response.json()["data"]
-                    assert [r["index"] for r in rows] == list(range(len(texts[start : start + 8])))
-                    for row in rows:
-                        vector = row["embedding"]
-                        assert len(vector) == dimension and all(math.isfinite(v) for v in vector)
-                        assert abs(sum(v * v for v in vector) - 1) < 0.001
-                        output.append(vector)
-                return output
-
-            doc_vectors = vectors([d["text"] for d in docs])
-            query_vectors = vectors(
-                [f"Instruct: {INSTRUCTION}\nQuery:{q['text']}" for q in queries]
+            timings: list[float] = []
+            doc_vectors = remote_vectors(
+                client, args.endpoint, MODEL, [d["text"] for d in docs], dimension, timings
+            )
+            query_vectors = remote_vectors(
+                client,
+                args.endpoint,
+                MODEL,
+                [query_text(q["text"]) for q in queries],
+                dimension,
+                timings,
             )
             outcome = scores(docs, queries, doc_vectors, query_vectors)
             outcome["batch_latency_seconds"] = {
@@ -132,12 +153,7 @@ def main():
     small = results["results"]["qwen256"]
     full = results["results"]["qwen1024"]
     results["acceptance"] = a
-    results["passed"] = (
-        small["top1"] >= a["top1_minimum"]
-        and small["recall3"] >= a["recall3_minimum"]
-        and all(v >= a["per_language_top1_minimum"] for v in small["per_language_top1"].values())
-        and full["top1"] - small["top1"] <= a["maximum_256_top1_drop"]
-    )
+    results["passed"] = accepted(small, full, a)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n")
     print("Local synthetic retrieval thresholds passed:", results["passed"])

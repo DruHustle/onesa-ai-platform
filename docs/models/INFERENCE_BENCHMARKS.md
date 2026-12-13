@@ -46,3 +46,10 @@ Client cancellation closed within 0.0007 s and subsequent requests succeeded; th
 not prove an exact time when GPU compute stopped. The authenticated web acceptance
 closed after first delta at 0.3858 s, saved no partial assistant, and recovered generation.
 No production stress, long-context boundary, NVIDIA or alternative-model benchmark is claimed.
+
+## EuroHPC model matrix (prepared, not run)
+
+The harness in `scripts/benchmarks/model_matrix` (README there) runs the frozen Industrial
+suite and the EN/DE retrieval test for six to eight pinned open-weight models on
+MareNostrum 5 ACC. No job has run and no number from it exists. Measured summaries are
+added here only after real runs, with source commit, image digest and job ids.

@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "status": "PLAN_ONLY_NO_RESULTS",
+  "status_note": "Pinned candidates and serve settings only. No benchmark has been run on this matrix and no result exists for any entry.",
+  "pinned_on": "2026-12-13",
+  "pinned_from": "Hugging Face model API (sha of the main branch on the pinning date). Re-pin only with a new matrix version.",
+  "serving": {
+    "engine": "vllm",
+    "vllm_version": "0.27.0",
+    "image": "vllm/vllm-openai:v0.27.0@sha256:07ea4e292adf3a26b05ac97114b28849cf4551a26beb1fbe7decd3842d752ed7",
+    "image_note": "Same digest as compose.gpu.yaml.",
+    "target_gpu": "NVIDIA H100 64 GB (MareNostrum 5 ACC node: 4 per node, at most 2 per job in this allocation)",
+    "gpu_memory_utilization": 0.9,
+    "engine_seed": 0,
+    "generation_config": "auto",
+    "host": "127.0.0.1"
+  },
+  "run_defaults": {
+    "seeds": [101, 202, 303, 404, 505],
+    "temperature": 0.2,
+    "max_output_tokens": 1024,
+    "generation_timeout_seconds": 120,
+    "embedding_backend_for_reference_ranking": "lexical"
+  },
+  "embedding_models": [
+    {
+      "key": "qwen3-embedding-0.6b",
+      "display_name": "Qwen3-Embedding-0.6B",
+      "hf_repo": "Qwen/Qwen3-Embedding-0.6B",
+      "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+      "revision_note": "Same revision as the 2026-10-10 local qualification (docs/development/SEMANTIC_RETRIEVAL_QUALIFICATION.md).",
+      "license": {"id": "apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "commercial_use": true},
+      "access": {"gated": false, "note": "Public; no access request."},
+      "dimensions": [256, 1024],
+      "serve": {
+        "runner": "pooling",
+        "dtype": "float32",
+        "max_model_len": 2048,
+        "tensor_parallel": 1,
+        "hf_overrides": {"is_matryoshka": true},
+        "time_limit": "00:45:00"
+      }
+    }
+  ],
+  "models": [
+    {
+      "key": "qwen3-4b-instruct-2507",
+      "display_name": "Qwen3-4B-Instruct-2507",
+      "family": "qwen3",
+      "parameters_billion": 4.02,
+      "hf_repo": "Qwen/Qwen3-4B-Instruct-2507",
+      "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+      "license": {"id": "apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "commercial_use": true},
+      "access": {"gated": false, "note": "Public; no access request. Same revision as compose.gpu.yaml; the local Ollama model is its Q4_K_M build."},
+      "request_overrides": {},
+      "variants": [
+        {"key": "bf16", "method": "unquantised publisher weights", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 8192, "time_limit": "01:00:00"},
+        {"key": "fp8", "method": "publisher FP8 checkpoint (block-wise e4m3, dynamic activations)", "hf_repo": "Qwen/Qwen3-4B-Instruct-2507-FP8", "revision": "8591804019c8b22094c3b5b4454e0edc05dffc98", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 8192, "time_limit": "01:00:00"}
+      ]
+    },
+    {
+      "key": "qwen3-8b",
+      "display_name": "Qwen3-8B",
+      "family": "qwen3",
+      "parameters_billion": 8.19,
+      "hf_repo": "Qwen/Qwen3-8B",
+      "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+      "license": {"id": "apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "commercial_use": true},
+      "access": {"gated": false, "note": "Public; no access request."},
+      "request_overrides": {"chat_template_kwargs": {"enable_thinking": false}},
+      "request_overrides_note": "Hybrid thinking model. Thinking is switched off so it answers like the non-thinking Instruct-2507 models; the same switch the production Cloudflare client sends for Gemma 4.",
+      "variants": [
+        {"key": "bf16", "method": "unquantised publisher weights", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 8192, "time_limit": "01:00:00"},
+        {"key": "fp8", "method": "publisher FP8 checkpoint (block-wise e4m3, dynamic activations)", "hf_repo": "Qwen/Qwen3-8B-FP8", "revision": "220b46e3b2180893580a4454f21f22d3ebb187d3", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 8192, "time_limit": "01:00:00"}
+      ]
+    },
+    {
+      "key": "qwen3-32b",
+      "display_name": "Qwen3-32B",
+      "family": "qwen3",
+      "parameters_billion": 32.76,
+      "hf_repo": "Qwen/Qwen3-32B",
+      "revision": "9216db5781bf21249d130ec9da846c4624c16137",
+      "license": {"id": "apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "commercial_use": true},
+      "access": {"gated": false, "note": "Public; no access request."},
+      "request_overrides": {"chat_template_kwargs": {"enable_thinking": false}},
+      "request_overrides_note": "Hybrid thinking model; thinking switched off as for Qwen3-8B.",
+      "variants": [
+        {"key": "bf16", "method": "unquantised publisher weights (about 65 GB, needs two GPUs)", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 2, "max_model_len": 8192, "time_limit": "01:30:00"},
+        {"key": "fp8", "method": "publisher FP8 checkpoint (block-wise e4m3, dynamic activations)", "hf_repo": "Qwen/Qwen3-32B-FP8", "revision": "aa55da1ecc13d006e8b8e4f54579b1ea8c3db2df", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 8192, "time_limit": "01:30:00"}
+      ]
+    },
+    {
+      "key": "gemma-3-12b-it",
+      "display_name": "Gemma 3 12B IT",
+      "family": "gemma3",
+      "parameters_billion": 12.19,
+      "hf_repo": "google/gemma-3-12b-it",
+      "revision": "96b6f1eccf38110c56df3a15bffe176da04bfd80",
+      "license": {"id": "gemma", "url": "https://ai.google.dev/gemma/terms", "commercial_use": true, "note": "Gemma Terms of Use and Prohibited Use Policy apply to the model and to derivatives, including the Red Hat FP8 checkpoint (whose card says apache-2.0)."},
+      "access": {"gated": "manual", "request_url": "https://huggingface.co/google/gemma-3-12b-it", "note": "ACCESS REQUEST NEEDED: accept the Gemma licence on Hugging Face with the account whose HF_TOKEN stages the weights."},
+      "request_overrides": {},
+      "variants": [
+        {"key": "bf16", "method": "unquantised publisher weights", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 8192, "time_limit": "01:00:00"},
+        {"key": "fp8", "method": "Red Hat AI FP8-dynamic checkpoint (llm-compressor, compressed-tensors)", "hf_repo": "RedHatAI/gemma-3-12b-it-FP8-dynamic", "revision": "5fabe05100d41e76ef5e4e5a5685461dea9378f3", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 8192, "time_limit": "01:00:00"}
+      ]
+    },
+    {
+      "key": "gemma-3-27b-it",
+      "display_name": "Gemma 3 27B IT",
+      "family": "gemma3",
+      "parameters_billion": 27.43,
+      "hf_repo": "google/gemma-3-27b-it",
+      "revision": "005ad3404e59d6023443cb575daa05336842228a",
+      "license": {"id": "gemma", "url": "https://ai.google.dev/gemma/terms", "commercial_use": true, "note": "Gemma Terms of Use apply to the Red Hat FP8 derivative too."},
+      "access": {"gated": "manual", "request_url": "https://huggingface.co/google/gemma-3-27b-it", "note": "ACCESS REQUEST NEEDED: accept the Gemma licence on Hugging Face."},
+      "request_overrides": {},
+      "variants": [
+        {"key": "bf16", "method": "unquantised publisher weights (about 55 GB, two GPUs for KV-cache headroom)", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 2, "max_model_len": 8192, "time_limit": "01:30:00"},
+        {"key": "fp8", "method": "Red Hat AI FP8-dynamic checkpoint (llm-compressor, compressed-tensors)", "hf_repo": "RedHatAI/gemma-3-27b-it-FP8-dynamic", "revision": "9276bba7d991cc4d81101ce4137a7e83cb4ac0ea", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 8192, "time_limit": "01:30:00"}
+      ]
+    },
+    {
+      "key": "eurollm-9b-instruct",
+      "display_name": "EuroLLM-9B-Instruct",
+      "family": "eurollm",
+      "parameters_billion": 9.15,
+      "hf_repo": "utter-project/EuroLLM-9B-Instruct",
+      "revision": "184b22a2fcf306dd49e6a10fbd60375928f4cc87",
+      "license": {"id": "apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "commercial_use": true},
+      "access": {"gated": "auto", "request_url": "https://huggingface.co/utter-project/EuroLLM-9B-Instruct", "note": "ACCESS REQUEST NEEDED: the repository is gated (automatic approval after accepting its conditions). Last changed upstream on 2026-12-06; the pinned sha is that state. Its config could not be read without a token, so verify-cache checks max_model_len against config.json after staging."},
+      "request_overrides": {},
+      "variants": [
+        {"key": "bf16", "method": "unquantised publisher weights", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 4096, "time_limit": "01:00:00"},
+        {"key": "fp8", "method": "vLLM online dynamic FP8 (per-tensor weights) from the same weights; no publisher FP8 checkpoint", "dtype": "bfloat16", "quantization": "fp8", "tensor_parallel": 1, "max_model_len": 4096, "time_limit": "01:00:00"}
+      ]
+    },
+    {
+      "key": "teuken-7b-instruct-commercial-v0.4",
+      "display_name": "Teuken-7B-instruct-commercial-v0.4",
+      "family": "teuken",
+      "parameters_billion": 7.45,
+      "hf_repo": "openGPT-X/Teuken-7B-instruct-commercial-v0.4",
+      "revision": "e91cc26f0a5b1082c1375fd161ccb8cc0a05b291",
+      "license": {"id": "apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "commercial_use": true, "note": "The commercial v0.4 build. The research build (Teuken-7B-instruct-research-v0.4) has a research-only licence and is not used."},
+      "access": {"gated": false, "note": "Public; no access request."},
+      "trust_remote_code": true,
+      "remote_code_files": {"gptx_tokenizer.py": "9155c2e9467a088bd66c7b80d7cc8f30e08b1cd2feb98900071ebf83ceef430e"},
+      "remote_code_note": "The custom SentencePiece tokenizer is remote code. verify-cache refuses to serve unless the staged file has this sha256.",
+      "chat_template": "chat_templates/teuken-system.jinja",
+      "chat_template_note": "The bundled templates reject a system role; the Industrial request sends one. This template puts the platform system message on Teuken's own 'System:' line and otherwise keeps the bundled User/Assistant format.",
+      "request_overrides": {},
+      "variants": [
+        {"key": "bf16", "method": "unquantised publisher weights", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 1, "max_model_len": 4096, "time_limit": "01:00:00"},
+        {"key": "fp8", "method": "vLLM online dynamic FP8 (per-tensor weights) from the same weights; no publisher FP8 checkpoint", "dtype": "bfloat16", "quantization": "fp8", "tensor_parallel": 1, "max_model_len": 4096, "time_limit": "01:00:00"}
+      ]
+    },
+    {
+      "key": "llama-3.3-70b-instruct",
+      "display_name": "Llama 3.3 70B Instruct",
+      "family": "llama3",
+      "parameters_billion": 70.55,
+      "hf_repo": "meta-llama/Llama-3.3-70B-Instruct",
+      "revision": "6f6073b423013f6a7d4d9f39144961bfbfbc386b",
+      "revision_note": "Base identity only. BF16 (about 141 GB) does not fit two 64 GB GPUs, so both variants serve Red Hat AI quantised derivatives of this revision and the base weights are not staged.",
+      "license": {"id": "llama3.3", "url": "https://www.llama.com/llama3_3/license/", "commercial_use": true, "note": "Llama 3.3 Community Licence and Acceptable Use Policy apply to the Red Hat derivatives too ('Built with Llama' attribution; separate licence above 700 million monthly users)."},
+      "access": {"gated": "manual", "request_url": "https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct", "note": "ACCESS REQUEST NEEDED: accept the Llama 3.3 licence with Meta on Hugging Face before using the derivatives, even though the Red Hat repositories are not gated."},
+      "request_overrides": {},
+      "stage_base_weights": false,
+      "variants": [
+        {"key": "fp8", "method": "Red Hat AI FP8-dynamic checkpoint (llm-compressor, compressed-tensors)", "hf_repo": "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic", "revision": "88d60ad033328d4c9d951ffa2cc8dd91cf36b70b", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 2, "max_model_len": 8192, "time_limit": "03:00:00"},
+        {"key": "w4a16", "method": "Red Hat AI INT4 weight-only checkpoint (GPTQ group 128, compressed-tensors)", "hf_repo": "RedHatAI/Llama-3.3-70B-Instruct-quantized.w4a16", "revision": "eac8ed7a6b4a24506eed19dc4893b5e952c42dd5", "dtype": "bfloat16", "quantization": null, "tensor_parallel": 2, "max_model_len": 8192, "time_limit": "03:00:00"}
+      ]
+    }
+  ],
+  "reserve_candidates": [
+    {"hf_repo": "Qwen/Qwen3-14B", "revision": "40c069824f4251a91eefaf281ebe4c544efd3e18", "note": "Pinned but not in the matrix, which is capped at eight models. Swap it in for one entry if the 8B to 32B step needs a midpoint."}
+  ]
+}

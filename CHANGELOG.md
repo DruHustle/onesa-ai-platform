@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+- Add the open-weight model matrix benchmark harness for the EuroHPC MareNostrum 5
+  ACC allocation (`scripts/benchmarks/model_matrix`): eight pinned models with two
+  quantisation variants each, vLLM serve settings, SLURM templates, and a runner
+  for the frozen 43-case Industrial suite and the 48-question retrieval test. The
+  evaluator accepts a real model client and records a model abstention or guard
+  failure as a failed case. Thresholds, cases and mock results are unchanged. No
+  benchmark has run and no result exists yet.
+
 - Use Onesa AI across the web, native clients and sign-in flow. Both stores use
   `onesa.ai`. The native sign-in callback and API host are unchanged.
 
