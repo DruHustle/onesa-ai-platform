@@ -126,7 +126,11 @@ test('an interrupted native stream is not labelled complete', async () => {
 
 test('native configuration fixes IDs, system appearance, no OTA or hardware permissions', async () => {
   const { expo } = JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8'));
-  assert.equal(expo.ios.bundleIdentifier, 'eu.onesa.aiplatform'); assert.equal(expo.android.package, 'eu.onesa.aiplatform');
+  const { APP_ID } = await import('../src/protocol.ts');
+  assert.equal(APP_ID, 'onesa.ai');
+  assert.equal(expo.name, 'Onesa AI');
+  assert.equal(expo.ios.bundleIdentifier, APP_ID);
+  assert.equal(expo.android.package, APP_ID);
   assert.equal(expo.scheme, 'onesaai'); assert.equal(expo.userInterfaceStyle, 'automatic');
   assert.equal(expo.updates.enabled, false); assert.deepEqual(expo.android.permissions, []);
   assert.ok(expo.android.blockedPermissions.includes('android.permission.RECORD_AUDIO'));
