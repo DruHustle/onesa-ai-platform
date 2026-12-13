@@ -110,6 +110,17 @@ async function checkApplicationsNavigation(view){
 }
 try{
  await page.emulateMedia({colorScheme:'light'});await page.goto(origin+'/');await expect(page.locator('.appearance-control')).toHaveCount(0);await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+ // Verify actual navigation in the initial document, independent of hydration.
+ const homeResponse=await requestGet(origin+'/');
+ expect(homeResponse.status()).toBe(200);
+ const topicLinks=await page.evaluate(html=>{
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  return Array.from(doc.querySelectorAll('main .topic-grid a[href]'),link=>link.getAttribute('href'));
+ },await homeResponse.text());
+ for(const path of ['/gallery','/assistant']){
+  expect(topicLinks).toContain(path);
+  await expect(page.locator(`main .topic-grid a[href="${path}"]`)).toBeVisible();
+ }
  await checkIdentityIcons();
  await checkApplicationsNavigation('desktop');
  await page.setViewportSize({width:390,height:900});await page.goto(origin+'/');await checkApplicationsNavigation('mobile');await page.setViewportSize({width:1440,height:900});
