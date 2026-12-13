@@ -1,7 +1,10 @@
 """Credential-free checks for the AI app's store workflow."""
 
+import hashlib
 import json
 import os
+import re
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -70,6 +73,68 @@ class NativePipelineTests(unittest.TestCase):
                 "scripts/mobile_release/**",
             ):
                 self.assertEqual(workflow.count(f"- '{source}'"), 2, (name, source))
+
+    def test_android_builds_share_the_verified_settings_plugin(self):
+        for path in (
+            ".github/workflows/native-projects.yml",
+            "scripts/mobile_release/build.sh",
+        ):
+            command = next(
+                line
+                for line in (release.ROOT / path).read_text().splitlines()
+                if "android/gradlew -p android" in line
+            )
+            self.assertIn("scripts/mobile_release/android-gradle.sh", command)
+
+    def test_android_plugin_checksums_are_checked_before_running_gradle(self):
+        # Supply synthetic responses without requesting anything from the network.
+        helper = (release.ROOT / "scripts/mobile_release/android-gradle.sh").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            curl = root / "curl"
+            curl.write_text(
+                "#!/bin/bash\nset -eu\n"
+                'while [[ "$1" != "--output" ]]; do shift; done\n'
+                '[[ "$3" == https://plugins.gradle.org/m2/* ]]\n'
+                'printf fixture > "$2"\n'
+            )
+            curl.chmod(0o700)
+            wrapper = root / "test gradlew"
+            wrapper.write_text(
+                "set -eu\n"
+                '[[ "$1" == --init-script && -s "$2" && "$3" == ":app:assembleDebug" ]]\n'
+                '[[ $(find "$ONESA_AI_FOOJAY_REPOSITORY" -type f | wc -l) -eq 4 ]]\n'
+                "touch invoked\n"
+            )
+            env = {
+                "PATH": directory + os.pathsep + os.defpath,
+                "RUNNER_TEMP": directory,
+            }
+            script = root / "verify.sh"
+            command = ["bash", str(script), str(wrapper), ":app:assembleDebug"]
+            script.write_text(helper)
+            failed = subprocess.run(
+                command,
+                cwd=root,
+                env=env,
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("checksum mismatch", failed.stderr)
+            self.assertFalse((root / "invoked").exists())
+            self.assertFalse(list(root.glob("onesa-ai-foojay.*")))
+
+            # Alter only the disposable helper to match the synthetic responses.
+            digest = hashlib.sha256(b"fixture").hexdigest()
+            synthetic, count = re.subn(r"\b[0-9a-f]{64}\b", digest, helper)
+            self.assertEqual(count, 4)
+            script.write_text(synthetic)
+            subprocess.run(command, cwd=root, env=env, check=True, timeout=10)
+            self.assertTrue((root / "invoked").exists())
+            self.assertFalse(list(root.glob("onesa-ai-foojay.*")))
 
     def test_android_signing_is_configured_before_variant_creation(self):
         script = (release.ROOT / "scripts/mobile_release/build.sh").read_text()

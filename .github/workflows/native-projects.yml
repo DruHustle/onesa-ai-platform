@@ -81,7 +81,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006'
           if [[ ! -e "$ANDROID_HOME/platforms/android-37" ]]; then ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"; fi
       - name: Compile native app without store credentials
-        run: ./android/gradlew -p android :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2 --no-parallel -Dorg.gradle.jvmargs=-Xmx4g --console=plain
+        run: bash "$GITHUB_WORKSPACE/scripts/mobile_release/android-gradle.sh" ./android/gradlew -p android :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2 --no-parallel -Dorg.gradle.jvmargs=-Xmx4g --console=plain
   ios:
     name: iOS native unsigned simulator build
     needs: source

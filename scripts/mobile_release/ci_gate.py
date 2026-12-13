@@ -41,8 +41,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def read_checks(repository, sha, page, token):
-    url = f"https://api.github.com/repos/{repository}/commits/{sha}/check-runs?filter=latest&per_page=100&page={page}"
+def read_repository(repository, path, token):
+    url = f"https://api.github.com/repos/{repository}/{path}"
     request = urllib.request.Request(
         url,
         headers={
@@ -56,14 +56,17 @@ def read_checks(repository, sha, page, token):
             request, timeout=60
         ) as response:
             payload = response.read(4 * 1024 * 1024 + 1)
-            require(
-                len(payload) <= 4 * 1024 * 1024, "GitHub check response exceeds bounds"
-            )
+            require(len(payload) <= 4 * 1024 * 1024, "GitHub response exceeds bounds")
             return json.loads(payload)
     except (urllib.error.URLError, TimeoutError):
         raise ValueError(
             "Exact-source product CI could not be verified; no publication is permitted"
         ) from None
+
+
+def read_checks(repository, sha, page, token):
+    path = f"commits/{sha}/check-runs?filter=latest&per_page=100&page={page}"
+    return read_repository(repository, path, token)
 
 
 def verify(config, sha, env, *, call=read_checks):
@@ -126,4 +129,17 @@ def verify(config, sha, env, *, call=read_checks):
             blocked.append(name)
     require(
         not blocked, "Exact-source product CI has not succeeded: " + ", ".join(blocked)
+    )
+    # Checkout never persists credentials. Recheck main using read-only API
+    # access after fetching CI, even when anonymous Git access is unavailable.
+    ref = read_repository(
+        config["repository"], "git/ref/heads/main", env["GITHUB_TOKEN"]
+    )
+    require(
+        isinstance(ref, dict)
+        and ref.get("ref") == "refs/heads/main"
+        and isinstance(ref.get("object"), dict)
+        and ref["object"].get("type") == "commit"
+        and ref["object"].get("sha") == sha,
+        "Reviewed source is no longer current main",
     )
