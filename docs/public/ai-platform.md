@@ -1,4 +1,4 @@
-# Onesa AI Platform
+# Onesa AI
 
 The platform brings together **Applications** and **Industrial AI**. Applications
 include the existing protected Chat, Knowledge, Agents and Travel workspace.
@@ -24,7 +24,7 @@ not an advertised live connector or approval for customer data.
 
 [Discuss a focused pilot scope](https://onesa.eu/en/contact?topic=industrial).
 
-## Apps powered by the Onesa AI Platform
+## Apps powered by the Onesa AI
 
 The same intelligence engine can support different industries. Alongside the
 existing application experiences, business and investment decision support and

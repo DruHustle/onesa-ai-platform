@@ -48,11 +48,10 @@ the artifact digest; the previous unconditional dirty-tree exception is absent.
 
 ## Store identity
 
-Store builds use the permanent identifier `eu.onesa.aiplatform` on both platforms:
-the iOS bundle ID and the Android `applicationId`. A store identifier cannot change
-after its first upload. Create the App Store Connect record and the Google Play app
-for `eu.onesa.aiplatform`, both named **Onesa AI Platform**, which matches the
-on-device display name.
+Use **Onesa AI** on both stores and both launchers. The Android application ID
+and iOS bundle ID must both be `onesa.ai`. Verify the package on the Google Play
+draft and the identifier on the Apple distribution profile before uploading.
+Keep the `onesaai` sign-in scheme and the existing production API origin.
 
 See `.github/mobile-release.json` for this product's package, Xcode target and app ID.
 A mismatched package, version, signing certificate, Apple team or provisioning

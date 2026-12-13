@@ -11,7 +11,7 @@ test("the product overview requires no workspace API and opens the chosen featur
     return route.abort();
   });
   await page.goto("/explore");
-  await expect(page.getByRole("heading", { name: "Onesa AI Platform" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Onesa AI" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Create account" })).toHaveAttribute(
     "href", "https://account.onesa.eu/register?product=ai&platform=web&audience=user",
   );

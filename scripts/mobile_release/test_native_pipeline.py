@@ -1,5 +1,6 @@
 """Credential-free checks for the AI app's store workflow."""
 
+import json
 import os
 import tempfile
 import unittest
@@ -11,6 +12,25 @@ import release
 
 
 class NativePipelineTests(unittest.TestCase):
+    def test_approved_identity_is_pinned_on_both_clients(self):
+        config = release.load_config()
+        self.assertEqual(config["appId"], "onesa.ai")
+        self.assertEqual(config["scheme"], "OnesaAI")
+        self.assertEqual(config["xcodeContainer"], "ios/OnesaAI.xcworkspace")
+        for folder in (config["mobilePath"], "onesa-ai-platform-frontend/mobile"):
+            expo = json.loads((release.ROOT / folder / "app.json").read_text())["expo"]
+            self.assertEqual(expo["name"], "Onesa AI")
+            self.assertEqual(expo["android"]["package"], config["appId"])
+            self.assertEqual(expo["ios"]["bundleIdentifier"], config["appId"])
+            self.assertEqual(expo["scheme"], "onesaai")
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / ".github/mobile-release.json"
+            path.parent.mkdir()
+            for bad in ("onesa", "onesa.other", "eu.onesa.other", "onesa.ai.debug"):
+                path.write_text(json.dumps({**config, "appId": bad}))
+                with self.assertRaisesRegex(ValueError, "Expected the Onesa AI"):
+                    release.load_config(Path(temp))
+
     def test_validation_cannot_reach_either_store_job(self):
         workflow = (
             release.ROOT / ".github/workflows/mobile-internal-release.yml"

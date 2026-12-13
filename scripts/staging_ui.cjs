@@ -384,7 +384,7 @@ async function main() {
           ).toBe(mode);
           await expect(page.locator(".appearance-control")).toHaveCount(0);
           await expect(page.locator(".environment-context")).toHaveText(
-            "STAGING · Onesa AI Platform",
+            "STAGING · Onesa AI",
           );
           expect(
             await page.evaluate(

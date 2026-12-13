@@ -131,7 +131,7 @@ test("de: an API error from the server is shown in German", async ({ page }) => 
 
 test("de: account settings use German dates, allowance and confirmation", async ({ page }) => {
   await page.goto("/settings");
-  await expect(page).toHaveTitle("Kontoeinstellungen | Onesa AI Platform");
+  await expect(page).toHaveTitle("Kontoeinstellungen | Onesa AI");
   await expect(page.getByRole("heading", { name: "Kontoeinstellungen", exact: true })).toBeVisible();
   await expect(page.getByText(/angemeldet am 03\.12\.2026, 09:05; läuft ab am 10\.12\.2026, 09:05\./)).toBeVisible();
   const allowance = page.getByRole("region", { name: "KI-Kontingent heute" });

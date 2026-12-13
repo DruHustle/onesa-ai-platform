@@ -1,7 +1,7 @@
 [
   {
     "id": "public-ecosystem",
-    "title": "Company Portal, AI Platform and Robot",
+    "title": "Company Portal, Onesa AI and Robot",
     "view": "logical",
     "status": "Company and product boundaries; application production acceptance remains separate",
     "source": "docs/diagrams/public-ecosystem.mmd",
@@ -21,8 +21,8 @@
       },
       {
         "id": "AI",
-        "label": "AI Platform product",
-        "responsibility": "AI Platform product. Company and product boundaries; application production acceptance remains separate",
+        "label": "Onesa AI product",
+        "responsibility": "Onesa AI product. Company and product boundaries; application production acceptance remains separate",
         "url": "/docs/public/ecosystem"
       },
       {
@@ -1536,7 +1536,7 @@
   },
   {
     "id": "public-ai-platform",
-    "title": "AI Platform architecture",
+    "title": "Onesa AI architecture",
     "view": "logical",
     "status": "Real hosted Workers AI generation and embeddings tested; corrected staging storage needs requalification",
     "source": "docs/diagrams/public-ai-platform.mmd",
@@ -2183,8 +2183,8 @@
       },
       {
         "id": "AI",
-        "label": "AI Platform API",
-        "responsibility": "AI Platform API. Public high-level storage boundaries; detailed implemented ERDs restricted to engineering",
+        "label": "Onesa AI API",
+        "responsibility": "Onesa AI API. Public high-level storage boundaries; detailed implemented ERDs restricted to engineering",
         "url": "/docs/public/ecosystem"
       },
       {
@@ -2235,7 +2235,7 @@
     "id": "public-deployment",
     "title": "Product API and documentation hosting",
     "view": "deployment",
-    "status": "Portal, AI Platform and Onesa Robot run independent APIs on Oracle. Each product and each Docs site has its own release.",
+    "status": "Portal, Onesa AI and Onesa Robot run independent APIs on Oracle. Each product and each Docs site has its own release.",
     "source": "docs/diagrams/public-deployment.mmd",
     "url": "/docs/public/deployment-overview",
     "nodes": [
@@ -2277,8 +2277,8 @@
       },
       {
         "id": "AI",
-        "label": "Oracle AI Platform API",
-        "responsibility": "Handles AI Platform requests.",
+        "label": "Oracle Onesa AI API",
+        "responsibility": "Handles Onesa AI requests.",
         "url": "/docs/public/deployment-overview"
       },
       {
@@ -2342,8 +2342,8 @@
     "nodes": [
       {
         "id": "API",
-        "label": "Oracle AI Platform API",
-        "responsibility": "Oracle AI Platform API. Cloudflare generation and embeddings verified in staging; proposed GPU deployment remains unqualified",
+        "label": "Oracle Onesa AI API",
+        "responsibility": "Oracle Onesa AI API. Cloudflare generation and embeddings verified in staging; proposed GPU deployment remains unqualified",
         "url": "/docs/public/ai-platform"
       },
       {
@@ -2602,8 +2602,8 @@
       },
       {
         "id": "AI",
-        "label": "AI Platform",
-        "responsibility": "AI Platform. Vercel serves the three product frontends. Oracle hosts their independent APIs. Provider readiness and hosted identity require separate checks.",
+        "label": "Onesa AI",
+        "responsibility": "Onesa AI. Vercel serves the three product frontends. Oracle hosts their independent APIs. Provider readiness and hosted identity require separate checks.",
         "url": "/docs/architecture/SYSTEM_ARCHITECTURE"
       },
       {
@@ -2668,8 +2668,8 @@
       },
       {
         "id": "AA",
-        "label": "Oracle AI Platform API",
-        "responsibility": "Oracle AI Platform API. Vercel serves the three product frontends. Oracle hosts their independent APIs. Provider readiness and hosted identity require separate checks.",
+        "label": "Oracle Onesa AI API",
+        "responsibility": "Oracle Onesa AI API. Vercel serves the three product frontends. Oracle hosts their independent APIs. Provider readiness and hosted identity require separate checks.",
         "url": "/docs/ecosystem/VISUAL_WORKFLOWS"
       },
       {

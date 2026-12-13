@@ -35,7 +35,7 @@ export default function ProductOverview() {
     <main className={styles.overview}>
       <header className={styles.header}>
         <div className={styles.intro}>
-          <h1>Onesa AI Platform</h1>
+          <h1>Onesa AI</h1>
           <p>{german ? "Ihre Fragen. Ihr Wissen. Ihr Zug." : "Your questions. Your knowledge. Your move."}</p>
           <div className={styles.actions}>
             <a className={styles.primary} href={signInPath}>{copy.signIn}</a>
@@ -46,8 +46,8 @@ export default function ProductOverview() {
         {/* A real product screen with synthetic content, never customer data. */}
         <img className={styles.screen} src="/product/chat-welcome.jpg" width={1278} height={1116} loading="lazy" decoding="async"
           alt={german
-            ? "Der Onesa AI Platform Chat, bereit für die erste Frage, mit Vorschlägen zum Start."
-            : "The Onesa AI Platform chat, ready for a first question, with suggested prompts to start from."} />
+            ? "Der Onesa AI Chat, bereit für die erste Frage, mit Vorschlägen zum Start."
+            : "The Onesa AI chat, ready for a first question, with suggested prompts to start from."} />
       </header>
       <section aria-labelledby="overview-features">
         <h2 id="overview-features">{german ? "Alles, um größer zu denken" : "Everything you need to think bigger"}</h2>

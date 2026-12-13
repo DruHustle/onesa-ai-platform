@@ -108,7 +108,7 @@ Agents must use the central Onesa inference platform rather than hosting separat
 
 ### Onesa Robotics — Future Application
 
-Robotics is a downstream application, not part of the Onesa AI platform core.
+Robotics is a downstream application, not part of the Onesa AI core.
 
 The existing modular robotics project can eventually integrate through the Onesa API.
 

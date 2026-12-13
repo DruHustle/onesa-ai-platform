@@ -686,7 +686,7 @@ No API contracts, models, indexes, architecture or deployment changed.
 
 ## Remediation and release closure — 2026-10-10 v1.1
 
-This dated continuation supersedes earlier current-result statements, preserving their historical evidence. Targeted upload/security/contract/UI/operational changes are implemented locally; current application builds and synthetic checks are recorded in the restricted release-closure ledger. No remote mutation, commit, push, email, DNS or public-release approval occurred. Company Portal and AI Platform remain independently **NO-GO** for hosted503s, credential containment, operations/legal and remaining security/manual acceptance. Do not represent the older deployed revision as this dirty candidate.
+This dated continuation supersedes earlier current-result statements, preserving their historical evidence. Targeted upload/security/contract/UI/operational changes are implemented locally; current application builds and synthetic checks are recorded in the restricted release-closure ledger. No remote mutation, commit, push, email, DNS or public-release approval occurred. Company Portal and Onesa AI remain independently **NO-GO** for hosted503s, credential containment, operations/legal and remaining security/manual acceptance. Do not represent the older deployed revision as this dirty candidate.
 
 Portal preserves10MiB private-file capability through bounded transport; fresh MFA/private provenance controls remain intact and two intentional compatibility changes await client/version approval. AI preserves5MiB ingestion and existing real local models; adds explicit invitation gating, one-use recovery/outbox worker, shared DB admission quotas and honest bootstrap errors. AI runtime uses pinned Python3.11.17 Alpine and build-only pinned uv; native Linux PDF restrictions remain enforced. Compatibility18→0 is a proved schema refinement, not baseline reset. Private STAGING_OPERATIONS_DELTA.md and SECURITY_ACCEPTANCE.md specify hosted/manual/policy gaps. Exact refreshed results/source hashes are in RELEASE_CLOSURE.md/EVIDENCE_INDEX.json, not old milestone totals.
 
@@ -921,7 +921,7 @@ was issued; target acceptance adapters/configuration and remote validation remai
 
 ## Documentation ecosystem reference 0.3.0 — 2026-10-11
 
-Extended the existing Docusaurus portal across Company Portal, AI Platform and
+Extended the existing Docusaurus portal across Company Portal, Onesa AI and
 Robot, with source-pinned Fastify/FastAPI explorers, current generated AI schema,
 16 ecosystem diagram groups, readable private ERDs and ten additional engineering
 manuals. Fixed architecture view selection, dated table-count/schema prose, Swagger

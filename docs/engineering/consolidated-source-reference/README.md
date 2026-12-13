@@ -1,7 +1,7 @@
 # Historical consolidated Docs workflow source
 
 These exact files preserve newer Docs workflow logic that was stored at the root
-of `DruHustle/onesa-ug`, outside the AI Platform product subtree. They are source
+of `DruHustle/onesa-ug`, outside the Onesa AI product subtree. They are source
 references, not active workflows or proof of a standalone release qualification.
 
 Source commit: `0341f51dfc6bf41ee84bedb0dbac4de40f2725b5`.

@@ -4,7 +4,7 @@ const internal=process.env.ONESA_DOCS_SCOPE==='internal';
 const cleanLabel=(label:string)=>label.replace(/^\s*\d+[.)\s–—:-]+/,'').replace(/\s*\[(?:internal|public)\]\s*/gi,' ').trim();
 const sidebars:SidebarsConfig={reference:internal?[
  {type:'category',label:'Start here',collapsed:false,items:[{type:'link',label:'Engineering onboarding',href:'/onboarding'}]},
- {type:'category',label:'Product guides',items:[{type:'link',label:'Company Portal',href:'/docs/ecosystem/PORTAL_DESIGN'},{type:'link',label:'AI Platform',href:'/docs/architecture/SYSTEM_ARCHITECTURE'},{type:'link',label:'Robot simulator',href:'/docs/ecosystem/ROBOT_DESIGN'}]},
+ {type:'category',label:'Product guides',items:[{type:'link',label:'Company Portal',href:'/docs/ecosystem/PORTAL_DESIGN'},{type:'link',label:'Onesa AI',href:'/docs/architecture/SYSTEM_ARCHITECTURE'},{type:'link',label:'Robot simulator',href:'/docs/ecosystem/ROBOT_DESIGN'}]},
  {type:'category',label:'Tutorials',items:navigation.chapters.map(chapter=>({type:'link' as const,label:cleanLabel(chapter.title),href:chapter.url}))},
  {type:'category',label:'API',items:[{type:'link',label:'API reference',href:'/docs/api/API_REFERENCE'}]},
  {type:'category',label:'Architecture',items:[{type:'link',label:'Visual architecture hub',href:'/architecture'},...navigation.architecture.map(topic=>({type:'link' as const,label:cleanLabel(topic.title),href:topic.url}))]},

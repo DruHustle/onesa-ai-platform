@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Onesa AI Platform",
-    "slug": "onesa-ai-platform",
+    "name": "Onesa AI",
+    "slug": "onesa-ai",
     "version": "0.1.0",
     "scheme": "onesaai",
     "platforms": [
@@ -9,12 +9,12 @@
       "android"
     ],
     "ios": {
-      "bundleIdentifier": "eu.onesa.aiplatform",
+      "bundleIdentifier": "onesa.ai",
       "buildNumber": "1",
       "supportsTablet": true
     },
     "android": {
-      "package": "eu.onesa.aiplatform",
+      "package": "onesa.ai",
       "versionCode": 1,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

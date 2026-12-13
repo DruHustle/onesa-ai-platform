@@ -72,7 +72,7 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
       setLinking(state === "link_required");
       if (state === "cancelled") setError(de ? "Anmeldung abgebrochen. Sie können es erneut versuchen." : "Sign-in was cancelled. You can try again.");
       if (state === "unavailable") setError(de ? "Die Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen." : "Sign-in could not finish. Please try again.");
-      if (state === "access_required") setError(de ? "Ihr Konto hat noch keinen Zugriff auf AI Platform. Bitten Sie Ihre Administration um Zugriff." : "Your account does not have AI Platform access yet. Ask your administrator to grant access.");
+      if (state === "access_required") setError(de ? "Ihr Konto hat noch keinen Zugriff auf Onesa AI. Bitten Sie Ihre Administration um Zugriff." : "Your account does not have Onesa AI access yet. Ask your administrator to grant access.");
     });
     return () => { active = false; if (timer.current) clearInterval(timer.current); };
   }, [de]);

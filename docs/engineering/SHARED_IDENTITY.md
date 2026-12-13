@@ -51,7 +51,7 @@ linked authority too. Native logout does not claim central sign-out or revoke a
 different device. Native feature activation, signing, physical-device acceptance
 and store distribution remain separate exact-source release gates.
 
-This source adds one Company Portal identity for AI Platform, Drone and Robot.
+This source adds one Company Portal identity for Onesa AI, Drone and Robot.
 It is disabled by default. A source merge is not a hosted activation record: the
 existing owner-controlled dev → staging → main release, current deployment
 receipts and exact-source acceptance remain required. Oracle hosting stays in

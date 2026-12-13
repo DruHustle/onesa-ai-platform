@@ -40,7 +40,7 @@ export default function FeatureShell({
     >
       <header>
         <div className="feature-brand-row">
-          <Link href="/" className="brand" aria-label={t("Onesa AI Platform home", "Onesa AI Platform Startseite")}>
+          <Link href="/" className="brand" aria-label={t("Onesa AI home", "Onesa AI Startseite")}>
             <OnesaLockup/>
           </Link>
           <button
