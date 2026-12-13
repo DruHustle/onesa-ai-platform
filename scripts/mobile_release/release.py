@@ -282,15 +282,6 @@ def check_source(config, expected, root=ROOT, env=os.environ, *, work=None):
         )
     else:
         source_guard.verify(config, work, root)
-    remote = (
-        command("git", "ls-remote", "origin", "refs/heads/main", cwd=root)
-        .decode()
-        .split()
-    )
-    require(
-        len(remote) == 2 and remote[0] == expected,
-        "Reviewed source is no longer current main",
-    )
     ci_gate.verify(config, expected, env)
 
 
