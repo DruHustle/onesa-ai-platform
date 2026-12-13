@@ -1,0 +1,29 @@
+{#- Teuken-7B-instruct-commercial-v0.4 with one leading system message.
+    Derived from the template in the pinned gptx_tokenizer.py (sha256 9155c2e9...):
+    same "System:"/"User:"/"Assistant:" lines, alternation check and eos placement.
+    Change: a leading system message replaces the default English system line
+    instead of raising "Only user and assistant roles are supported!". -#}
+{%- set default_system = "A chat between a human and an artificial intelligence assistant. The assistant gives helpful and polite answers to the human's questions." -%}
+{%- if messages and messages[0]['role'] | lower == 'system' -%}
+{%- set system_message = messages[0]['content'] -%}
+{%- set conversation = messages[1:] -%}
+{%- else -%}
+{%- set system_message = default_system -%}
+{%- set conversation = messages -%}
+{%- endif -%}
+{{- 'System: ' + system_message + '\n' -}}
+{%- for message in conversation -%}
+{%- if (message['role'] | lower == 'user') != (loop.index0 % 2 == 0) -%}
+{{- raise_exception('Roles must alternate User/Assistant/User/Assistant/...') -}}
+{%- endif -%}
+{%- if message['role'] | lower == 'user' -%}
+{{- 'User: ' + message['content'] + '\n' -}}
+{%- elif message['role'] | lower == 'assistant' -%}
+{{- 'Assistant: ' + message['content'] + eos_token + '\n' -}}
+{%- else -%}
+{{- raise_exception('Only one leading system message, then user and assistant roles are supported') -}}
+{%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+{{- 'Assistant: ' -}}
+{%- endif -%}
