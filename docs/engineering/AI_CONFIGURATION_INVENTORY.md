@@ -386,6 +386,7 @@ concurrency fields to1 for bounded free staging as in `staging.env.example`.
 | `ONESA_AUTH_PEER_RATE_LIMIT` | `int`; ge=1; le=10000 | `100` | auth peer rate limit; B field default/constraints |
 | `ONESA_REGISTRATION_MODE` | `Literal['open', 'invitation']`; no additional field constraint | `'open'` | registration mode; B field default/constraints |
 | `ONESA_ACCESS_OPERATOR_USER_IDS` | `list[str]`; no additional field constraint | `[]` | Operator allowlist; approved real AI user IDs only |
+| `ONESA_INDUSTRIAL_DEMO_USER_IDS` | `list[str]`; max_length=20 | `[]` | Optional allowlist for the synthetic Industrial demonstration; when set, other accounts receive the disabled 404 (see `docs/product/JURY_DEMO.md`) |
 | `ONESA_INVITATION_HOURS` | `int`; ge=1; le=168 | `48` | invitation hours; B field default/constraints |
 | `ONESA_RECOVERY_MINUTES` | `int`; ge=5; le=10 | `10` | recovery minutes; B field default/constraints |
 | `ONESA_MODEL_USER_CONCURRENCY` | `int`; ge=1; le=32 | `2` | model user concurrency; B field default/constraints |

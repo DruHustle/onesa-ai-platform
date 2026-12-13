@@ -207,6 +207,24 @@ def test_disabled_and_anonymous(api):
     assert api.get("/api/v1/industrial/assets").status_code == 404
 
 
+def test_account_allowlist_hides_demo_from_other_accounts(api):
+    """A configured allowlist scopes the enabled demonstration to named accounts."""
+    me = signup(api)
+    settings = api.app.state.settings
+    settings.industrial_demo_enabled = True
+    settings.industrial_demo_user_ids = ["00000000-0000-4000-8000-000000000001"]
+    try:
+        for path in ("/api/v1/industrial/assets", "/api/v1/industrial/investigations"):
+            response = api.get(path)
+            assert response.status_code == 404
+            assert response.json()["error"]["code"] == "industrial_demo_disabled"
+        settings.industrial_demo_user_ids = [me["id"]]
+        assert api.get("/api/v1/industrial/assets").status_code == 200
+        assert len(api.get("/api/v1/industrial/investigations").json()["items"]) == 0
+    finally:
+        settings.industrial_demo_user_ids = []
+
+
 def test_saved_facts_match_reviewed_preview_without_creation_metadata(api):
     enable(api)
     preview = api.get(

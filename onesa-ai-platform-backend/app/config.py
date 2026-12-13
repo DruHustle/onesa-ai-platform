@@ -86,6 +86,8 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "staging", "production"] = "development"
     industrial_demo_enabled: bool = False
     industrial_import_enabled: bool = False
+    # Non-empty: only these user UUIDs see the synthetic Industrial demonstration.
+    industrial_demo_user_ids: list[str] = Field(default_factory=list, max_length=20)
     cybersecurity_enabled: bool = False
     cybersecurity_demo_enabled: bool = False
     cybersecurity_ai_enabled: bool = False

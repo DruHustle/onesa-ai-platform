@@ -95,6 +95,7 @@ models/features and unverified GPU/production acceptance.
 ## product
 
 - [EUROPEAN_MARKET_RELEVANCE](product/EUROPEAN_MARKET_RELEVANCE.md)
+- [JURY_DEMO](product/JURY_DEMO.md)
 - [MARKET_SCOPE](product/MARKET_SCOPE.md)
 - [PRD](product/PRD.md)
 - [ROADMAP](product/ROADMAP.md)

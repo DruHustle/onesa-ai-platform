@@ -141,8 +141,18 @@ class InvestigationList(Strict):
     items: list[InvestigationOut]
 
 
-def enabled(request: Request) -> None:
-    if not request.app.state.settings.industrial_demo_enabled:
+def enabled(request: Request, auth: Auth) -> None:
+    """Global switch plus an optional per-account allowlist; both answer the same 404.
+
+    An account outside ``ONESA_INDUSTRIAL_DEMO_USER_IDS`` cannot tell that the
+    demonstration exists, so access-aware navigation stays hidden for it.
+    """
+    settings = request.app.state.settings
+    allowed = settings.industrial_demo_enabled and (
+        not settings.industrial_demo_user_ids
+        or str(auth[0].id) in settings.industrial_demo_user_ids
+    )
+    if not allowed:
         fail(
             404,
             "industrial_demo_disabled",
@@ -228,7 +238,7 @@ def recover_stale(db: Session, row: IndustrialInvestigation, request: Request) -
 
 @router.get("/assets")
 def assets(request: Request, auth: Auth) -> dict[str, Any]:
-    enabled(request)
+    enabled(request, auth)
     return {
         "items": [{"id": key, **value, "metadata_version": "1"} for key, value in ASSETS.items()],
         "fixture_version": FIXTURE_VERSION,
@@ -247,7 +257,7 @@ def preview(
     end: str,
     scenario: Scenario = "reference",
 ) -> dict[str, Any]:
-    enabled(request)
+    enabled(request, auth)
     try:
         window = Window.model_validate({"start": start, "end": end})
         evidence = fixture(asset_id, scenario)
@@ -266,9 +276,9 @@ def preview(
 
 @router.post("/investigations", status_code=201, response_model=InvestigationOut)
 def create(body: CreateInvestigation, request: Request, db: DB, auth: Auth) -> dict[str, Any]:
-    enabled(request)
+    enabled(request, auth)
     if body.source is not None:
-        import_enabled(request)
+        import_enabled(request, auth)
         if (
             body.asset_id != body.source.asset.id
             or Window(start=body.start, end=body.end) != body.source.window
@@ -350,8 +360,8 @@ def create(body: CreateInvestigation, request: Request, db: DB, auth: Auth) -> d
     return output(row)
 
 
-def import_enabled(request: Request) -> None:
-    enabled(request)
+def import_enabled(request: Request, auth: Auth) -> None:
+    enabled(request, auth)
     if not request.app.state.settings.industrial_import_enabled:
         fail(404, "industrial_import_disabled", "Synthetic evidence import is not enabled here")
 
@@ -365,7 +375,7 @@ class ImportPreview(Strict):
 
 @router.post("/imports/preview", response_model=ImportPreview)
 def preview_import(body: EvidenceBundle, request: Request, auth: Auth) -> dict[str, Any]:
-    import_enabled(request)
+    import_enabled(request, auth)
     return {
         "source_sha256": checksum(body.model_dump(mode="json")),
         "evidence": body.evidence,
@@ -376,7 +386,7 @@ def preview_import(body: EvidenceBundle, request: Request, auth: Auth) -> dict[s
 
 @router.get("/investigations", response_model=InvestigationList)
 def listing(request: Request, db: DB, auth: Auth) -> dict[str, Any]:
-    enabled(request)
+    enabled(request, auth)
     rows = list(
         db.scalars(
             select(IndustrialInvestigation)
@@ -392,7 +402,7 @@ def listing(request: Request, db: DB, auth: Auth) -> dict[str, Any]:
 
 @router.get("/investigations/{identifier}", response_model=InvestigationOut)
 def detail(identifier: UUID, request: Request, db: DB, auth: Auth) -> dict[str, Any]:
-    enabled(request)
+    enabled(request, auth)
     # Fresh status reads need no writer lock. Stale recovery locks and rechecks below.
     row = owned(db, identifier, auth[0].id)
     recover_stale(db, row, request)
@@ -612,7 +622,7 @@ async def explain(
 async def generate(
     identifier: UUID, body: InvestigationRevision, request: Request, db: DB, auth: Auth
 ) -> dict[str, Any]:
-    enabled(request)
+    enabled(request, auth)
     row = owned(db, identifier, auth[0].id, lock=True)
     expected(row, body)
     if row.status == "running":
@@ -756,7 +766,7 @@ async def generate(
 def cancel(
     identifier: UUID, body: InvestigationRevision, request: Request, db: DB, auth: Auth
 ) -> dict[str, Any]:
-    enabled(request)
+    enabled(request, auth)
     row = owned(db, identifier, auth[0].id, lock=True)
     expected(row, body)
     if row.status != "running":
@@ -790,7 +800,7 @@ def cancel(
 def save_draft(
     identifier: UUID, body: DraftChange, request: Request, db: DB, auth: Auth
 ) -> dict[str, Any]:
-    enabled(request)
+    enabled(request, auth)
     row = owned(db, identifier, auth[0].id, lock=True)
     expected(row, body)
     if row.status != "completed":
@@ -807,7 +817,7 @@ def save_draft(
 
 @router.post("/investigations/{identifier}/review", response_model=InvestigationOut)
 def review(identifier: UUID, body: Review, request: Request, db: DB, auth: Auth) -> dict[str, Any]:
-    enabled(request)
+    enabled(request, auth)
     row = owned(db, identifier, auth[0].id, lock=True)
     expected(row, body)
     if row.status != "completed" or not row.payload["draft"]:

@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+- Add `ONESA_INDUSTRIAL_DEMO_USER_IDS`, an optional per-account allowlist for the
+  synthetic Industrial demonstration. When set, accounts outside it receive the
+  same `industrial_demo_disabled` 404 as a disabled deployment, so the
+  demonstration can be enabled on normal production for a named jury or
+  design-partner account only. `docs/product/JURY_DEMO.md` records the procedure.
+
 - Reconcile the 2026-12-07 production hotfix: Cloudflare generation asks Gemma 4
   for direct answers without hidden reasoning, and `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT`
   (default 8000, at most 10000) caps this platform's Workers AI generation and
