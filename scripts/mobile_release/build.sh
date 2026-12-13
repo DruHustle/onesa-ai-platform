@@ -89,7 +89,7 @@ if (gradle.parent == null) {
 }
 GRADLE
     cd "$mobile"
-    bash android/gradlew -p android --no-daemon --max-workers=2 --no-parallel \
+    bash "$root/scripts/mobile_release/android-gradle.sh" android/gradlew -p android --no-daemon --max-workers=2 --no-parallel \
       -Dorg.gradle.jvmargs=-Xmx4g --init-script "$work/unsigned.gradle" \
       -PreactNativeArchitectures=arm64-v8a,x86_64 :app:bundleRelease
     checkpoint
