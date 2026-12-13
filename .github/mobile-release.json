@@ -3,7 +3,7 @@
   "repository": "DruHustle/onesa-ai-platform",
   "mobilePath": "onesa-ai-platform-frontend/apps/mobile",
   "framework": "expo",
-  "appId": "onesa.ai",
+  "appId": "eu.onesa.ai",
   "scheme": "OnesaAI",
   "xcodeKind": "workspace",
   "xcodeContainer": "ios/OnesaAI.xcworkspace",

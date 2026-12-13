@@ -2,7 +2,7 @@
 
 This is the iOS and Android React Native project for Onesa AI. It uses
 the existing AI service and Onesa account authority. It contains native screens,
-not a WebView. The existing product application identifier is `onesa.ai`; the app callback is
+not a WebView. The existing product application identifier is `eu.onesa.ai`; the app callback is
 `onesaai://auth/callback`. These are source configuration, not evidence that a
 store record or signing identity has been registered. The earlier prototype at
 `../../mobile` is preserved for its existing development checks; this candidate

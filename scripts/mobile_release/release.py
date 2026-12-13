@@ -120,8 +120,8 @@ def load_config(root=ROOT):
         value.get("framework") in {"expo", "capacitor"}, "Unsupported native framework"
     )
     require(
-        value.get("appId") == "onesa.ai",
-        "Expected the Onesa AI app ID onesa.ai",
+        value.get("appId") == "eu.onesa.ai",
+        "Expected the Onesa AI app ID eu.onesa.ai",
     )
     for key in ("mobilePath", "xcodeContainer"):
         path = Path(value.get(key, ""))

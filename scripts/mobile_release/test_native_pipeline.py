@@ -14,7 +14,7 @@ import release
 class NativePipelineTests(unittest.TestCase):
     def test_approved_identity_is_pinned_on_both_clients(self):
         config = release.load_config()
-        self.assertEqual(config["appId"], "onesa.ai")
+        self.assertEqual(config["appId"], "eu.onesa.ai")
         self.assertEqual(config["scheme"], "OnesaAI")
         self.assertEqual(config["xcodeContainer"], "ios/OnesaAI.xcworkspace")
         for folder in (config["mobilePath"], "onesa-ai-platform-frontend/mobile"):
@@ -26,7 +26,7 @@ class NativePipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / ".github/mobile-release.json"
             path.parent.mkdir()
-            for bad in ("onesa", "onesa.other", "eu.onesa.other", "onesa.ai.debug"):
+            for bad in ("onesa", "onesa.other", "eu.onesa.other", "onesa.ai", "eu.onesa.ai.debug"):
                 path.write_text(json.dumps({**config, "appId": bad}))
                 with self.assertRaisesRegex(ValueError, "Expected the Onesa AI"):
                     release.load_config(Path(temp))

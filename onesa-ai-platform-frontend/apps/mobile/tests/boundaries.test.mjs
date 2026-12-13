@@ -127,7 +127,7 @@ test('an interrupted native stream is not labelled complete', async () => {
 test('native configuration fixes IDs, system appearance, no OTA or hardware permissions', async () => {
   const { expo } = JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8'));
   const { APP_ID } = await import('../src/protocol.ts');
-  assert.equal(APP_ID, 'onesa.ai');
+  assert.equal(APP_ID, 'eu.onesa.ai');
   assert.equal(expo.name, 'Onesa AI');
   assert.equal(expo.ios.bundleIdentifier, APP_ID);
   assert.equal(expo.android.package, APP_ID);
