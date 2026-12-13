@@ -26,13 +26,25 @@ const lessons = [
     'Interface labels change while the configured model stays the same.'],
 ];
 
+function screenshotAssets(value: unknown): Record<string, string> {
+  const assets: Record<string, string> = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return assets;
+  for (const [id, url] of Object.entries(value)) {
+    if (typeof url === 'string' && url === `/generated/screenshots/${id}.png`
+        && lessons.some(([lesson]) => lesson === id)) {
+      assets[id] = url;
+    }
+  }
+  return assets;
+}
+
 export default function Tutorials() {
   const [assets, setAssets] = useState<Record<string, string>>({});
   useEffect(() => {
     const controller = new AbortController();
     fetch('/generated/screenshots.json', {signal: controller.signal})
       .then(response => response.ok ? response.json() : {})
-      .then(data => { if (data && typeof data === 'object') setAssets(data); })
+      .then(data => setAssets(screenshotAssets(data)))
       .catch(() => { /* The text instructions work without screenshots. */ });
     return () => controller.abort();
   }, []);
