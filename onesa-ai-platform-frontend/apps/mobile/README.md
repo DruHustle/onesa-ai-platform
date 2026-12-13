@@ -39,6 +39,11 @@ npm run prebuild
 node scripts/check-native-projects.mjs
 ```
 
+The `overrides` entry in `package.json` holds Expo's build tooling at minimatch 11.0.10.
+That is past both minimatch advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4);
+`@expo/fingerprint` still declares minimatch 10. Remove the override once Expo's own
+range reaches a patched release and `npm audit` stays clean without it.
+
 Prebuild creates `ios/OnesaAIPlatform.xcodeproj` and the `android/` Gradle project.
 These reproducible generated directories are ignored; `app.json`, the lockfile,
 Expo plugins and native source are the reviewed inputs. There are no hand edits
