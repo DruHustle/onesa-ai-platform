@@ -9,12 +9,12 @@
       "android"
     ],
     "ios": {
-      "bundleIdentifier": "eu.onesa.ai",
+      "bundleIdentifier": "onesa.ai",
       "buildNumber": "1",
       "supportsTablet": true
     },
     "android": {
-      "package": "eu.onesa.ai",
+      "package": "onesa.ai",
       "versionCode": 1,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

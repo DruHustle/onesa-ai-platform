@@ -49,7 +49,7 @@ the artifact digest; the previous unconditional dirty-tree exception is absent.
 ## Store identity
 
 Use **Onesa AI** on both stores and both launchers. The Android application ID
-and iOS bundle ID must both be `eu.onesa.ai`. Verify the package on the Google Play
+and iOS bundle ID must both be `onesa.ai`. Verify the package on the Google Play
 draft and the identifier on the Apple distribution profile before uploading.
 Keep the `onesaai` sign-in scheme and the existing production API origin.
 

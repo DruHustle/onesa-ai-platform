@@ -7,7 +7,7 @@
 ## Unreleased
 
 - Use Onesa AI across the web, native clients and sign-in flow. Both stores use
-  `eu.onesa.ai`. The native sign-in callback and API host are unchanged.
+  `onesa.ai`. The native sign-in callback and API host are unchanged.
 
 - Reconcile the 2026-12-07 production hotfix: Cloudflare generation asks Gemma 4
   for direct answers without hidden reasoning, and `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT`
