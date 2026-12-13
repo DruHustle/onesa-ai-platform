@@ -151,7 +151,7 @@ def approved(api, *, platform="ios"):
     mobile, identifier, verifier, state = pending(api, platform=platform)
     details = api.get("/api/v1/auth/native/requests/" + identifier)
     assert details.status_code == 200, details.text
-    assert details.json()["app_name"] == "Onesa AI Platform"
+    assert details.json()["app_name"] == "Onesa AI"
     assert details.json()["platform"] == platform
     assert details.json()["status"] == "pending"
     response = api.post("/api/v1/auth/native/requests/" + identifier + "/approve", json={})

@@ -3,7 +3,7 @@ name: Free release qualification
   workflow_dispatch:
     inputs:
       staging_run:
-        description: AI Platform staging run
+        description: Onesa AI staging run
         type: string
         required: false
   workflow_run:

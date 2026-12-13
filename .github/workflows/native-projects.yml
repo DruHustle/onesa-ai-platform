@@ -6,6 +6,9 @@ on:
       - 'onesa-ai-platform-frontend/packages/api-client/**'
       - 'docs/api/openapi.json'
       - '.github/workflows/native-projects.yml'
+      - '.github/workflows/mobile-internal-release.yml'
+      - '.github/mobile-release.json'
+      - 'scripts/mobile_release/**'
   push:
     branches: [dev, staging, main]
     paths:
@@ -13,6 +16,9 @@ on:
       - 'onesa-ai-platform-frontend/packages/api-client/**'
       - 'docs/api/openapi.json'
       - '.github/workflows/native-projects.yml'
+      - '.github/workflows/mobile-internal-release.yml'
+      - '.github/mobile-release.json'
+      - 'scripts/mobile_release/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,7 +51,7 @@ jobs:
       - run: npx --no-install expo prebuild --no-install --template ./node_modules/expo/template.tgz
       - name: Verify both generated project identities
         run: |
-          test -f ios/OnesaAIPlatform.xcodeproj/project.pbxproj
+          test -f ios/OnesaAI.xcodeproj/project.pbxproj
           test -f android/app/src/main/AndroidManifest.xml
           node scripts/check-native-projects.mjs
   android:
@@ -75,7 +81,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006'
           if [[ ! -e "$ANDROID_HOME/platforms/android-37" ]]; then ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"; fi
       - name: Compile native app without store credentials
-        run: ./android/gradlew -p android :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2 --no-parallel -Dorg.gradle.jvmargs=-Xmx4g --console=plain
+        run: bash "$GITHUB_WORKSPACE/scripts/mobile_release/android-gradle.sh" ./android/gradlew -p android :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2 --no-parallel -Dorg.gradle.jvmargs=-Xmx4g --console=plain
   ios:
     name: iOS native unsigned simulator build
     needs: source
@@ -97,8 +103,8 @@ jobs:
       - run: pod install --project-directory=ios
       - name: Compile unsigned simulator application
         run: >-
-          xcodebuild -workspace ios/OnesaAIPlatform.xcworkspace
-          -scheme OnesaAIPlatform -configuration Release
+          xcodebuild -workspace ios/OnesaAI.xcworkspace
+          -scheme OnesaAI -configuration Release
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           -derivedDataPath "$RUNNER_TEMP/onesa-ai-native-derived"
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build

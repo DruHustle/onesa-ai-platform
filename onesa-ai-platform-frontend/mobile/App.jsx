@@ -107,7 +107,7 @@ export default function App() {
   }
 
   return <SafeAreaProvider><SafeAreaView style={styles.safe}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
-    <Text accessibilityRole="header" style={styles.title}>Onesa AI Platform</Text>
+    <Text accessibilityRole="header" style={styles.title}>Onesa AI</Text>
     {busy && <ActivityIndicator accessibilityLabel="Working" />}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {!account ? <>

@@ -11,8 +11,8 @@
   "adoption": "Review the versioned owner artifact, verify SHA256, copy into this repository, test affected consumers, promote dev \u2192 staging \u2192 main. No sibling imports or mutable runtime dependency.",
   "applications": {
     "version": "1.0.1",
-    "source": "onesa-company-portal-frontend/src/config/onesa-applications.json",
-    "sha256": "0eeccc055f8d6df8662f0763453932e5d55dd5be9530a45a4cd863962f01e635",
+    "source": "docs/engineering/compatibility/1.0.1/onesa-applications.json",
+    "sha256": "7ab244f0071d302aa89707fc069052ed64ddd0bcce08c41748f65c7c2d22c13b",
     "local_artifacts": [
       "onesa-ai-platform-frontend/packages/onesa-design/onesa-applications.json"
     ]
@@ -27,7 +27,7 @@
       {
         "product": "ai",
         "manifest": "onesa-ai-platform-frontend/apps/chat/public/brand/icons/v1/sources.json",
-        "sha256": "b8b036ac8d4afeb82d757d3064563d5938934bc9dd345b06c473ec4ba3d99b7f"
+        "sha256": "5f2495eb1c8e8391c3aea7169f6b2457259b6451b213f3d7226bcb50712aedfb"
       },
       {
         "product": "docs",

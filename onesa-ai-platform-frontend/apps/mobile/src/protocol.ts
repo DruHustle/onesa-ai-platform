@@ -5,7 +5,7 @@ import { z } from 'zod';
 export const ORIGIN = 'https://platform.onesa.eu';
 export const NATIVE_ORIGIN = 'onesaai://native';
 export const CALLBACK = 'onesaai://auth/callback';
-export const APP_ID = 'eu.onesa.aiplatform';
+export const APP_ID = 'onesa.ai';
 export const KNOWLEDGE_DOCUMENTS = '/knowledge/documents';
 export const KNOWLEDGE_SEARCH = '/knowledge/search';
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

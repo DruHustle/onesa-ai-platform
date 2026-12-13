@@ -50,7 +50,7 @@ for (const mode of ['light', 'dark'] as const) test(`system ${mode}: independent
       await page.goto(route);
       await expect(page.locator('main')).toBeVisible();
       if (route === '/') await expect(page.getByLabel('Message Onesa AI')).toBeVisible();
-      await expect(page).toHaveTitle(`${title} | Onesa AI Platform`);
+      await expect(page).toHaveTitle(`${title} | Onesa AI`);
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(mode);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       const violations = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations;
