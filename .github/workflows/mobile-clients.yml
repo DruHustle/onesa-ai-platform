@@ -93,11 +93,11 @@ jobs:
           adb -s emulator-5564 shell input keyevent KEYCODE_WAKEUP
           adb -s emulator-5564 shell wm dismiss-keyguard
           timeout 90 adb -s emulator-5564 install --no-streaming "$RUNNER_TEMP/native/internal-test.apk"
-          timeout 45 adb -s emulator-5564 shell am start -W -n eu.onesa.aiplatform/.MainActivity
+          timeout 45 adb -s emulator-5564 shell am start -W -n onesa.ai/.MainActivity
           for attempt in $(seq 1 24); do
             if timeout 15 adb -s emulator-5564 shell uiautomator dump /sdcard/onesa-screen.xml >/dev/null &&
                timeout 10 adb -s emulator-5564 pull /sdcard/onesa-screen.xml "$RUNNER_TEMP/screen.xml" >/dev/null &&
-               grep -qi 'sign in with onesa' "$RUNNER_TEMP/screen.xml" && grep -q 'package="eu.onesa.aiplatform"' "$RUNNER_TEMP/screen.xml"; then exit 0; fi
+               grep -qi 'sign in with onesa' "$RUNNER_TEMP/screen.xml" && grep -q 'package="onesa.ai"' "$RUNNER_TEMP/screen.xml"; then exit 0; fi
             sleep 2
           done
           echo 'Installed application did not render its Onesa sign-in action.'
@@ -114,7 +114,7 @@ jobs:
           xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
           app=$(find "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator" -maxdepth 1 -type d -name '*.app' -print -quit)
           xcrun simctl install "$udid" "$app"
-          xcrun simctl launch "$udid" eu.onesa.aiplatform
+          xcrun simctl launch "$udid" onesa.ai
           mkdir -p "$RUNNER_TEMP/native"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/native/iphone-simulator.zip"
           cd "$RUNNER_TEMP/native"

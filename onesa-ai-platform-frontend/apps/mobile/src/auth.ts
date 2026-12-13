@@ -4,11 +4,11 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { z } from 'zod';
 import { Client } from './client.ts';
-import { authorization, CALLBACK, callbackCode, credentialSchema, validCredential, type Credential } from './protocol.ts';
+import { APP_ID, authorization, CALLBACK, callbackCode, credentialSchema, validCredential, type Credential } from './protocol.ts';
 import { SessionStore } from './session-store.ts';
 
 const SESSION_KEY = 'onesa.ai.native.session.v1';
-const options: SecureStore.SecureStoreOptions = { keychainService: 'eu.onesa.aiplatform', keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+const options: SecureStore.SecureStoreOptions = { keychainService: APP_ID, keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const sessions = new SessionStore({
   read: () => SecureStore.getItemAsync(SESSION_KEY, options),
   write: value => SecureStore.setItemAsync(SESSION_KEY, value, options),
