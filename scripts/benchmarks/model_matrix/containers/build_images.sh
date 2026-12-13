@@ -2,6 +2,7 @@
 # Build the two images on any machine with Docker (Apple Silicon builds amd64 under
 # emulation), save them as docker-archive tarballs and package the exact source tree.
 # Upload the output folder to the cluster and convert there (README, step 3).
+# Needs Docker 28 or later (`docker save --platform`).
 #
 #   scripts/benchmarks/model_matrix/containers/build_images.sh [OUTPUT_DIR]
 set -euo pipefail
@@ -17,15 +18,17 @@ VLLM_IMAGE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["s
   "$ROOT/scripts/benchmarks/model_matrix/models.json")"
 mkdir -p "$OUT"
 
+# With the containerd image store the pinned tag names a multi-platform index of which
+# only the amd64 image is pulled; saving without --platform fails on the missing ones.
 docker pull --platform linux/amd64 "$VLLM_IMAGE"
 docker tag "$VLLM_IMAGE" onesa-bench/vllm-openai:v0.27.0
-docker save -o "$OUT/vllm-openai-v0.27.0.tar" onesa-bench/vllm-openai:v0.27.0
+docker save --platform linux/amd64 -o "$OUT/vllm-openai-v0.27.0.tar" onesa-bench/vllm-openai:v0.27.0
 
 # The harness is the backend runtime image (same locked dependencies as the API);
 # jobs bind the source tree read-only and run the benchmark scripts from it.
 docker build --platform linux/amd64 --build-arg "SOURCE_COMMIT=$COMMIT" \
   -t "onesa-bench/harness:$COMMIT" "$ROOT/onesa-ai-platform-backend"
-docker save -o "$OUT/onesa-bench-harness.tar" "onesa-bench/harness:$COMMIT"
+docker save --platform linux/amd64 -o "$OUT/onesa-bench-harness.tar" "onesa-bench/harness:$COMMIT"
 
 git -C "$ROOT" archive --format=tar.gz --prefix=onesa-ai-platform/ \
   -o "$OUT/onesa-ai-platform-$COMMIT.tar.gz" "$COMMIT"
