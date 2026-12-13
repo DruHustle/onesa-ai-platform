@@ -258,8 +258,8 @@ correct `site.env`.
 
    | Batch | Repositories | Size |
    | --- | --- | --- |
-   | 1 | `Qwen/Qwen3-4B-Instruct-2507`, `Qwen/Qwen3-4B-Instruct-2507-FP8`, `Qwen/Qwen3-Embedding-0.6B`, `Qwen/Qwen3-8B`, `Qwen/Qwen3-8B-FP8`, `utter-project/EuroLLM-9B-Instruct`, `openGPT-X/Teuken-7B-instruct-commercial-v0.4`, `google/gemma-3-12b-it`, `RedHatAI/gemma-3-12b-it-FP8-dynamic` | 111.7 GB |
-   | 2 | `Qwen/Qwen3-32B`, `Qwen/Qwen3-32B-FP8`, `RedHatAI/gemma-3-27b-it-FP8-dynamic` | 129.1 GB |
+   | 1 | `Qwen/Qwen3-4B-Instruct-2507`, `Qwen/Qwen3-4B-Instruct-2507-FP8`, `Qwen/Qwen3-Embedding-0.6B`, `Qwen/Qwen3-8B`, `Qwen/Qwen3-8B-FP8`, `utter-project/EuroLLM-9B-Instruct`, `openGPT-X/Teuken-7B-instruct-commercial-v0.4`, `google/gemma-3-12b-it`, `RedHatAI/gemma-3-12b-it-FP8-dynamic` | 111.6 GB |
+   | 2 | `Qwen/Qwen3-32B`, `Qwen/Qwen3-32B-FP8`, `RedHatAI/gemma-3-27b-it-FP8-dynamic` | 129.2 GB |
    | 3 | `google/gemma-3-27b-it`, `RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic`, `RedHatAI/Llama-3.3-70B-Instruct-quantized.w4a16` | 167.1 GB |
 
    ```bash
