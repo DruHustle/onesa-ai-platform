@@ -1,8 +1,8 @@
-# Onesa AI Platform native applications
+# Onesa AI native applications
 
-This is the iOS and Android React Native project for Onesa AI Platform. It uses
+This is the iOS and Android React Native project for Onesa AI. It uses
 the existing AI service and Onesa account authority. It contains native screens,
-not a WebView. The existing product application identifier is `eu.onesa.aiplatform`; the app callback is
+not a WebView. The existing product application identifier is `onesa.ai`; the app callback is
 `onesaai://auth/callback`. These are source configuration, not evidence that a
 store record or signing identity has been registered. The earlier prototype at
 `../../mobile` is preserved for its existing development checks; this candidate
@@ -44,11 +44,11 @@ That is past both minimatch advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4
 `@expo/fingerprint` still declares minimatch 10. Remove the override once Expo's own
 range reaches a patched release and `npm audit` stays clean without it.
 
-Prebuild creates `ios/OnesaAIPlatform.xcodeproj` and the `android/` Gradle project.
+Prebuild creates `ios/OnesaAI.xcodeproj` and the `android/` Gradle project.
 These reproducible generated directories are ignored; `app.json`, the lockfile,
 Expo plugins and native source are the reviewed inputs. There are no hand edits
 inside generated projects. On a Mac run `pod install --project-directory=ios`,
-then open `ios/OnesaAIPlatform.xcworkspace`. `npm run ios` and `npm run android`
+then open `ios/OnesaAI.xcworkspace`. `npm run ios` and `npm run android`
 compile and launch the corresponding development app. Use an installed build
 for sign-in; Expo Go does not own this project's callback scheme.
 

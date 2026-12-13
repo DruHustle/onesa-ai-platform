@@ -6,6 +6,9 @@
 
 ## Unreleased
 
+- Use Onesa AI across the web, native clients and sign-in flow. Both stores use
+  `onesa.ai`. The native sign-in callback and API host are unchanged.
+
 - Reconcile the 2026-12-07 production hotfix: Cloudflare generation asks Gemma 4
   for direct answers without hidden reasoning, and `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT`
   (default 8000, at most 10000) caps this platform's Workers AI generation and
@@ -624,7 +627,7 @@
 - Horizontally overflowing reference tables now enter the keyboard focus order;
   non-scrolling tables retain their usual behavior and native table semantics.
 
-## 2026-10-16 — AI Platform production API moved to Oracle
+## 2026-10-16 — Onesa AI production API moved to Oracle
 
 - Moved the existing qualified backend to an immutable, scanned ARM64 image on
   the existing Oracle Free VM, behind a dedicated HTTPS tunnel and loopback bind.

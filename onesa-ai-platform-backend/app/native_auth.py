@@ -71,7 +71,7 @@ class Authorization(Strict):
 
 class Consent(Strict):
     request_id: UUID
-    app_name: Literal["Onesa AI Platform"] = "Onesa AI Platform"
+    app_name: Literal["Onesa AI"] = "Onesa AI"
     platform: Literal["ios", "android"]
     expires_at: datetime
     status: Literal["pending", "approved", "consumed"]

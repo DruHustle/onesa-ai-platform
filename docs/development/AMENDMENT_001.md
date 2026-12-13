@@ -1,4 +1,4 @@
-# ONESA AI PLATFORM — MASTER SPECIFICATION AMENDMENT 001
+# ONESA AI — MASTER SPECIFICATION AMENDMENT 001
 
 ## Strategic Positioning, Market Scope, Model Development and Documentation Update
 

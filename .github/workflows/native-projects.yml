@@ -6,6 +6,9 @@ on:
       - 'onesa-ai-platform-frontend/packages/api-client/**'
       - 'docs/api/openapi.json'
       - '.github/workflows/native-projects.yml'
+      - '.github/workflows/mobile-internal-release.yml'
+      - '.github/mobile-release.json'
+      - 'scripts/mobile_release/**'
   push:
     branches: [dev, staging, main]
     paths:
@@ -13,6 +16,9 @@ on:
       - 'onesa-ai-platform-frontend/packages/api-client/**'
       - 'docs/api/openapi.json'
       - '.github/workflows/native-projects.yml'
+      - '.github/workflows/mobile-internal-release.yml'
+      - '.github/mobile-release.json'
+      - 'scripts/mobile_release/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,7 +51,7 @@ jobs:
       - run: npx --no-install expo prebuild --no-install --template ./node_modules/expo/template.tgz
       - name: Verify both generated project identities
         run: |
-          test -f ios/OnesaAIPlatform.xcodeproj/project.pbxproj
+          test -f ios/OnesaAI.xcodeproj/project.pbxproj
           test -f android/app/src/main/AndroidManifest.xml
           node scripts/check-native-projects.mjs
   android:
@@ -97,8 +103,8 @@ jobs:
       - run: pod install --project-directory=ios
       - name: Compile unsigned simulator application
         run: >-
-          xcodebuild -workspace ios/OnesaAIPlatform.xcworkspace
-          -scheme OnesaAIPlatform -configuration Release
+          xcodebuild -workspace ios/OnesaAI.xcworkspace
+          -scheme OnesaAI -configuration Release
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           -derivedDataPath "$RUNNER_TEMP/onesa-ai-native-derived"
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build

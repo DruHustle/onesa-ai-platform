@@ -130,7 +130,7 @@ function AccountSettings() {
           },
         });
         setNotice(user?.identity_mode === "onesa"
-          ? t("Other AI Platform sessions signed out. This browser remains signed in.", "Andere AI-Platform-Sitzungen wurden abgemeldet. Dieser Browser bleibt angemeldet.")
+          ? t("Other Onesa AI sessions signed out. This browser remains signed in.", "Andere Onesa AI-Sitzungen wurden abgemeldet. Dieser Browser bleibt angemeldet.")
           : t("Other sessions signed out. This browser remains signed in.", "Andere Sitzungen wurden abgemeldet. Dieser Browser bleibt angemeldet."));
       }
       await load();
@@ -243,7 +243,7 @@ function AccountSettings() {
             </section>
           )}
           <section className="feature-card" aria-labelledby="sessions-heading">
-            <h2 id="sessions-heading">{user.identity_mode === "onesa" ? t("AI Platform sessions", "AI-Platform-Sitzungen") : t("Active sessions", "Aktive Sitzungen")}</h2>
+            <h2 id="sessions-heading">{user.identity_mode === "onesa" ? t("Onesa AI sessions", "Onesa AI-Sitzungen") : t("Active sessions", "Aktive Sitzungen")}</h2>
             {sessions && (
               <>
                 <p>

@@ -1,11 +1,11 @@
-# ONESA AI PLATFORM — MILESTONE 2
+# ONESA AI — MILESTONE 2
 ## Real Local AI Inference and Model Evaluation
 
 **Repository:** `onesa-ai-platform`  
 **Current status:** Application framework implemented and running with mock inference.  
 **Objective:** Enable real local model inference without changing the existing application architecture.
 
-You are continuing development of the existing Onesa AI Platform.
+You are continuing development of the existing Onesa AI.
 
 Do not recreate the repository, rebuild working modules unnecessarily, or change the European-based, general-purpose platform positioning.
 
@@ -205,7 +205,7 @@ At completion, report exactly which real inference workflows were successfully t
 
 **Start implementing Milestone 2 now.**
 
-# ONESA AI PLATFORM — MILESTONE 2 APPLE SILICON IMPLEMENTATION
+# ONESA AI — MILESTONE 2 APPLE SILICON IMPLEMENTATION
 
 **Repository:** `onesa-ai-platform`
 

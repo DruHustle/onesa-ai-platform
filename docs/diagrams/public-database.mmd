@@ -1,6 +1,6 @@
 flowchart TB
 Portal[Company Portal API] --> PDB[Dedicated PostgreSQL Portal schema]
-AI[AI Platform API] --> ADB[Separate PostgreSQL and pgvector]
+AI[Onesa AI API] --> ADB[Separate PostgreSQL and pgvector]
 Robot[Robot development service] --> SQLite[Private Robot history]
 Portal --> PFiles[Private object files]
 AI --> AFiles[Private document persistence required]
