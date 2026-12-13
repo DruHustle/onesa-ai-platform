@@ -225,25 +225,50 @@ correct `site.env`.
    set -a && source /gpfs/scratch/GROUP/USER/onesa-bench/site.env && set +a
    ```
 
-3. **Stage the weights** (about 408 GB in 15 repositories) on a machine with internet
-   access and enough disk space. BSC login nodes do not allow outbound connections.
-   Use a Python environment with `huggingface_hub`:
+3. **Stage the weights** (about 408 GB in 15 repositories). Public BSC material says
+   login nodes allow no outbound connections. Test that first on a login node and on
+   `transfer1.bsc.es`:
+
+   ```bash
+   curl -sI https://huggingface.co | head -1
+   ```
+
+   If it answers, stage straight into `$BENCH_HF_HOME` on the cluster and skip the
+   local disk and upload. Otherwise stage on a machine with internet access, then
+   upload. Either way, use a Python environment with `huggingface_hub`. Read the token
+   without echo, so it stays out of the screen and the shell history:
+
+   ```bash
+   read -rs HF_TOKEN && export HF_TOKEN
+   ```
 
    ```bash
    python3 scripts/benchmarks/model_matrix/stage_models.py --hf-home /path/to/hf --dry-run
    ```
 
    ```bash
-   HF_TOKEN=... python3 scripts/benchmarks/model_matrix/stage_models.py --hf-home /path/to/hf
+   python3 scripts/benchmarks/model_matrix/stage_models.py --hf-home /path/to/hf
    ```
 
-   Each snapshot is verified against `models.lock.json` after download. To stage in
-   batches, use `--only <repo>` (repeatable). Upload each batch from the local machine
-   into the cluster's `hf` folder (`BENCH_HF_HOME`), then free the local disk:
+   Each snapshot is verified against `models.lock.json` after download. A machine with
+   less than about 450 GB free can stage in three batches with `--only <repo>`
+   (repeatable). After each batch, upload it into the cluster's `hf` folder
+   (`BENCH_HF_HOME`), then delete the local copy. Sizes come from `models.lock.json`.
+   The first batch holds everything the debug job and the smaller models need.
+
+   | Batch | Repositories | Size |
+   | --- | --- | --- |
+   | 1 | `Qwen/Qwen3-4B-Instruct-2507`, `Qwen/Qwen3-4B-Instruct-2507-FP8`, `Qwen/Qwen3-Embedding-0.6B`, `Qwen/Qwen3-8B`, `Qwen/Qwen3-8B-FP8`, `utter-project/EuroLLM-9B-Instruct`, `openGPT-X/Teuken-7B-instruct-commercial-v0.4`, `google/gemma-3-12b-it`, `RedHatAI/gemma-3-12b-it-FP8-dynamic` | 111.7 GB |
+   | 2 | `Qwen/Qwen3-32B`, `Qwen/Qwen3-32B-FP8`, `RedHatAI/gemma-3-27b-it-FP8-dynamic` | 129.1 GB |
+   | 3 | `google/gemma-3-27b-it`, `RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic`, `RedHatAI/Llama-3.3-70B-Instruct-quantized.w4a16` | 167.1 GB |
 
    ```bash
    rsync -a --partial /path/to/hf/ USER@transfer1.bsc.es:/gpfs/scratch/GROUP/USER/onesa-bench/hf/
    ```
+
+   After `rsync` finishes, delete the uploaded `hub/models--*` folders locally. Then
+   run `unset HF_TOKEN` and delete the token on Hugging Face once all batches are
+   staged. Jobs run offline and never need it.
 
 4. **Build and upload the images.** Run this from a clean checkout of the exact
    commit to benchmark, on a machine with Docker:
