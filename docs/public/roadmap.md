@@ -1,3 +1,7 @@
+---
+description: "Explore the Onesa AI Platform roadmap, from chat and knowledge retrieval to travel integrations, with current limitations and planned tests."
+---
+
 # Roadmap and known limitations
 
 ## Completed
