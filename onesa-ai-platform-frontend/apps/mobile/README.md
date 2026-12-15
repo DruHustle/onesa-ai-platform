@@ -93,3 +93,12 @@ VoiceOver/TalkBack and the four authenticated workspace journeys.
 The source identity and native build identity must match the existing release
 receipt. Follow the repository's dev → staging → main process; do not activate
 the bridge or sign/upload a build from a feature branch.
+
+## Launcher icons
+
+Expo uses the opaque 1024 × 1024 RGB export of `assets/launcher.svg` as
+`assets/launcher.png` for iOS and legacy Android icons. For Android adaptive
+icons, omit the first background rectangle and center the remaining artwork
+at 78.125% scale on a transparent 1024 × 1024 canvas as
+`assets/launcher-foreground.png`. Keep the background color in `app.json`
+in sync with the SVG.
