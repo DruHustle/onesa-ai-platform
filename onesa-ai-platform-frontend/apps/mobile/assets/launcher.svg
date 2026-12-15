@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Onesa AI</title>
+  <rect width="128" height="128" fill="#251655"/>
+  <g fill="#BAA2FF">
+  <path d="M59 29Q62 29 63 33C67 49 73 56 89 60Q96 62 89 66C73 70 67 78 63 94Q60 101 56 94C52 78 45 71 29 67Q22 64 29 61C45 57 52 49 56 33Q57 29 59 29Z"/>
+  <path fill="#F4EDFF" d="M88 30Q90 26 92 30L95 38L103 41Q107 43 103 45L95 48L92 56Q90 60 88 56L85 48L77 45Q73 43 77 41L85 38Z"/>
+  <path fill="#251655" d="M60 51Q64 60 73 64Q64 68 60 77Q56 68 47 64Q56 60 60 51Z"/>
+  </g>
+</svg>
