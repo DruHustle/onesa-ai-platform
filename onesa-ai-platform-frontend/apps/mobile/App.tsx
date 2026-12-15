@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar, useColorScheme, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StatusBar, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { fetch } from 'expo/fetch';
 import * as WebBrowser from 'expo-web-browser';
@@ -7,22 +7,57 @@ import { clearSession, restoreSession, signIn } from './src/auth';
 import { Client, type Fetch } from './src/client';
 import { ORIGIN, userSchema, type Credential, type User } from './src/protocol';
 import { Agents, Chat, Knowledge, Travel } from './src/screens';
-import { AccountAvatar, Busy, Button, Copy, failure, Heading, layout, Notice, palettes, Panel, Theme } from './src/ui';
+import { AccountAvatar, Busy, Button, Copy, failure, layout, Notice, palettes, Theme } from './src/ui';
+
+import { Action, Bar, Composer, Welcome } from './src/chat-ui';
 
 type Tab = 'Chat' | 'Knowledge' | 'Agents' | 'Travel';
 
-function Workspace({ client, user, active }: { client: Client; user: User; active: boolean }) {
+function Workspace({ client, user, active, logout, initialDraft }: {
+  client: Client; user: User; active: boolean; logout: () => void; initialDraft: string;
+}) {
   const [tab, setTab] = useState<Tab>('Chat');
-  return <View style={{ gap: 20 }}><Copy muted>Workspace for {user.display_name || user.email}</Copy>
-    <View accessibilityRole="tablist" style={layout.row}>{(['Chat', 'Knowledge', 'Agents', 'Travel'] as const).map(name => <Button key={name} secondary selected={name === tab} disabled={!active} onPress={() => setTab(name)}>{name}</Button>)}</View>
-    {/* Keep drafts mounted across tabs. Hidden panels expose no accessibility nodes. */}
-    {(['Chat', 'Knowledge', 'Agents', 'Travel'] as const).map(name => <View key={name} style={{ display: tab === name ? 'flex' : 'none' }} accessibilityElementsHidden={tab !== name} importantForAccessibility={tab === name ? 'auto' : 'no-hide-descendants'}>{name === 'Chat' ? <Chat client={client} active={active && tab === name} /> : name === 'Knowledge' ? <Knowledge client={client} active={active && tab === name} /> : name === 'Agents' ? <Agents client={client} active={active && tab === name} /> : <Travel client={client} active={active && tab === name} />}</View>)}
+  const tools = { Knowledge, Agents, Travel };
+  function menu(close: () => void) {
+    return <>
+      <View style={layout.row}>
+        <AccountAvatar name={user.display_name || user.email} />
+        <View style={{ flex: 1 }}><Copy>{user.display_name || user.email}</Copy>
+          {!!user.display_name && <Copy muted small>{user.email}</Copy>}</View>
+      </View>
+      {(['Chat', 'Knowledge', 'Agents', 'Travel'] as const).map(name =>
+        <Button key={name} secondary selected={tab === name} disabled={!active}
+          onPress={() => { close(); setTab(name); }}>{name}</Button>)}
+      <Button secondary disabled={!active} onPress={() => {
+        close();
+        Alert.alert('Sign out of this app?', 'Unsaved drafts will be removed from this device. Your other Onesa sessions will remain signed in.',
+          [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: logout }]);
+      }}>Sign out</Button>
+    </>;
+  }
+  return <View style={layout.page}>
+    <View style={{ flex: 1, display: tab === 'Chat' ? 'flex' : 'none' }}
+      accessibilityElementsHidden={tab !== 'Chat'} importantForAccessibility={tab === 'Chat' ? 'auto' : 'no-hide-descendants'}>
+      <Chat client={client} active={active && tab === 'Chat'} menu={menu} initialDraft={initialDraft} />
+    </View>
+    {tab !== 'Chat' && <Bar title={tab} menu={menu} visible={active}>
+      <Action label="Return to chat" onPress={() => setTab('Chat')}>Chat</Action>
+    </Bar>}
+    {(['Knowledge', 'Agents', 'Travel'] as const).map(name => {
+      const Tool = tools[name];
+      return <ScrollView key={name} style={{ flex: 1, display: tab === name ? 'flex' : 'none' }}
+        contentContainerStyle={layout.content} keyboardShouldPersistTaps="handled"
+        accessibilityElementsHidden={tab !== name} importantForAccessibility={tab === name ? 'auto' : 'no-hide-descendants'}>
+        <Tool client={client} active={active && tab === name} />
+      </ScrollView>;
+    })}
   </View>;
 }
 
 function Application() {
   const dark = useColorScheme() === 'dark', color = dark ? palettes.dark : palettes.light;
   const [credential, setCredential] = useState<Credential | null>(null), [owner, setOwner] = useState<User | null>(null), [busy, setBusy] = useState(true), [error, setError] = useState('');
+  const [guestDraft, setGuestDraft] = useState('');
   const locked = useRef(false), client = useRef<Client | null>(null), mounted = useRef(true);
   if (!client.current) client.current = new Client(fetch as Fetch, () => {
     client.current?.setCredential(null); setCredential(null);
@@ -34,6 +69,8 @@ function Application() {
     catch (e) { api.setCredential(null); await clearSession().catch(() => {}); if (mounted.current) setError(failure(e)); }
     finally { if (mounted.current) setBusy(false); }
   })(); return () => { mounted.current = false; api.setCredential(null); }; }, [api]);
+  // The newly mounted workspace has copied the draft. Never carry it into a later account.
+  useEffect(() => { if (credential) setGuestDraft(''); }, [credential]);
   async function connect() {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
     try { const saved = await signIn(api); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error('The signed-in account could not be verified.'); setOwner(user); setCredential(saved); } }
@@ -47,14 +84,30 @@ function Application() {
     finally { api.setCredential(null); setCredential(null); setOwner(null); await clearSession().catch(() => setError('Device session storage could not be cleared. Close the app and try again.')); locked.current = false; setBusy(false); }
   }
   return <Theme.Provider value={color}><SafeAreaView style={[layout.page, { backgroundColor: color.background }]}><StatusBar barStyle={dark ? 'light-content' : 'dark-content'} /><KeyboardAvoidingView style={layout.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView contentContainerStyle={layout.content} keyboardShouldPersistTaps="handled">
-      <View style={layout.row}><Image source={require('./assets/icon.png')} accessibilityLabel="Onesa AI" style={{ width: 44, height: 44, borderRadius: 12 }} /><View style={{ flex: 1, minWidth: 200 }}><Heading>Onesa AI</Heading><Copy muted small>Your workspace, wherever you are</Copy></View></View>
-      <Notice message={error} error />
-      {busy && <Busy label="Checking your session…" />}
-      {!credential && !busy && <Panel><Heading level={2}>{owner ? 'Sign in to resume' : 'Welcome to your AI workspace'}</Heading><Copy>Use your Onesa account for Chat, Knowledge, Agents and Travel.</Copy><Button onPress={() => void connect()}>Continue with Onesa</Button><Copy small muted>Sign-in opens your system browser. This app never asks for your password.</Copy><Button secondary onPress={() => void WebBrowser.openBrowserAsync(ORIGIN)}>Open web workspace</Button></Panel>}
-      {credential && <View style={layout.row}><AccountAvatar name={credential.user.display_name || credential.user.email} /><View style={{ flex: 1, minWidth: 100 }}><Copy muted small>{credential.user.email}</Copy></View><Button secondary disabled={busy} onPress={() => Alert.alert('Sign out of this app?', 'Unsaved drafts will be removed from this device. Your other Onesa sessions will remain signed in.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => void disconnect() }])}>Sign out</Button></View>}
-      {owner && <View style={{ display: credential ? 'flex' : 'none' }} accessibilityElementsHidden={!credential} importantForAccessibility={credential ? 'auto' : 'no-hide-descendants'}><Workspace key={owner.id} client={api} user={owner} active={!!credential && !busy} /></View>}
-    </ScrollView>
+    <View style={{ flex: 1, width: '100%', maxWidth: 820, alignSelf: 'center' }}>
+      {!credential && <>
+        <Bar title="Onesa AI" menu={close => <>
+          <Button disabled={busy} onPress={() => { close(); void connect(); }}>Continue with Onesa</Button>
+          <Button secondary onPress={() => { close(); void WebBrowser.openBrowserAsync(ORIGIN); }}>Open web workspace</Button>
+        </>}>
+          <Action label="Sign in with Onesa" disabled={busy} onPress={() => void connect()}>Sign in</Action>
+        </Bar>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, justifyContent: 'center', gap: 10 }}>
+          {busy ? <Busy label="Checking your session…" /> : owner
+            ? <Button onPress={() => void connect()}>Sign in to resume</Button> : <Welcome />}
+          <Notice message={error} error />
+        </ScrollView>
+        {!owner && !busy && <>
+          {!!guestDraft.trim() && <View style={{ alignItems: 'center' }}><Copy muted small>Sign in to continue. Your draft stays here.</Copy></View>}
+          <Composer guest value={guestDraft} change={setGuestDraft} submit={() => void connect()} disabled={busy} />
+        </>}
+      </>}
+      {owner && <View style={{ flex: 1, display: credential ? 'flex' : 'none' }} accessibilityElementsHidden={!credential}
+        importantForAccessibility={credential ? 'auto' : 'no-hide-descendants'}>
+        <Workspace key={owner.id} client={api} user={owner} active={!!credential && !busy}
+          initialDraft={guestDraft} logout={() => void disconnect()} />
+      </View>}
+    </View>
   </KeyboardAvoidingView></SafeAreaView></Theme.Provider>;
 }
 export default function App() { return <SafeAreaProvider><Application /></SafeAreaProvider>; }
