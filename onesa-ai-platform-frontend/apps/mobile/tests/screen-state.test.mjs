@@ -162,3 +162,26 @@ test('explicit Knowledge refresh recovers a failed read and later observes a web
   assert.deepEqual(view.state, { loading: false, value: { items: [document] }, error: null });
   assert.deepEqual(requests, Array.from({ length: 3 }, () => ['/api/v1/knowledge/documents', 'GET']));
 });
+
+import { composerAction, nearLatest } from '../src/screen-state.ts';
+
+test('a guest draft requests sign-in and sending requires a new authenticated action', () => {
+  const draft = { guest: true, value: 'Hello', disabled: false, busy: false, stopping: false };
+  assert.equal(composerAction(draft), 'authenticate');
+  assert.equal(composerAction({ ...draft, guest: false }), 'send');
+  assert.equal(composerAction({ ...draft, value: '  ' }), 'disabled');
+  assert.equal(composerAction({ ...draft, guest: false, disabled: true }), 'disabled');
+});
+
+test('the streaming composer offers stop even though the field is empty', () => {
+  const active = { guest: false, value: '', disabled: false, busy: true, stopping: false };
+  assert.equal(composerAction(active), 'stop');
+  assert.equal(composerAction({ ...active, stopping: true }), 'disabled');
+  assert.equal(composerAction({ ...active, busy: false }), 'disabled');
+});
+
+test('follow a reply near the end without pulling readers away from earlier messages', () => {
+  assert.equal(nearLatest(0, 650, 120), true);
+  assert.equal(nearLatest(310, 600, 960), true);
+  assert.equal(nearLatest(100, 600, 960), false);
+});

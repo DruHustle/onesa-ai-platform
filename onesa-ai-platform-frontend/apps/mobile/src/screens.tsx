@@ -1,19 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { z } from 'zod';
 import { chatEvents } from '../../../packages/api-client/sse';
 import { Client } from './client.ts';
 import { agentRunsSchema, conversationListSchema, conversationSchema, detailSchema, documentsSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, messageText, modelsSchema, searchSchema, toolsSchema, tripSchema, tripsSchema, type Conversation, type Detail, type Model } from './protocol.ts';
-import { ChatActivity, LatestRead } from './screen-state.ts';
+import { ChatActivity, LatestRead, nearLatest } from './screen-state.ts';
 import { Busy, Button, Copy, failure, Field, Heading, layout, Notice, Panel } from './ui';
+
+import { Action, Bar, Composer, Message, Welcome } from './chat-ui';
 
 type ScreenProps = { client: Client; active: boolean };
 
-export function Chat({ client, active }: ScreenProps) {
+export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
+  menu: (close: () => void) => ReactNode; initialDraft: string;
+}) {
+  const thread = useRef<ComponentRef<typeof ScrollView>>(null);
+  const follow = useRef(true);
+  const [pending, setPending] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]), [models, setModels] = useState<Model[]>([]);
   const [selected, setSelected] = useState<string | null>(null), [detail, setDetail] = useState<Detail | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, string>>({}), [partial, setPartial] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, string>>({ new: initialDraft }), [partial, setPartial] = useState('');
   const [{ busy, stopping }, setActivity] = useState({ busy: false, stopping: false }), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const current = useRef(selected), mounted = useRef(true), historyRead = useRef(new LatestRead());
   const activityRef = useRef<ChatActivity | null>(null);
@@ -28,6 +35,8 @@ export function Chat({ client, active }: ScreenProps) {
   useEffect(() => { const stop = new AbortController(); mounted.current = true; void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(failure(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { mounted.current = false; stop.abort(); historyRead.current.cancel(); activity.dispose(); }; }, [client]); // The authenticated workspace remounts on account change.
   async function open(id: string | null) {
     if (activity.busy) return;
+    setPending('');
+    follow.current = true;
     current.current = id; setSelected(id); setDetail(null); setPartial(''); setError('');
     await historyRead.current.run(id ? signal => client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, signal) : null, {
       loading: setLoading, receive: setDetail, failed: e => setError(failure(e)),
@@ -40,6 +49,8 @@ export function Chat({ client, active }: ScreenProps) {
       const request = operation.controller;
       let id = selected;
       const text = draft.trim();
+      follow.current = true;
+      setPending(text);
       const owns = () => activity.owns(operation) && !request.signal.aborted && mounted.current;
       try {
         if (!id) {
@@ -59,7 +70,7 @@ export function Chat({ client, active }: ScreenProps) {
         if (owns()) {
           const saved = await client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, request.signal);
           if (!owns()) return;
-          setDetail(saved); setPartial(''); setDrafts(previous => ({ ...previous, [id!]: '' }));
+          setDetail(saved); setPending(''); setPartial(''); setDrafts(previous => ({ ...previous, [id!]: '' }));
           await refresh(request.signal);
         }
       } catch (e) {
@@ -76,25 +87,62 @@ export function Chat({ client, active }: ScreenProps) {
         if (owned) await client.request(`/conversations/${owned.conversation}/cancel`, 'POST', { run_id: owned.id });
         if (conversation) {
           const saved = await client.json(detailSchema, `/conversations/${conversation}`);
-          if (stillSelected()) setDetail(saved);
+          if (stillSelected()) { setDetail(saved); setPending(''); }
         }
-        if (stillSelected()) { setPartial(''); setError('Stopped. The saved status is shown below; upstream work may already have completed.'); }
+        if (stillSelected()) { setPartial(''); setError('Stopped. Check the saved response; upstream work may already have completed.'); }
       } catch { if (stillSelected()) setError('Stopped receiving. The service could not confirm cancellation; refresh before sending again.'); }
     });
   }
-  return <View style={{ gap: 16 }}>
-    <Heading>Chat</Heading><Copy muted>Ask, explore and return to your conversations.</Copy>
-    {models.map(model => <Panel key={model.id}><Copy>{model.name}</Copy><Copy small muted>{model.real_inference ? 'Configured model' : 'Mock responses'} · {model.backend} · {model.model_identifier}</Copy></Panel>)}
-    <View style={layout.row}><Button secondary disabled={busy || !active} onPress={() => void open(null)}>New conversation</Button><Button secondary disabled={busy || !active} onPress={() => void (selected ? open(selected) : refresh()).catch(e => setError(failure(e)))}>Refresh</Button></View>
-    {conversations.length > 0 && <Panel><Heading level={2}>Recent conversations</Heading><ScrollView horizontal style={{ maxHeight: 64 }} contentContainerStyle={{ gap: 8 }}>{conversations.map(row => <Button key={row.id} secondary selected={row.id === selected} disabled={busy || !active} onPress={() => void open(row.id)}>{row.title}</Button>)}</ScrollView><Copy muted small>Up to 100 recent conversations. Drafts stay in memory while you use this app.</Copy></Panel>}
-    {loading && <Busy />}
-    <Notice message={error} error />
-    {detail?.messages.filter(message => message.role !== 'system').map(message => <Panel key={message.id}><Copy muted small>{message.role === 'user' ? 'You' : 'Onesa AI'} · {message.status}</Copy><Copy>{messageText(message.content)}</Copy></Panel>)}
-    {partial !== '' && <Panel><Copy muted small>Onesa AI · receiving, not yet confirmed saved</Copy><Copy>{partial}</Copy></Panel>}
-    <Panel><Field label="Message" value={draft} multiline maxLength={32000} editable={!busy && active} onChangeText={value => setDrafts(previous => ({ ...previous, [key]: value }))} placeholder="What would you like to work on?" />
-      {busy ? <Button secondary disabled={stopping} onPress={() => void stop()}>{stopping ? 'Checking stopped response…' : 'Stop response'}</Button> : <Button disabled={!active || !draft.trim()} onPress={() => void send()}>Send message</Button>}
-      <Copy small muted>AI responses can be mistaken. Check facts before acting.</Copy>
-    </Panel>
+  const messages = detail?.messages.filter(message => message.role !== 'system') ?? [];
+  const mock = models.some(model => !model.real_inference);
+  const empty = !selected && !busy && !partial;
+  const available = active && !busy;
+  return <View style={layout.page}>
+    <Bar title="Onesa AI" visible={active} menu={close => <>
+      {menu(close)}
+      <Button secondary disabled={!available} onPress={() => {
+        close(); void (selected ? open(selected) : refresh()).catch(e => setError(failure(e)));
+      }}>Refresh</Button>
+      {models.map(model => <View key={model.id}>
+        <Copy>{model.name}</Copy>
+        <Copy muted small>{model.real_inference ? 'Configured model' : 'Mock responses'} · {model.backend} · {model.model_identifier}</Copy>
+      </View>)}
+      <Heading level={2}>Recent conversations</Heading>
+      {!conversations.length && <Copy muted>{loading ? 'Loading…' : 'No conversations yet'}</Copy>}
+      {conversations.map(row => <Pressable key={row.id} accessibilityRole="button"
+        accessibilityState={{ selected: selected === row.id, disabled: !available }}
+        style={{ minHeight: 44, justifyContent: 'center' }} disabled={!available}
+        onPress={() => { close(); void open(row.id); }}>
+        <Copy>{row.title}</Copy>
+      </Pressable>)}
+    </>}>
+      <Action label="New conversation" disabled={!available} onPress={() => void open(null)}>+</Action>
+    </Bar>
+    {mock && <View style={{ alignItems: 'center' }}><Copy small muted>Mock responses</Copy></View>}
+    <ScrollView ref={thread} style={layout.page} keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag" contentContainerStyle={{ flexGrow: 1, padding: 18, gap: 18 }}
+      onScroll={({ nativeEvent: e }) => {
+        follow.current = nearLatest(e.contentOffset.y, e.layoutMeasurement.height, e.contentSize.height);
+      }} scrollEventThrottle={64}
+      onLayout={() => { if (follow.current) thread.current?.scrollToEnd({ animated: false }); }}
+      onContentSizeChange={() => { if (follow.current) thread.current?.scrollToEnd({ animated: false }); }}>
+      {empty && <Welcome />}
+      {loading && selected !== null && <Busy />}
+      {messages.map(message => <Message key={message.id} mine={message.role === 'user'} status={message.status}>
+        {messageText(message.content)}
+      </Message>)}
+      {!!pending && busy && <Message mine>{pending}</Message>}
+      {busy && !!pending && !partial && <Busy label={stopping ? 'Stopping…' : 'Thinking…'} />}
+      {!!partial && <Message mine={false} status={busy ? 'Receiving…' : 'Not confirmed saved'}>{partial}</Message>}
+      <Notice message={error} error />
+      {!!error && <Button secondary disabled={!available} onPress={() => void (selected ? open(selected) : refresh().then(() => setError(''))).catch(e => setError(failure(e)))}>Refresh</Button>}
+    </ScrollView>
+    <Composer value={busy ? '' : draft} disabled={!active || (loading && !!selected)}
+      change={value => setDrafts(previous => ({ ...previous, [key]: value }))}
+      busy={busy} stopping={stopping} submit={() => void send()} stop={() => void stop()} />
+    {!empty && <View style={{ alignItems: 'center', paddingBottom: 4 }}>
+      <Copy small muted>Onesa AI can make mistakes. Check important facts.</Copy>
+    </View>}
   </View>;
 }
 
