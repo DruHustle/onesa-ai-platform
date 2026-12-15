@@ -96,3 +96,16 @@ export class ChatActivity {
     previous?.operation.controller.abort();
   }
 }
+
+type ComposerState = { value: string; guest: boolean; disabled: boolean; busy: boolean; stopping: boolean };
+
+export function composerAction({ value, guest, disabled, busy, stopping }: ComposerState) {
+  if (disabled || stopping) return 'disabled';
+  if (busy) return 'stop';
+  if (!value.trim()) return 'disabled';
+  return guest ? 'authenticate' : 'send';
+}
+
+export function nearLatest(offset: number, viewport: number, content: number) {
+  return offset + viewport >= content - 64;
+}
