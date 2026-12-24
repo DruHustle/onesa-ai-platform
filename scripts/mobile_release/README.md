@@ -184,6 +184,13 @@ group. It creates no groups/testers/invitations and makes no public App Review
 submission. Apple export-compliance/account-policy requirements may still block
 processing or assignment and must be resolved in the owner's account.
 
+A group with TestFlight's **automatic distribution** already receives every processed
+build. The helper reads that setting, sends no assignment for such a group and records
+`internal-testflight-automatic`. For other groups it sends the assignment once and
+records `internal-testflight-assigned`. If Apple refuses it, the release passes only when
+Apple lists the group on that exact build. Otherwise the build is already uploaded:
+add it to the group in TestFlight and do not upload it again.
+
 A duplicate version or uncertain upload is not an instruction to choose another
 counter and retry blindly. Inspect the recorded artifact digest and exact build in
 the provider console first. `upload-started-outcome-unknown` is a failure state, not
