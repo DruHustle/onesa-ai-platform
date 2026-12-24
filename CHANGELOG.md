@@ -19,6 +19,9 @@
   before it gives up file access. File size, page, text, time and memory limits and
   the refusal of encrypted or damaged files are unchanged.
 
+- Update the documentation build and the release tools for the December dependency
+  advisories, including domutils 4, parse5 8 and semver 7.8.6.
+
 - Reconcile the 2026-12-07 production hotfix: Cloudflare generation asks Gemma 4
   for direct answers without hidden reasoning, and `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT`
   (default 8000, at most 10000) caps this platform's Workers AI generation and
