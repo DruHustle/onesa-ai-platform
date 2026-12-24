@@ -43,8 +43,8 @@ All owner Docker recipes copy the local vendor inputs before `npm ci`.
 
 ## Reproduce and verify
 
-Place the exact original registry archives listed in `UPSTREAM.json` in a private
-temporary directory as `<slug>.tgz`. No credentials or application data are used.
+Place the exact original registry archives listed in `UPSTREAM.json`, here and in
+`../security-patches`, in a private temporary directory as `<slug>.tgz`. No credentials or application data are used.
 
 ```sh
 python3 scripts/ci/build-tar8-vendors.py --upstream-dir /path/to/original-archives

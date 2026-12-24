@@ -20,7 +20,8 @@
   the refusal of encrypted or damaged files are unchanged.
 
 - Update the documentation build and the release tools for the December dependency
-  advisories, including domutils 4, parse5 8 and semver 7.8.6.
+  advisories, including domutils 4, parse5 8 and semver 7.8.6. The isolated npm
+  runtime uses a reviewed source patch of promzard, which has no fixed release.
 
 - Reconcile the 2026-12-07 production hotfix: Cloudflare generation asks Gemma 4
   for direct answers without hidden reasoning, and `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT`
