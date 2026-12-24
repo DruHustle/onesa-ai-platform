@@ -7,6 +7,7 @@ import RequireSession from "../../components/require-session";
 import {call} from "../../lib/api";
 import {useText} from "../../lib/i18n";
 import {toolEffect, toolName, type Text} from "../../lib/tool-labels";
+import styles from "./plugins.module.css";
 
 type Tool = {
   name: string;
@@ -56,26 +57,26 @@ function PluginDirectory() {
   return (
     <FeatureShell title="Plugins" wide>
       <p className="intro">
-        {t("Tools are the building blocks of Onesa Work. The catalog is served by the authenticated backend and only lists registered, available tools. Selecting a plugin here does not grant it access: you approve each tool separately for every Work run.",
-          "Werkzeuge sind die Bausteine von Onesa Work. Der Katalog kommt vom angemeldeten Backend und zeigt nur registrierte, verfügbare Werkzeuge. Die Auswahl hier gewährt keinen Zugriff: Sie geben jedes Werkzeug für jeden Lauf in Work einzeln frei.")}
+        {t("These are the tools Onesa AI can use in Work, as registered on this server. Opening one here does not give it access: you approve each tool for every run.",
+          "Diese Werkzeuge kann Onesa AI unter „Arbeiten“ nutzen, so wie sie auf diesem Server registriert sind. Das Öffnen gewährt keinen Zugriff: Sie geben jedes Werkzeug für jeden Lauf einzeln frei.")}
       </p>
       {error && <p className="error" role="alert">{t("Unable to load the installed plugin catalog.", "Der Plugin-Katalog konnte nicht geladen werden.")} <button type="button" onClick={() => {
         setError(false); setLoading(true); setReload(value => value + 1);
       }}>{t("Retry", "Erneut versuchen")}</button></p>}
       {loading && <p role="status">{t("Checking available plugins…", "Verfügbare Plugins werden geprüft…")}</p>}
       {groups.map(group => (
-        <section key={group} aria-label={group} className="feature-card">
+        <section key={group} aria-label={group} className={styles.group}>
           <h2>{group}</h2>
-          <div className="suggestions">
+          <div className={styles.grid}>
             {tools.filter(tool => family(tool.name, t) === group).map(tool => (
-              <article key={tool.name} className="feature-card" style={{flex: "1 1 230px"}}>
+              <article key={tool.name} className="feature-card">
                 <h3 lang={toolName(tool.name, t).english ? "en" : undefined}>{toolName(tool.name, t).text}</h3>
                 <p>{tool.effect === "local computation"
-                  ? t("Runs a bounded calculation inside Onesa.", "Führt eine begrenzte Berechnung in Onesa aus.")
+                  ? t("Runs a limited calculation inside Onesa.", "Führt eine begrenzte Berechnung in Onesa aus.")
                   : t("Reads resources that your signed-in account is permitted to access.", "Liest Ressourcen, auf die Ihr angemeldetes Konto zugreifen darf.")}</p>
-                <p className="caption">{t("Inputs:", "Eingaben:")} <span lang="en">{Object.keys(tool.schema.properties || {}).join(", ")}</span>{Object.keys(tool.schema.properties || {}).length ? "" : t("None", "Keine")}</p>
-                <p className="caption">{t("Permission:", "Berechtigung:")} {toolEffect(tool.effect, t)} · {t("Enabled on this server", "Auf diesem Server aktiviert")}</p>
-                <Link href="/work">{t("Use in Work", "In Work verwenden")}</Link>
+                <p className={styles.meta}>{t("Inputs:", "Eingaben:")} <span lang="en">{Object.keys(tool.schema.properties || {}).join(", ")}</span>{Object.keys(tool.schema.properties || {}).length ? "" : t("None", "Keine")}</p>
+                <p className={styles.meta}>{t("Permission:", "Berechtigung:")} {toolEffect(tool.effect, t)} · {t("Enabled on this server", "Auf diesem Server aktiviert")}</p>
+                <Link href="/work">{t("Use in Work", "Unter „Arbeiten“ nutzen")}</Link>
               </article>
             ))}
           </div>
@@ -88,7 +89,7 @@ function PluginDirectory() {
           {t("Third-party services require a reviewed connector, authenticated authorization, scoped access, revocation, and an approval step for consequential changes. No arbitrary remote plugin endpoint is accepted from a model response or a browser form.",
             "Dienste von Drittanbietern brauchen einen geprüften Connector, eine angemeldete Autorisierung, begrenzten Zugriff, Widerruf und eine Freigabe für folgenreiche Änderungen. Beliebige externe Plugin-Endpunkte aus einer Modellantwort oder einem Browserformular werden nicht angenommen.")}
         </p>
-        <p className="caption">
+        <p className={styles.meta}>
           {t("External account connection and plugin installation are not enabled in this release. Onesa-owned Knowledge and approved local tools are available now.",
             "Externe Kontoverbindungen und Plugin-Installationen sind in dieser Version nicht aktiviert. Onesa-eigenes Wissen und freigegebene lokale Werkzeuge sind bereits verfügbar.")}
         </p>

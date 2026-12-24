@@ -1,6 +1,7 @@
 "use client";
 
-import { LanguageSelect, useLocale } from "../../lib/i18n";
+import Opening from "../../components/opening";
+import { useLocale } from "../../lib/i18n";
 import styles from "./overview.module.css";
 
 const signInPath = "/?sign-in=1";
@@ -10,12 +11,12 @@ const registrationPath = "https://account.onesa.eu/register?product=ai&platform=
 // available to every account are shown: Industrial AI stays off the public overview while
 // production keeps it switched off.
 const features = [
-  { path: signInPath, icon: "chat", en: ["Chat", "Ask, draft and pick up where you left off."], de: ["Chat", "Fragen, entwerfen und dort weitermachen, wo Sie aufgehört haben."] },
-  { path: "/knowledge", icon: "knowledge", en: ["Knowledge", "Answers from your documents, with sources."], de: ["Wissen", "Antworten aus Ihren Dokumenten – mit Quellen."] },
-  { path: "/agents", icon: "agents", en: ["Agents", "Plans you approve before anything runs."], de: ["Agenten", "Pläne, die Sie freigeben, bevor etwas läuft."] },
-  { path: "/work", icon: "work", en: ["Work", "Big requests, broken into clear steps."], de: ["Arbeiten", "Große Aufträge in klaren Schritten."] },
-  { path: "/plugins", icon: "plugins", en: ["Plugins", "See which tools your workspace allows."], de: ["Plugins", "Sehen, welche Werkzeuge freigegeben sind."] },
-  { path: "/travel", icon: "travel", en: ["Travel", "Trip ideas, neatly organised."], de: ["Reisen", "Reiseideen, übersichtlich geordnet."] },
+  { path: "/knowledge", icon: "knowledge", screen: "knowledge", en: ["Knowledge", "Answers from your documents, with sources."], de: ["Wissen", "Antworten aus Ihren Dokumenten, mit Quellen."] },
+  { path: "/work", icon: "work", screen: "work", en: ["Work", "Big requests, broken into clear steps."], de: ["Arbeiten", "Große Aufträge in klaren Schritten."] },
+  { path: signInPath, icon: "chat", screen: null, en: ["Chat", "Ask, draft and pick up where you left off."], de: ["Chat", "Fragen, entwerfen und dort weitermachen, wo Sie aufgehört haben."] },
+  { path: "/agents", icon: "agents", screen: null, en: ["Agents", "Nothing runs until you give permission."], de: ["Agenten", "Nichts läuft ohne Ihre Erlaubnis."] },
+  { path: "/plugins", icon: "plugins", screen: null, en: ["Plugins", "See which tools your workspace allows."], de: ["Plugins", "Sehen, welche Werkzeuge freigegeben sind."] },
+  { path: "/travel", icon: "travel", screen: null, en: ["Travel", "Trip ideas, neatly organised."], de: ["Reisen", "Reiseideen, übersichtlich geordnet."] },
 ] as const;
 
 // Our own line icons (24px grid, current colour); decorative, so hidden from assistive technology.
@@ -28,34 +29,49 @@ const icons: Record<(typeof features)[number]["icon"], React.ReactNode> = {
   travel: <><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></>,
 };
 
+// Real product screens with synthetic content, never customer data. Each exists in both
+// languages and both system appearances, so the picture matches the page around it.
+const screens = {
+  chat: { width: 2400, height: 1500,
+    en: "The Onesa AI Platform chat with a synthetic question, its answer and the document it came from.",
+    de: "Der Onesa AI Platform Chat mit einer Beispielfrage, der Antwort und dem Dokument, aus dem sie stammt." },
+  knowledge: { width: 1600, height: 1000,
+    en: "The Knowledge page with a search in synthetic documents and the matching passages.",
+    de: "Die Seite Wissen mit einer Suche in Beispieldokumenten und den passenden Stellen." },
+  work: { width: 1600, height: 1000,
+    en: "The Work page with a synthetic task and the tools it may use.",
+    de: "Die Seite Arbeiten mit einer Beispielaufgabe und den erlaubten Werkzeugen." },
+} as const;
+
+function Screen({ name }: { name: keyof typeof screens }) {
+  const { locale } = useLocale();
+  const { width, height } = screens[name];
+  return (
+    <picture className={styles.screen}>
+      <source media="(prefers-color-scheme: dark)" srcSet={`/product/${name}-${locale}-dark.webp`} />
+      <img src={`/product/${name}-${locale}-light.webp`} width={width} height={height} loading="lazy" decoding="async" alt={screens[name][locale]} />
+    </picture>
+  );
+}
+
 export default function ProductOverview() {
-  const { locale, copy } = useLocale();
+  const { locale } = useLocale();
   const german = locale === "de";
   return (
-    <main className={styles.overview}>
-      <header className={styles.header}>
-        <div className={styles.intro}>
-          <h1>Onesa AI Platform</h1>
-          <p>{german ? "Ihre Fragen. Ihr Wissen. Ihr Zug." : "Your questions. Your knowledge. Your move."}</p>
-          <div className={styles.actions}>
-            <a className={styles.primary} href={signInPath}>{copy.signIn}</a>
-            <a href={registrationPath}>{copy.create}</a>
-            <LanguageSelect />
-          </div>
+    <main>
+      <Opening signIn={signInPath} registration={registrationPath} inside="#overview-features" />
+      <section className={styles.overview} aria-labelledby="overview-features">
+        <div className={styles.heading}>
+          <h2 id="overview-features">{german ? "Alles, um größer zu denken" : "Everything you need to think bigger"}</h2>
+          <p>{german ? "Echte Ansichten der Plattform, gefüllt mit Beispieldaten." : "Real screens from the platform, filled with synthetic data."}</p>
         </div>
-        {/* A real product screen with synthetic content, never customer data. */}
-        <img className={styles.screen} src="/product/chat-welcome.jpg" width={1278} height={1116} loading="lazy" decoding="async"
-          alt={german
-            ? "Der Onesa AI Platform Chat, bereit für die erste Frage, mit Vorschlägen zum Start."
-            : "The Onesa AI Platform chat, ready for a first question, with suggested prompts to start from."} />
-      </header>
-      <section aria-labelledby="overview-features">
-        <h2 id="overview-features">{german ? "Alles, um größer zu denken" : "Everything you need to think bigger"}</h2>
+        <Screen name="chat" />
         <ul className={styles.features}>
           {features.map(feature => {
             const [title, line] = feature[locale];
             return (
-              <li key={feature.path} className={styles.feature}>
+              <li key={feature.path} className={feature.screen ? styles.wide : undefined}>
+                {feature.screen && <Screen name={feature.screen} />}
                 <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">{icons[feature.icon]}</svg>
                 <h3>{title}</h3>
                 <p>{line}</p>

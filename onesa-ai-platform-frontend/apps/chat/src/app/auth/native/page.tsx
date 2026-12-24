@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { ApiError, call } from "../../../lib/api";
 import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "../../../components/onesa-sign-in";
+import { AuthShell } from "../../../components/opening";
 import { useText } from "../../../lib/i18n";
 
 const userSchema = z.object({ id: z.string().uuid(), email: z.string().email(), display_name: z.string() });
@@ -64,7 +65,7 @@ export default function NativeConsent() {
     } finally { setBusy(false); }
   }
 
-  return <main className="auth-shell"><section className="auth-card">
+  return <AuthShell>
     <h1>{t("Connect Onesa AI Platform", "Onesa AI Platform verbinden")}</h1>
     {busy && <p role="status">{t("Checking your sign-in request…", "Ihre Anmeldeanfrage wird geprüft…")}</p>}
     {error && <p role="alert">{error}</p>}
@@ -73,9 +74,9 @@ export default function NativeConsent() {
       <p>{t(`Sign in to the ${details.platform === "ios" ? "iPhone or iPad" : "Android"} app as `, `Melden Sie sich in der ${details.platform === "ios" ? "iPhone- oder iPad" : "Android"}-App an als `)}<strong>{details.user.email}</strong>.</p>
       <p>{t("The app can access your own conversations, documents, agent tasks and travel plans. Your existing Onesa permissions still apply.", "Die App kann auf Ihre eigenen Gespräche, Dokumente, Agentenaufgaben und Reisepläne zugreifen. Ihre bestehenden Onesa-Berechtigungen gelten weiter.")}</p>
       <p>{t("Continue only if you started this request in your installed app. You can close this page to cancel.", "Fahren Sie nur fort, wenn Sie diese Anfrage in Ihrer installierten App gestartet haben. Schließen Sie diese Seite, um abzubrechen.")}</p>
-      <button type="button" disabled={busy || attempted || details.status !== "pending"} onClick={() => void approve()}>{t("Approve and return to app", "Freigeben und zur App zurückkehren")}</button>
+      <button type="button" className="send" disabled={busy || attempted || details.status !== "pending"} onClick={() => void approve()}>{t("Approve and return to app", "Freigeben und zur App zurückkehren")}</button>
     </>}
     {returnURL && <p><a href={returnURL}>{t("Return to Onesa AI Platform", "Zurück zu Onesa AI Platform")}</a></p>}
     <p><a href="/">{t("Return to web workspace", "Zurück zum Web-Arbeitsbereich")}</a></p>
-  </section></main>;
+  </AuthShell>;
 }

@@ -110,10 +110,11 @@ export default function FeatureShell({
         </div>
       </header>
       <section lang={contentLang ?? locale}>
-        <p className="eyebrow">{copy.workspace}</p>
-        <h1>{title}</h1>
+        <div className="feature-heading">
+          <h1>{title}</h1>
+          {helpTopic && <DocumentationHelp topic={helpTopic} />}
+        </div>
         <ProductionWorkspaceCue />
-        {helpTopic && <DocumentationHelp topic={helpTopic} />}
         {children}
       </section>
     </main>

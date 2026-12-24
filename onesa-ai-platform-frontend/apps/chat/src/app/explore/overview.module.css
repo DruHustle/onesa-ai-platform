@@ -1,109 +1,113 @@
+/* Below the opening: same left edge, one large screen, then what each part does. */
 .overview {
-  max-width: 75rem;
-  margin-inline: auto;
-  padding: clamp(1.25rem, 4vw, 4rem);
+  padding: clamp(3.5rem, 8vw, 7rem) max(clamp(1.25rem, 5vw, 4.5rem), calc((100% - 84rem) / 2)) clamp(2rem, 4vw, 4rem);
 }
 
-.header {
-  display: grid;
-  gap: 2rem;
-  align-items: center;
-  margin-block-end: 3rem;
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem 3rem;
+  margin-block-end: clamp(1.75rem, 4vw, 3rem);
 }
 
-@media (min-width: 56rem) {
-  .header { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.heading h2 {
+  max-width: 15ch;
+  margin: 0;
+  font-size: clamp(2rem, 1.2rem + 2.8vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.05;
+  text-wrap: balance;
 }
 
-.intro { min-width: 0; }
-
-.intro > p {
-  margin-block: 0 1.5rem;
-  font-size: clamp(1.125rem, 2.5vw, 1.375rem);
+.heading p {
+  max-width: 24rem;
+  margin: 0;
+  color: var(--onesa-muted);
+  font-size: 1.0625rem;
+  line-height: 1.5;
 }
 
-/* The product screen keeps its own colours inside a readable frame in both modes. */
 .screen {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--onesa-divider);
+  border-radius: 1.25rem;
+  background: var(--onesa-canvas);
+  box-shadow: 0 1.5rem 4rem rgb(15 12 42 / 0.14);
+}
+
+.screen img {
   display: block;
   inline-size: 100%;
   block-size: auto;
-  border: 1px solid var(--onesa-divider);
-  border-radius: calc(var(--onesa-radius) * 2);
-  background: #ffffff;
-  box-shadow: 0 18px 48px #10263e1f;
-}
-
-.header h1 {
-  margin-block: 0 0.75rem;
-  font-size: clamp(2rem, 7vw, 3.5rem);
-  line-height: 1.05;
-}
-
-.header p,
-.feature p {
-  color: var(--onesa-muted);
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.25rem;
-}
-
-.actions > a,
-.feature > a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-}
-
-.actions .primary {
-  padding-inline: 1rem;
-  border-radius: var(--onesa-radius);
-  background: var(--onesa-accent);
-  color: var(--onesa-on-accent);
 }
 
 .features {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: 1rem;
-  list-style: none;
-  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: clamp(1rem, 2vw, 1.5rem);
+  margin: clamp(1rem, 2vw, 1.5rem) 0 0;
   padding: 0;
+  list-style: none;
 }
 
-.feature {
+.features li {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 1.25rem;
-  border: 1px solid var(--onesa-border);
-  border-radius: calc(var(--onesa-radius) * 2);
+  padding: 1.5rem;
+  border: 1px solid var(--onesa-divider);
+  border-radius: 1.25rem;
   background: var(--onesa-surface);
 }
 
-.feature h3 {
-  margin-block: 0.75rem 0;
+@media (min-width: 64rem) {
+  .features { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .features .wide { grid-column: span 2; }
 }
 
-.feature p {
-  margin-block: 0.25rem 0.5rem;
+.features h3 {
+  margin: 1rem 0 0;
+  font-size: 1.375rem;
+  line-height: 1.25;
 }
 
-.feature > a {
+.features p {
+  overflow-wrap: anywhere;
+  margin: 0.375rem 0 0.75rem;
+  color: var(--onesa-muted);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.features li > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   margin-block-start: auto;
   color: var(--onesa-accent);
+  font-weight: 550;
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.25em;
+}
+
+/* A screen inside a card meets the card's edges instead of adding a second frame. */
+.features .screen {
+  align-self: stretch;
+  margin: -1.5rem -1.5rem 1.5rem;
+  border-width: 0 0 1px;
+  border-radius: 1.2rem 1.2rem 0 0;
+  box-shadow: none;
 }
 
 .icon {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  padding: 0.5rem;
-  border-radius: var(--onesa-radius);
+  flex: 0 0 auto;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0.6rem;
+  border-radius: 0.875rem;
   background: var(--onesa-info-surface);
   color: var(--onesa-accent);
   fill: none;
@@ -111,4 +115,10 @@
   stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* On phones a whole desktop screen would be too small to read, so each one shows its main part. */
+@media (max-width: 47.99rem) {
+  .screen img { aspect-ratio: 1; object-fit: cover; object-position: 64% 0; }
+  .features .screen img { aspect-ratio: 4 / 3; object-position: 0 0; }
 }

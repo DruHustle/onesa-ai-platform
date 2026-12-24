@@ -31,7 +31,10 @@ export function proxy(request: NextRequest) {
     ? NextResponse.rewrite(new URL("/explore", request.url), { request: { headers } })
     : NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
-  response.headers.set("Cache-Control", "private, no-store");
+  // Pages stay private. The typeface and the public artwork hold no personal data, so a browser
+  // may keep them for a day instead of fetching them again on every page.
+  response.headers.set("Cache-Control", /^\/(fonts|opening|product)\/[\w-]+\.(woff2|webp)$/.test(path)
+    ? "public, max-age=86400" : "private, no-store");
   // Enable only after approved domain/TLS verification; no inherited subdomain policy.
   if (process.env.ONESA_HSTS_ENABLED === "true" && request.nextUrl.protocol === "https:") {
     response.headers.set("Strict-Transport-Security", "max-age=31536000");
