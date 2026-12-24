@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+- Give the AI web and mobile applications a new opening: original Onesa artwork,
+  one headline and sign-in as the first action on every screen size. The product
+  overview shows real screens with synthetic data in English and German. Returning
+  customers wait on a calm screen while their session is checked. Type, spacing,
+  navigation and wording are clearer across the workspace, and the mobile app now
+  follows the device language in English or German. Sign-in, permissions, model
+  behaviour and every status label keep their meaning.
+
 - Reconcile the 2026-12-07 production hotfix: Cloudflare generation asks Gemma 4
   for direct answers without hidden reasoning, and `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT`
   (default 8000, at most 10000) caps this platform's Workers AI generation and
