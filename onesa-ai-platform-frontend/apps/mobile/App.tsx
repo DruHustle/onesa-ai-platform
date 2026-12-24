@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StatusBar, useColorScheme, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StatusBar, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { fetch } from 'expo/fetch';
 import * as WebBrowser from 'expo-web-browser';
@@ -7,32 +7,55 @@ import { clearSession, restoreSession, signIn } from './src/auth';
 import { Client, type Fetch } from './src/client';
 import { ORIGIN, userSchema, type Credential, type User } from './src/protocol';
 import { Agents, Chat, Knowledge, Travel } from './src/screens';
-import { AccountAvatar, Busy, Button, Copy, failure, layout, Notice, palettes, Theme } from './src/ui';
-
+import { AccountAvatar, Busy, Button, Copy, Divider, failure, Heading, layout, Notice, Row, Theme } from './src/ui';
 import { Action, Bar, Composer, Welcome } from './src/chat-ui';
+import BrandLockup from './src/BrandLockup';
+import { DELETE_ACCOUNT, PRIVACY, SECURITY } from './src/links';
+import { t } from './src/locale';
+import Opening, { OpeningButton, OpeningLink } from './src/Opening';
+import { opening, palettes } from './src/palettes';
+import { registerWithOnesa } from './src/registration';
 
 type Tab = 'Chat' | 'Knowledge' | 'Agents' | 'Travel';
+const tabName = (tab: Tab) => ({ Chat: t('Chat', 'Chat'), Knowledge: t('Knowledge', 'Wissen'), Agents: t('Agents', 'Agenten'), Travel: t('Travel', 'Reisen') })[tab];
 
-function Workspace({ client, user, active, logout, initialDraft }: {
-  client: Client; user: User; active: boolean; logout: () => void; initialDraft: string;
+function Workspace({ client, user, active, logout, browse, initialDraft }: {
+  client: Client; user: User; active: boolean; logout: () => void; browse: (url: string) => void; initialDraft: string;
 }) {
   const [tab, setTab] = useState<Tab>('Chat');
   const tools = { Knowledge, Agents, Travel };
-  function menu(close: () => void) {
+  // Android's back button returns to the conversation before it leaves the app.
+  useEffect(() => {
+    if (!active || tab === 'Chat') return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { setTab('Chat'); return true; });
+    return () => back.remove();
+  }, [active, tab]);
+  function menu(close: () => void, conversations?: ReactNode) {
+    const link = (url: string) => () => { close(); browse(url); };
     return <>
-      <View style={layout.row}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingBottom: 4 }}>
         <AccountAvatar name={user.display_name || user.email} />
-        <View style={{ flex: 1 }}><Copy>{user.display_name || user.email}</Copy>
+        <View style={{ flex: 1 }}><Copy strong>{user.display_name || user.email}</Copy>
           {!!user.display_name && <Copy muted small>{user.email}</Copy>}</View>
       </View>
-      {(['Chat', 'Knowledge', 'Agents', 'Travel'] as const).map(name =>
-        <Button key={name} secondary selected={tab === name} disabled={!active}
-          onPress={() => { close(); setTab(name); }}>{name}</Button>)}
-      <Button secondary disabled={!active} onPress={() => {
-        close();
-        Alert.alert('Sign out of this app?', 'Unsaved drafts will be removed from this device. Your other Onesa sessions will remain signed in.',
-          [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: logout }]);
-      }}>Sign out</Button>
+      <View style={{ gap: 2 }}>
+        {(['Chat', 'Knowledge', 'Agents', 'Travel'] as const).map(name =>
+          <Row key={name} selected={tab === name} disabled={!active}
+            onPress={() => { close(); setTab(name); }}>{tabName(name)}</Row>)}
+      </View>
+      {conversations}
+      <Divider />
+      <View style={{ gap: 2 }}>
+        <Row link onPress={link(SECURITY)}>{t('Account and security', 'Konto und Sicherheit')}</Row>
+        <Row link onPress={link(ORIGIN)}>{t('Open web workspace', 'Web-Arbeitsbereich öffnen')}</Row>
+        <Row link onPress={link(PRIVACY)}>{t('Privacy', 'Datenschutz')}</Row>
+        <Row link onPress={link(DELETE_ACCOUNT)}>{t('Delete account', 'Konto löschen')}</Row>
+        <Row danger disabled={!active} onPress={() => {
+          close();
+          Alert.alert(t('Sign out of this app?', 'Von dieser App abmelden?'), t('Unsaved drafts will be removed from this device. Your other Onesa sessions will remain signed in.', 'Nicht gespeicherte Entwürfe werden von diesem Gerät entfernt. Ihre anderen Onesa-Sitzungen bleiben angemeldet.'),
+            [{ text: t('Cancel', 'Abbrechen'), style: 'cancel' }, { text: t('Sign out', 'Abmelden'), style: 'destructive', onPress: logout }]);
+        }}>{t('Sign out', 'Abmelden')}</Row>
+      </View>
     </>;
   }
   return <View style={layout.page}>
@@ -40,8 +63,8 @@ function Workspace({ client, user, active, logout, initialDraft }: {
       accessibilityElementsHidden={tab !== 'Chat'} importantForAccessibility={tab === 'Chat' ? 'auto' : 'no-hide-descendants'}>
       <Chat client={client} active={active && tab === 'Chat'} menu={menu} initialDraft={initialDraft} />
     </View>
-    {tab !== 'Chat' && <Bar title={tab} menu={menu} visible={active}>
-      <Action label="Return to chat" onPress={() => setTab('Chat')}>Chat</Action>
+    {tab !== 'Chat' && <Bar title={tabName(tab)} menu={menu} visible={active}>
+      <Action label={t('Return to chat', 'Zurück zum Chat')} onPress={() => setTab('Chat')}>Chat</Action>
     </Bar>}
     {(['Knowledge', 'Agents', 'Travel'] as const).map(name => {
       const Tool = tools[name];
@@ -58,54 +81,103 @@ function Application() {
   const dark = useColorScheme() === 'dark', color = dark ? palettes.dark : palettes.light;
   const [credential, setCredential] = useState<Credential | null>(null), [owner, setOwner] = useState<User | null>(null), [busy, setBusy] = useState(true), [error, setError] = useState('');
   const [guestDraft, setGuestDraft] = useState('');
+  // starting: the saved session is still being checked. drafting: writing before signing in.
+  const [starting, setStarting] = useState(true), [drafting, setDrafting] = useState(false);
   const locked = useRef(false), client = useRef<Client | null>(null), mounted = useRef(true);
   if (!client.current) client.current = new Client(fetch as Fetch, () => {
     client.current?.setCredential(null); setCredential(null);
-    void clearSession().catch(() => setError('Device session storage could not be cleared. Close the app and try again.'));
+    void clearSession().catch(() => setError(t('Device session storage could not be cleared. Close the app and try again.', 'Der Sitzungsspeicher auf dem Gerät konnte nicht geleert werden. Schließen Sie die App und versuchen Sie es erneut.')));
   });
   const api = client.current;
   useEffect(() => { mounted.current = true; void (async () => {
-    try { const saved = await restoreSession(); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error('The stored account did not match the service. Sign in again.'); if (mounted.current) { setOwner(user); setCredential(saved); } } }
+    try { const saved = await restoreSession(); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error(t('The stored account did not match the service. Sign in again.', 'Das gespeicherte Konto passt nicht zum Dienst. Bitte melden Sie sich erneut an.')); if (mounted.current) { setOwner(user); setCredential(saved); } } }
     catch (e) { api.setCredential(null); await clearSession().catch(() => {}); if (mounted.current) setError(failure(e)); }
-    finally { if (mounted.current) setBusy(false); }
+    finally { if (mounted.current) { setBusy(false); setStarting(false); } }
   })(); return () => { mounted.current = false; api.setCredential(null); }; }, [api]);
   // The newly mounted workspace has copied the draft. Never carry it into a later account.
-  useEffect(() => { if (credential) setGuestDraft(''); }, [credential]);
+  useEffect(() => { if (credential) { setGuestDraft(''); setDrafting(false); } }, [credential]);
+  const composing = drafting && !owner && !credential;
+  useEffect(() => {
+    if (!composing) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { setDrafting(false); return true; });
+    return () => back.remove();
+  }, [composing]);
   async function connect() {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
-    try { const saved = await signIn(api); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error('The signed-in account could not be verified.'); setOwner(user); setCredential(saved); } }
+    try { const saved = await signIn(api); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error(t('The signed-in account could not be verified.', 'Das angemeldete Konto konnte nicht bestätigt werden.')); setOwner(user); setCredential(saved); } }
     catch (e) { api.setCredential(null); setCredential(null); await clearSession().catch(() => {}); setError(failure(e)); }
     finally { locked.current = false; if (mounted.current) setBusy(false); }
   }
   async function disconnect() {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
     try { await api.request('/auth/native/logout', 'POST'); }
-    catch { setError('The app is locked. The service could not confirm revocation; use account session controls before returning a lost device.'); }
-    finally { api.setCredential(null); setCredential(null); setOwner(null); await clearSession().catch(() => setError('Device session storage could not be cleared. Close the app and try again.')); locked.current = false; setBusy(false); }
+    catch { setError(t('The app is locked. The service could not confirm revocation; use account session controls before returning a lost device.', 'Die App ist gesperrt. Der Dienst konnte den Widerruf nicht bestätigen. Beenden Sie die Sitzung in Ihren Kontoeinstellungen, bevor Sie das Gerät weitergeben.')); }
+    finally { api.setCredential(null); setCredential(null); setOwner(null); await clearSession().catch(() => setError(t('Device session storage could not be cleared. Close the app and try again.', 'Der Sitzungsspeicher auf dem Gerät konnte nicht geleert werden. Schließen Sie die App und versuchen Sie es erneut.'))); locked.current = false; setBusy(false); }
   }
+  async function register(audience: 'user' | 'admin') {
+    if (locked.current) return; locked.current = true; setBusy(true); setError('');
+    let registered = false;
+    try { registered = await registerWithOnesa(WebBrowser.openAuthSessionAsync, Platform.OS, audience); }
+    catch (e) { setError(failure(e)); }
+    finally { locked.current = false; if (mounted.current) setBusy(false); }
+    if (registered && mounted.current) await connect();
+  }
+  function browse(url: string) {
+    void WebBrowser.openBrowserAsync(url).catch(() => setError(t('The browser could not be opened.', 'Der Browser konnte nicht geöffnet werden.')));
+  }
+  if (starting) return <View style={[layout.page, { backgroundColor: opening.ink, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 22 }]}>
+    <StatusBar barStyle="light-content" />
+    <BrandLockup color={opening.text} soft={opening.accent} size={34} />
+    <ActivityIndicator color={opening.accent} />
+    <Text accessibilityLiveRegion="polite" style={[layout.text, { color: opening.soft, textAlign: 'center' }]}>{t('Checking your session…', 'Ihre Sitzung wird geprüft…')}</Text>
+  </View>;
+  if (!credential && !owner && !composing) return <Opening art={require('./assets/opening.jpg')} theme={opening}
+    lockup={<BrandLockup color={opening.text} soft={opening.accent} size={30} />}
+    title={t('Bring your biggest questions.', 'Her mit den großen Fragen.')}
+    lead={t('Think, write and plan in one private workspace.', 'Denken, schreiben und planen: in einem geschützten Arbeitsbereich.')}
+    note={t('AI can make mistakes. Check important information.', 'KI kann Fehler machen. Prüfen Sie wichtige Informationen.')}
+    links={<>
+      <OpeningLink role="button" theme={opening} disabled={busy} onPress={() => { setError(''); setDrafting(true); }}>{t('Write a question first', 'Zuerst eine Frage schreiben')}</OpeningLink>
+      <OpeningLink theme={opening} disabled={busy} onPress={() => void register('admin')}>{t('Request administrator access', 'Administratorzugang beantragen')}</OpeningLink>
+      <OpeningLink theme={opening} onPress={() => browse(SECURITY)}>{t('Recover account', 'Konto wiederherstellen')}</OpeningLink>
+      <OpeningLink theme={opening} onPress={() => browse(DELETE_ACCOUNT)}>{t('Delete account', 'Konto löschen')}</OpeningLink>
+      <OpeningLink theme={opening} onPress={() => browse(ORIGIN)}>{t('Open web workspace', 'Web-Arbeitsbereich öffnen')}</OpeningLink>
+      <OpeningLink theme={opening} onPress={() => browse(PRIVACY)}>{t('Privacy', 'Datenschutz')}</OpeningLink>
+    </>}>
+    {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[layout.text, { color: opening.text }]}>{error}</Text>}
+    <OpeningButton theme={opening} disabled={busy} busy={busy} onPress={() => void connect()}>{busy ? t('Contacting Onesa…', 'Verbindung zu Onesa…') : t('Sign in with Onesa', 'Mit Onesa anmelden')}</OpeningButton>
+    <OpeningButton theme={opening} kind="secondary" disabled={busy} onPress={() => void register('user')}>{t('Create an Onesa account', 'Onesa-Konto erstellen')}</OpeningButton>
+  </Opening>;
   return <Theme.Provider value={color}><SafeAreaView style={[layout.page, { backgroundColor: color.background }]}><StatusBar barStyle={dark ? 'light-content' : 'dark-content'} /><KeyboardAvoidingView style={layout.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={{ flex: 1, width: '100%', maxWidth: 820, alignSelf: 'center' }}>
       {!credential && <>
-        <Bar title="Onesa AI" menu={close => <>
-          <Button disabled={busy} onPress={() => { close(); void connect(); }}>Continue with Onesa</Button>
-          <Button secondary onPress={() => { close(); void WebBrowser.openBrowserAsync(ORIGIN); }}>Open web workspace</Button>
-        </>}>
-          <Action label="Sign in with Onesa" disabled={busy} onPress={() => void connect()}>Sign in</Action>
+        <Bar menu={close => <View style={{ gap: 2 }}>
+          <Row disabled={busy} onPress={() => { close(); void connect(); }}>{t('Sign in with Onesa', 'Mit Onesa anmelden')}</Row>
+          {!owner && <Row disabled={busy} onPress={() => { close(); setDrafting(false); }}>{t('Back to the start', 'Zurück zum Start')}</Row>}
+          <Row link onPress={() => { close(); browse(ORIGIN); }}>{t('Open web workspace', 'Web-Arbeitsbereich öffnen')}</Row>
+          <Row link onPress={() => { close(); browse(SECURITY); }}>{t('Recover account', 'Konto wiederherstellen')}</Row>
+          <Row link onPress={() => { close(); browse(DELETE_ACCOUNT); }}>{t('Delete account', 'Konto löschen')}</Row>
+          <Row link onPress={() => { close(); browse(PRIVACY); }}>{t('Privacy', 'Datenschutz')}</Row>
+        </View>}>
+          <Action label={t('Sign in with Onesa', 'Mit Onesa anmelden')} disabled={busy} onPress={() => void connect()}>{t('Sign in', 'Anmelden')}</Action>
         </Bar>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, justifyContent: 'center', gap: 10 }}>
-          {busy ? <Busy label="Checking your session…" /> : owner
-            ? <Button onPress={() => void connect()}>Sign in to resume</Button> : <Welcome />}
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: 18, justifyContent: 'center', gap: 16 }}>
+          {owner ? <>
+            <View style={{ gap: 6 }}><Heading>{t('Pick up where you left off.', 'Machen Sie dort weiter, wo Sie aufgehört haben.')}</Heading>
+              <Copy muted>{t('Your session has ended. Sign in again to continue.', 'Ihre Sitzung ist beendet. Melden Sie sich erneut an, um fortzufahren.')}</Copy></View>
+            <Button disabled={busy} busy={busy} onPress={() => void connect()}>{busy ? t('Contacting Onesa…', 'Verbindung zu Onesa…') : t('Sign in to resume', 'Anmelden und fortsetzen')}</Button>
+          </> : busy ? <Busy label={t('Contacting Onesa…', 'Verbindung zu Onesa…')} /> : <Welcome choose={setGuestDraft} />}
           <Notice message={error} error />
         </ScrollView>
         {!owner && !busy && <>
-          {!!guestDraft.trim() && <View style={{ alignItems: 'center' }}><Copy muted small>Sign in to continue. Your draft stays here.</Copy></View>}
+          {!!guestDraft.trim() && <View style={{ alignItems: 'center', paddingHorizontal: 18 }}><Copy muted small>{t('Sign in to continue. Your draft stays here.', 'Melden Sie sich an, um fortzufahren. Ihr Entwurf bleibt erhalten.')}</Copy></View>}
           <Composer guest value={guestDraft} change={setGuestDraft} submit={() => void connect()} disabled={busy} />
         </>}
       </>}
       {owner && <View style={{ flex: 1, display: credential ? 'flex' : 'none' }} accessibilityElementsHidden={!credential}
         importantForAccessibility={credential ? 'auto' : 'no-hide-descendants'}>
         <Workspace key={owner.id} client={api} user={owner} active={!!credential && !busy}
-          initialDraft={guestDraft} logout={() => void disconnect()} />
+          initialDraft={guestDraft} browse={browse} logout={() => void disconnect()} />
       </View>}
     </View>
   </KeyboardAvoidingView></SafeAreaView></Theme.Provider>;
