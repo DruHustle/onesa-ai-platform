@@ -14,6 +14,11 @@
   follows the device language in English or German. Sign-in, permissions, model
   behaviour and every status label keep their meaning.
 
+- Read uploaded PDF documents with pypdf 7.4.2, which bounds the memory a crafted
+  character map can use (CVE-2026-150312). The PDF worker loads the complete parser
+  before it gives up file access. File size, page, text, time and memory limits and
+  the refusal of encrypted or damaged files are unchanged.
+
 - Reconcile the 2026-12-07 production hotfix: Cloudflare generation asks Gemma 4
   for direct answers without hidden reasoning, and `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT`
   (default 8000, at most 10000) caps this platform's Workers AI generation and

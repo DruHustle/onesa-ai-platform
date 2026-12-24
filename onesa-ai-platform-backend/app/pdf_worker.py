@@ -10,6 +10,23 @@ import sys
 from pathlib import Path
 
 
+def preload() -> None:
+    """Load the codecs and the whole parser before additional file opens are denied.
+
+    pypdf imports its filters, predictors and inline-image reader on first use, which
+    the restrictions would turn into a rejected document.
+    """
+    import pypdf
+
+    names = ["encodings." + codec.name for codec in pkgutil.iter_modules(encodings.__path__)]
+    names += [module.name for module in pkgutil.walk_packages(pypdf.__path__, "pypdf.")]
+    for name in names:
+        try:
+            importlib.import_module(name)
+        except ImportError:
+            pass  # Windows-only codecs and the parser's uninstalled optional crypto provider.
+
+
 def main() -> None:
     resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
@@ -22,12 +39,7 @@ def main() -> None:
     data = sys.stdin.buffer.read(5 * 1024 * 1024 + 1)
     if len(data) > 5 * 1024 * 1024 or not data.startswith(b"%PDF-"):
         raise ValueError("Invalid input")
-    # Preload supported codecs before denying additional file opens.
-    for codec in pkgutil.iter_modules(encodings.__path__):
-        try:
-            importlib.import_module("encodings." + codec.name)
-        except ImportError:
-            pass  # Windows-only codecs are unavailable on the supported Linux/macOS path.
+    preload()
     # Isolated -I execution excludes the app directory: load the trusted sibling by file.
     spec = importlib.util.spec_from_file_location(
         "pdf_restrictions", Path(__file__).with_name("pdf_restrictions.py")
