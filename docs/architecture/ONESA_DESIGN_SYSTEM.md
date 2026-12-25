@@ -30,7 +30,7 @@ Text alternative: a reviewed Company-owned CSS artifact is deliberately copied a
 
 ## Tokens and product identities
 
-Use `--onesa-font-body` (Arial, Helvetica, sans-serif) and `--onesa-font-code` (system monospace). Existing installed system fonts avoid a new licensed font dependency. The spacing scale is 4, 8, 12, 16, 24 and 32 CSS pixels at the standard root size; controls have a 44-pixel minimum target and a 6-pixel foundation radius. Density may vary by task. Focus is a visible 3-pixel outline with a 4-pixel offset.
+Use `--onesa-font-body` (Arial, Helvetica, sans-serif) and `--onesa-font-code` (system monospace). Existing installed system fonts avoid a new licensed font dependency. The AI web application sets `--onesa-font-body` to Onest in its own stylesheet, self-hosted from `apps/chat/public/fonts` under the SIL Open Font License kept beside the files, with the same system fonts as fallback. The artwork in `apps/chat/public/opening` is an original render made by Onesa: a decorative illustration, not a photograph. The screens in `apps/chat/public/product` show the real interface with synthetic content. The spacing scale is 4, 8, 12, 16, 24 and 32 CSS pixels at the standard root size; controls have a 44-pixel minimum target and a 6-pixel foundation radius. Density may vary by task. Focus is a visible 3-pixel outline with a 4-pixel offset.
 
 | Role | Canonical variables | Consumer mapping |
 | --- | --- | --- |

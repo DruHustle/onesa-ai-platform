@@ -78,6 +78,85 @@ test('GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff: CSS selecto
   '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h10v10H0z" style="fill:red"/><path d="M0 0h5v5H0z" class="other"/></svg>');
 });
 
+test('GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, GHSA-qx47-vpjg-465w, GHSA-f3vc-4w2g-4762, GHSA-5pwf-qwq7-cwxj: every DOM consumer uses the fixed domutils',()=>{
+ const lock=JSON.parse(fs.readFileSync(path.join(root,'onesa-ai-platform-frontend/apps/docs/package-lock.json'),'utf8'));
+ const copies=Object.entries(lock.packages).filter(([key])=>/(^|\/)node_modules\/domutils(-fixed)?$/.test(key)).map(([key,entry])=>[key,entry.name,entry.version]);
+ assert.deepEqual(copies,[['node_modules/domutils','@onesa/domutils-node-checks','1.0.0'],['node_modules/domutils-fixed','domutils','4.1.2']]);
+ const entry=docsRequire.resolve('domutils');
+ for(const [file,digest] of Object.entries(manifest['domutils-node-checks'].shipped_files))assert.equal(hash(fs.readFileSync(path.join(path.dirname(entry),file))),digest);
+ const renderkid=createRequire(docsRequire.resolve('renderkid'));
+ for(const [parent,resolver] of [['css-select',docsRequire],['htmlparser2',docsRequire],['cheerio',docsRequire],['cheerio-select',docsRequire],['css-select',renderkid],['htmlparser2',renderkid]]){
+  assert.equal(createRequire(resolver.resolve(parent)).resolve('domutils'),entry,parent);
+ }
+ const DomUtils=docsRequire('domutils');
+ const {parseDocument}=docsRequire('htmlparser2');
+ // 3.2.2 needed quadratic or worse time on this chain, or overflowed the call stack.
+ const depth=20_000;
+ const deep=parseDocument('<i>'.repeat(depth)+'end');
+ const nodes=DomUtils.findAll(()=>true,[deep]);
+ assert.equal(nodes.length,depth);
+ const started=performance.now();
+ assert.deepEqual(DomUtils.removeSubsets([...nodes]),[nodes[0]]);
+ assert.equal(DomUtils.textContent(deep),'end');
+ assert.equal(DomUtils.getText(nodes[0]),'end');
+ assert.equal(DomUtils.findOne(node=>node===nodes.at(-1),[deep]),nodes.at(-1));
+ assert.equal(DomUtils.existsOne(node=>node.name==='b',[deep]),false);
+ assert.ok(performance.now()-started<5_000);
+ // Items nested in items no longer multiply the media they share.
+ const items='<item>'.repeat(200)+'<media:content url="https://synthetic.invalid/a.png"/>'+'</item>'.repeat(200);
+ const feed=DomUtils.getFeed(parseDocument('<rss><channel>'+items+'</channel></rss>',{xmlMode:true}).children);
+ assert.equal(feed.items.reduce((count,item)=>count+item.media.length,0),1);
+});
+
+test('the fixed domutils preserves blog feeds, selectors, build errors and SVG structure',()=>{
+ const {load}=docsRequire('cheerio');
+ // The same reads and rewrites as the Docusaurus blog feed.
+ const $=load('<html><body><div id="post"><h1>Über &amp; mehr</h1><p><a href="/a">a</a><a>b</a></p><img src="/i.png"></div><a href="/c">c</a></body></html>');
+ $('div#post a, div#post img').each((_,element)=>{
+  if(element.attribs.href)element.attribs.href='https://synthetic.invalid'+element.attribs.href;
+  if(element.attribs.src)element.attribs.src='https://synthetic.invalid'+element.attribs.src;
+ });
+ assert.equal($('#post').html(),'<h1>Über &amp; mehr</h1><p><a href="https://synthetic.invalid/a">a</a><a>b</a></p><img src="https://synthetic.invalid/i.png">');
+ const list=load('<ul><li class="a">1</li><li>2</li><li><b>3</b></li><li>4</li></ul>');
+ const text=selector=>list(selector).map((_,element)=>list(element).text()).get();
+ // Positional filters run in cheerio-select, which reads the node checks from domutils.
+ assert.deepEqual(text('li:eq(1)'),['2']);
+ assert.deepEqual(text('li:first, li:last'),['1','4']);
+ assert.deepEqual(text('li:gt(0):not(:has(b))'),['2','4']);
+ assert.deepEqual(text('li.a ~ li:even'),['2','4']);
+ assert.deepEqual(text('li:contains("3") + li'),['4']);
+ assert.equal(list('li').filter(':odd').length,2);
+ list('li.a').remove();
+ assert.equal(list('ul').html(),'<li>2</li><li><b>3</b></li><li>4</li>');
+ const PrettyError=docsRequire('pretty-error');
+ const rendered=new PrettyError().withoutColors().render(new Error('synthetic build failure'));
+ assert.match(rendered,/Error: synthetic build failure/);
+ const svg='<svg xmlns="http://www.w3.org/2000/svg"><style>g>.owned:first-child{fill:red}</style>'+
+  '<g><circle class="owned" r="4"/><circle class="owned" r="2"/></g></svg>';
+ const optimized=docsRequire('svgo').optimize(svg,{plugins:[{name:'inlineStyles',params:{onlyMatchedOnce:false,usePseudos:['first-child']}}]}).data;
+ assert.equal((optimized.match(/fill:red/g)||[]).length,1);
+});
+
+test('GHSA-wp8c-jm64-5g84: parse5 8 accepts consecutive low surrogates and keeps embedded HTML',async()=>{
+ const lock=JSON.parse(fs.readFileSync(path.join(root,'onesa-ai-platform-frontend/apps/docs/package-lock.json'),'utf8'));
+ assert.deepEqual(Object.entries(lock.packages).filter(([key])=>/(^|\/)node_modules\/parse5$/.test(key)).map(([,entry])=>entry.version),['8.1.1']);
+ const parse5=docsRequire('parse5');
+ // 7.3.0 combined two low surrogates into a code point beyond Unicode and threw a RangeError.
+ for(const unit of ['\udc00','\ud800','\ud83d\udc00']){
+  assert.ok(parse5.serialize(parse5.parse('<p>'+unit.repeat(1_000))).length>=1_000);
+  assert.doesNotThrow(()=>parse5.parseFragment('<p title="'+unit.repeat(3)+'">'+unit.repeat(3)));
+ }
+ // The real Markdown path: raw HTML inside a page, repaired by the parser.
+ const {raw}=docsRequire('hast-util-raw');
+ const tree=raw({type:'root',children:[{type:'raw',value:'<details><summary>Ü &amp; 🙂</summary><p>one<p>two</details>'}]});
+ const details=tree.children[0];
+ assert.equal(details.tagName,'details');
+ assert.deepEqual(details.children.map(child=>child.tagName),['summary','p','p']);
+ assert.equal(details.children[0].children[0].value,'Ü & 🙂');
+ const {load}=docsRequire('cheerio');
+ assert.equal(load('<table><tr><td>1</table><p>after')('body').html(),'<table><tbody><tr><td>1</td></tr></tbody></table><p>after</p>');
+});
+
 test('GHSA-6pq8-jhm2-2vcw: comma arrays tolerate non-callable own toString values',()=>{
  const qs=docsRequire('qs');
  for(const options of [{arrayFormat:'comma'},{arrayFormat:'comma',encodeValuesOnly:true}]){

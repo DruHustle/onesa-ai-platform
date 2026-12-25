@@ -288,7 +288,9 @@ infra/oracle/vercel-tools` and `npm ci --ignore-scripts --prefix
 infra/oracle/npm-runtime`, then `node --test
 scripts/release/oracle_dependency_security.test.cjs`. It checks the real NFT,
 TypeScript/config, npm workspace and packlist consumers and asserts that both
-promise and streaming glob calls stop filesystem reads after cancellation.
+promise and streaming glob calls stop filesystem reads after cancellation. It also
+runs hostile context keys against the installed promzard, whose reviewed source
+patch is recorded in `infra/oracle/security-patches`.
 Adversarial matching runs in a worker with memory/time bounds so a regression
 fails the suite without exhausting the runner. CI retains low-severity audits,
 the actual owner-image build and its separate offline provider protocol tests.

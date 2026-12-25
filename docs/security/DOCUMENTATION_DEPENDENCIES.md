@@ -1,5 +1,35 @@
 # Documentation dependency security and compatibility
 
+## 24 December 2026 DOM, parser and release-tool updates
+
+The Docs audit reported new advisories in packages the site already used. No
+threshold changed and no finding is excluded. The lock now selects:
+
+| Package | Before | Now | Reason |
+| --- | --- | --- | --- |
+| domutils | 2.8.0 and 3.2.2 | 4.1.2 | [GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and four related advisories |
+| parse5 | 7.3.0 | 8.1.1 | [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84) |
+| hast-util-raw | 9.1.0 | 9.2.2 | first line that accepts parse5 8 |
+| axios | 1.20.0 | 1.22.0 | [GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r) and [GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc) |
+| es-toolkit | 1.52.0 | 1.54.0 | [GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877) |
+| postcss-selector-parser | 7.1.6 | 7.2.1 | [GHSA-67xj-gfww-g738](https://github.com/advisories/GHSA-67xj-gfww-g738) |
+| semver | 6.3.1 and 7.8.5 | 6.3.2 and 7.8.6 | [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) |
+
+css-select, cheerio, cheerio-select, svgo, htmlparser2, renderkid and the
+Docusaurus packages were listed only because they depend on domutils. domutils has
+no fixed 2.x or 3.x release, and cheerio-select has no release for domutils 4. The
+installed consumers use functions that domutils 4 keeps unchanged, plus `isTag`,
+which version 4 no longer forwards from domhandler. The private adapter
+`@onesa/domutils-node-checks` 1.0.0 therefore exports the unmodified upstream
+`domutils@4.1.2` together with six upstream domhandler checks. The real package name
+and version stay in the lock, so npm audit still evaluates them.
+
+parse5 8 is ESM-only. Node 24 loads it for cheerio and its tree adapter, as it
+already does for css-what 8. The installed-package tests cover consecutive low
+surrogates, deep and wide documents and nested feed items. They also compare blog
+feed rewriting, positional selectors, build-error output, SVG optimization and raw
+HTML in Markdown with results recorded on the previous packages.
+
 ## 7 December 2026 matcher update
 
 [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) affects
