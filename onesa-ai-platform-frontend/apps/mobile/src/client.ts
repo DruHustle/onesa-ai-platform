@@ -7,6 +7,8 @@ export class ApiError extends Error {
   readonly code: string;
   constructor(status: number, message: string, code = '') { super(message); this.status = status; this.code = code; }
 }
+/** No connection, or the service is busy or down: nothing is known about the sign-in itself. */
+export const unavailable = (reason: unknown) => reason instanceof ApiError && (!reason.status || reason.status === 429 || reason.status >= 500);
 const guestCodes = ['guest_limit', 'guest_allowance', 'model_budget', 'model_capacity', 'guest_rejected', 'not_found'];
 async function guestCode(response: Response): Promise<string> {
   try {
@@ -88,7 +90,7 @@ export class Client {
         pull: async stream => {
           if (completed) return;
           try {
-            const part = await reader.read().catch(() => { throw new Error('Response interrupted. You can retry.'); });
+            const part = await reader.read().catch(() => { throw new ApiError(0, 'Response interrupted. You can retry.'); });
             if (completed) return;
             if (generation !== this.generation || controller.signal.aborted) throw new Error('Account changed; response discarded.');
             if (part.done) { finish(); stream.close(); return; }

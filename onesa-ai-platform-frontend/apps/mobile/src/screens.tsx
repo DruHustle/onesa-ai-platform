@@ -10,12 +10,12 @@ import { amount, days, fileType, runStatus, runStep, searchMethod, toolName } fr
 import { agentRunsSchema, conversationListSchema, conversationSchema, detailSchema, documentsSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, messageText, modelsSchema, searchSchema, toolsSchema, tripSchema, tripsSchema, type Conversation, type Detail, type Model } from './protocol.ts';
 import { ChatActivity, LatestRead, nearLatest } from './screen-state.ts';
 import { Busy, Button, Copy, Divider, failure, Field, Heading, Intro, layout, Notice, Panel, Row, Toggle } from './ui';
-import { Action, Bar, Composer, Message, Welcome } from './chat-ui';
+import { Action, Bar, Composer, Message, Welcome, type CloseMenu } from './chat-ui';
 
 type ScreenProps = { client: Client; active: boolean };
 
 export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
-  menu: (close: () => void, conversations?: ReactNode) => ReactNode; initialDraft: string;
+  menu: (close: CloseMenu, conversations?: ReactNode) => ReactNode; initialDraft: string;
 }) {
   const thread = useRef<ComponentRef<typeof ScrollView>>(null);
   const follow = useRef(true);

@@ -4,13 +4,13 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { fetch } from 'expo/fetch';
 import * as WebBrowser from 'expo-web-browser';
 import { clearSession, restoreSession, sessionEnded, signIn } from './src/auth';
-import { ApiError, Client, type Fetch } from './src/client';
+import { ApiError, Client, unavailable, type Fetch } from './src/client';
 import { usedUp, type GuestFailure, type Turn } from '../../packages/api-client/guest-chat';
 import { GuestChat } from './src/guest';
 import { guestSchema, ORIGIN, userSchema, type Credential, type User } from './src/protocol';
 import { Agents, Chat, Knowledge, Travel } from './src/screens';
 import { AccountAvatar, Busy, Button, Copy, Divider, failure, Heading, layout, Notice, Row, Theme } from './src/ui';
-import { Action, Bar, Composer, Welcome } from './src/chat-ui';
+import { Action, Bar, Composer, Welcome, type CloseMenu } from './src/chat-ui';
 import BrandLockup from './src/BrandLockup';
 import { DELETE_ACCOUNT, PRIVACY, SECURITY } from './src/links';
 import { t } from './src/locale';
@@ -32,8 +32,8 @@ function Workspace({ client, user, active, logout, browse, initialDraft }: {
     const back = BackHandler.addEventListener('hardwareBackPress', () => { setTab('Chat'); return true; });
     return () => back.remove();
   }, [active, tab]);
-  function menu(close: () => void, conversations?: ReactNode) {
-    const link = (url: string) => () => { close(); browse(url); };
+  function menu(close: CloseMenu, conversations?: ReactNode) {
+    const link = (url: string) => () => close(() => browse(url));
     return <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingBottom: 4 }}>
         <AccountAvatar name={user.display_name || user.email} />
@@ -100,8 +100,7 @@ function Application() {
     catch (e) {
       api.setCredential(null);
       // Without a connection, or while the service is unavailable, the saved sign-in stays for the next start.
-      const unavailable = e instanceof ApiError && (!e.status || e.status === 429 || e.status >= 500);
-      if (!unavailable) await clearSession().catch(() => {});
+      if (!unavailable(e)) await clearSession().catch(() => {});
       if (mounted.current) setError(failure(e));
       await offerGuestChat();
     }
@@ -139,7 +138,7 @@ function Application() {
   async function connect() {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
     try { const saved = await signIn(api); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error(t('The signed-in account could not be verified.', 'Das angemeldete Konto konnte nicht bestätigt werden.')); setOwner(user); setCredential(saved); } }
-    catch (e) { api.setCredential(null); setCredential(null); await clearSession().catch(() => {}); setError(failure(e)); }
+    catch (e) { api.setCredential(null); setCredential(null); if (!unavailable(e)) await clearSession().catch(() => {}); setError(failure(e)); }
     finally { locked.current = false; if (mounted.current) setBusy(false); }
   }
   async function disconnect() {
@@ -183,17 +182,17 @@ function Application() {
     <OpeningButton theme={opening} disabled={busy} busy={busy} onPress={() => void connect()}>{busy ? t('Contacting Onesa…', 'Verbindung zu Onesa…') : t('Sign in with Onesa', 'Mit Onesa anmelden')}</OpeningButton>
     <OpeningButton theme={opening} kind="secondary" disabled={busy} onPress={() => void register('user')}>{t('Create an Onesa account', 'Onesa-Konto erstellen')}</OpeningButton>
   </Opening>;
-  return <Theme.Provider value={color}><SafeAreaView style={[layout.page, { backgroundColor: color.background }]}><StatusBar barStyle={dark ? 'light-content' : 'dark-content'} /><KeyboardAvoidingView style={layout.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <Theme.Provider value={color}><SafeAreaView style={[layout.page, { backgroundColor: color.background }]}><StatusBar barStyle={dark ? 'light-content' : 'dark-content'} /><KeyboardAvoidingView style={layout.page} behavior="padding">
     <View style={{ flex: 1, width: '100%', maxWidth: 820, alignSelf: 'center' }}>
       {!credential && <>
         <Bar menu={close => <View style={{ gap: 2 }}>
-          <Row disabled={busy} onPress={() => { close(); void connect(); }}>{t('Sign in with Onesa', 'Mit Onesa anmelden')}</Row>
-          {!owner && guest && <Row disabled={busy} onPress={() => { close(); void register('user'); }}>{t('Create an Onesa account', 'Onesa-Konto erstellen')}</Row>}
+          <Row disabled={busy} onPress={() => close(() => void connect())}>{t('Sign in with Onesa', 'Mit Onesa anmelden')}</Row>
+          {!owner && guest && <Row disabled={busy} onPress={() => close(() => void register('user'))}>{t('Create an Onesa account', 'Onesa-Konto erstellen')}</Row>}
           {!owner && <Row disabled={busy} onPress={() => { close(); setDrafting(false); }}>{guest ? t('More ways to sign in', 'Weitere Anmeldewege') : t('Back to the start', 'Zurück zum Start')}</Row>}
-          <Row link onPress={() => { close(); browse(ORIGIN); }}>{t('Open web workspace', 'Web-Arbeitsbereich öffnen')}</Row>
-          <Row link onPress={() => { close(); browse(SECURITY); }}>{t('Recover account', 'Konto wiederherstellen')}</Row>
-          <Row link onPress={() => { close(); browse(DELETE_ACCOUNT); }}>{t('Delete account', 'Konto löschen')}</Row>
-          <Row link onPress={() => { close(); browse(PRIVACY); }}>{t('Privacy', 'Datenschutz')}</Row>
+          <Row link onPress={() => close(() => browse(ORIGIN))}>{t('Open web workspace', 'Web-Arbeitsbereich öffnen')}</Row>
+          <Row link onPress={() => close(() => browse(SECURITY))}>{t('Recover account', 'Konto wiederherstellen')}</Row>
+          <Row link onPress={() => close(() => browse(DELETE_ACCOUNT))}>{t('Delete account', 'Konto löschen')}</Row>
+          <Row link onPress={() => close(() => browse(PRIVACY))}>{t('Privacy', 'Datenschutz')}</Row>
         </View>}>
           {!owner && !!guestTurns.length && <Action label={t('New chat', 'Neuer Chat')} disabled={busy} onPress={newGuestChat}>+</Action>}
           <Action label={t('Sign in with Onesa', 'Mit Onesa anmelden')} disabled={busy} onPress={() => void connect()}>{t('Sign in', 'Anmelden')}</Action>

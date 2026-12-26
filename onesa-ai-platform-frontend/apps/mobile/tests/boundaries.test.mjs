@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { Client } from '../src/client.ts';
+import { ApiError, Client, unavailable } from '../src/client.ts';
 import { germanMessages } from '../src/locale.ts';
 import { apiURL, authorization, callbackCode, CALLBACK, guestSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, NATIVE_ORIGIN, ORIGIN, validCredential } from '../src/protocol.ts';
 import { chatEvents } from '../../../packages/api-client/sse.ts';
@@ -40,6 +40,8 @@ test('a lost connection and a refused action keep the session and are explained 
   answer = async () => new Response(new ReadableStream({ pull(controller) { if (sent) controller.error(new Error('nw_connection reset')); else { sent = true; controller.enqueue(encoder.encode('{')); } } }));
   await assert.rejects(client.json(z.unknown(), '/models'), /^Error: Response interrupted\. You can retry\.$/);
   assert.equal(expired, 0);
+  assert.deepEqual([0, 429, 500, 503, 401, 403, 404].filter(status => unavailable(new ApiError(status, ''))), [0, 429, 500, 503]);
+  assert.equal(unavailable(new Error('')), false);
   assert.ok(germanMessages['Response interrupted. You can retry.'] && germanMessages['Onesa AI could not be reached. Check your connection, then try again.']);
 });
 
