@@ -11,6 +11,7 @@ assert.match(project, /PRODUCT_NAME = "OnesaAI";/);
 const plist = await read('ios/OnesaAI/Info.plist');
 assert.match(plist, /<key>CFBundleDisplayName<\/key>\s*<string>Onesa AI<\/string>/);
 assert.match(plist, /<string>onesaai<\/string>/);
+assert.match(plist, /<key>CFBundleLocalizations<\/key>\s*<array>\s*<string>en<\/string>\s*<string>de<\/string>/);
 assert.doesNotMatch(plist, /NSAllowsArbitraryLoads<\/key>\s*<true/);
 const gradle = await read('android/app/build.gradle');
 assert.match(gradle, /applicationId\s+["']onesa\.ai["']/);

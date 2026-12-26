@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { Client } from '../src/client.ts';
+import { ApiError, Client, unavailable } from '../src/client.ts';
+import { germanMessages } from '../src/locale.ts';
 import { apiURL, authorization, callbackCode, CALLBACK, guestSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, NATIVE_ORIGIN, ORIGIN, validCredential } from '../src/protocol.ts';
 import { chatEvents } from '../../../packages/api-client/sse.ts';
 
@@ -14,6 +15,66 @@ const encoder = new TextEncoder();
 test('authorization is bound to the canonical browser origin, path and request', () => {
   assert.equal(authorization({ request_id: id, authorize_url: `${ORIGIN}/auth/native?request=${id}` }).request_id, id);
   for (const url of [`https://example.invalid/auth/native?request=${id}`, `${ORIGIN}/auth/native?request=${id}&request=${id}`, `${ORIGIN}/auth/native?request=${id}&next=https://example.invalid`, `${ORIGIN}/auth/native?request=${id}#x`, `${ORIGIN}/auth/native/other?request=${id}`, `https://user@platform.onesa.eu/auth/native?request=${id}`]) assert.throws(() => authorization({ request_id: id, authorize_url: url }));
+});
+
+test('answers are readable where Response cannot carry a stream, as in React Native', async () => {
+  const lists = ['{"items":["Grüße"]}', 'event: message_start\ndata: {"conversation_id":"c","run_id":"r"}\n\nevent: error\ndata: {"code":"model_capacity","message":"m","request_id":"q"}\n\n'].map(body => new Response(body));
+  const client = new Client(async () => lists.shift(), () => {});
+  const original = globalThis.Response;
+  globalThis.Response = class { constructor() { throw new Error('React Native would replace the content'); } };
+  try {
+    assert.deepEqual(await client.json(z.object({ items: z.array(z.string()) }), '/guest'), { items: ['Grüße'] });
+    const seen = [];
+    for await (const event of chatEvents((await client.request('/guest/chat', 'POST', { messages: [] })).body)) seen.push(event.kind);
+    assert.deepEqual(seen, ['message_start', 'error']);
+  } finally { globalThis.Response = original; }
+});
+
+test('a lost connection and a refused action keep the session and are explained in plain words', async () => {
+  let expired = 0, answer = async () => { throw new TypeError('fetch failed: NSURLErrorDomain -1009'); };
+  const client = new Client(() => answer(), () => { expired++; }); client.setCredential(credential);
+  await assert.rejects(client.request('/models'), error => error.status === 0 && /^Onesa AI could not be reached/.test(error.message));
+  answer = async () => Response.json({ error: { code: 'tool_not_allowed' } }, { status: 403 });
+  await assert.rejects(client.request('/agents/runs', 'POST', { goal: 'Synthetic goal' }), error => error.status === 403);
+  let sent = false;
+  answer = async () => new Response(new ReadableStream({ pull(controller) { if (sent) controller.error(new Error('nw_connection reset')); else { sent = true; controller.enqueue(encoder.encode('{')); } } }));
+  await assert.rejects(client.json(z.unknown(), '/models'), /^Error: Response interrupted\. You can retry\.$/);
+  assert.equal(expired, 0);
+  assert.deepEqual([0, 429, 500, 503, 401, 403, 404].filter(status => unavailable(new ApiError(status, ''))), [0, 429, 500, 503]);
+  assert.equal(unavailable(new Error('')), false);
+  assert.ok(germanMessages['Response interrupted. You can retry.'] && germanMessages['Onesa AI could not be reached. Check your connection, then try again.']);
+});
+
+test('the screens can tell an ended session from an ordinary failure', async () => {
+  let status = 503;
+  const client = new Client(async () => Response.json({}, { status }), () => client.setCredential(null));
+  client.setCredential(credential);
+  const seen = async () => client.request('/conversations').then(() => assert.fail('answered'), () => client.signedIn);
+  assert.equal(await seen(), true);
+  status = 401; assert.equal(await seen(), false);
+  client.setCredential({ ...credential, expires_at: '2020-01-01T00:00:00Z' }); assert.equal(await seen(), false);
+});
+
+test('an answer that stalls keeps the session, a cancelled one is called cancelled', async () => {
+  const original = globalThis.setTimeout;
+  const stalled = new Client(async () => new Response(new ReadableStream({ start(controller) { controller.enqueue(encoder.encode('{')); } })), () => assert.fail('the session ended'));
+  stalled.setCredential(credential);
+  // Only the client's own time limit is shortened.
+  globalThis.setTimeout = (run, wait, ...rest) => original(run, wait === 30000 ? 20 : wait, ...rest);
+  try { await assert.rejects(stalled.json(z.unknown(), '/auth/me'), error => unavailable(error) && error.message === 'Response interrupted. You can retry.'); }
+  finally { globalThis.setTimeout = original; }
+  const stop = new AbortController(), reading = stalled.json(z.unknown(), '/auth/me', 'GET', undefined, stop.signal);
+  original(() => stop.abort(), 20);
+  await assert.rejects(reading, error => !unavailable(error) && error.message === 'Request cancelled.');
+});
+
+test('a session the service has ended is named, not the abort it causes', async () => {
+  const client = new Client(async (_, { signal }) => {
+    const body = new ReadableStream({ cancel() { throw signal.reason ?? new Error('signal is aborted without reason'); } });
+    return new Response(body, { status: 401 });
+  }, () => { client.setCredential(null); });
+  client.setCredential(credential);
+  await assert.rejects(client.request('/auth/me'), error => error.status === 401 && error.message === 'Your session has expired. Sign in again.');
 });
 
 test('native callback accepts only one code and the pending state at the exact callback', () => {
@@ -73,7 +134,7 @@ test('chat without an account never carries or ends a session and reads only kno
   assert.deepEqual(await client.json(guestSchema, '/guest'), { enabled: true, state: 'available' });
   client.setCredential(credential);
   const body = { messages: [{ role: 'user', content: 'Synthetic question' }] };
-  await client.request('/guest/chat', 'POST', body);
+  await (await client.request('/guest/chat', 'POST', body)).text(); // Reading to the end stops the request's timer.
   assert.equal(outgoing.url, `${ORIGIN}/api/v1/guest/chat`);
   assert.equal(outgoing.init.headers.Authorization, undefined);
   assert.equal(outgoing.init.headers.Accept, 'text/event-stream');
@@ -153,4 +214,7 @@ test('native configuration fixes IDs, system appearance, no OTA or hardware perm
   assert.equal(expo.scheme, 'onesaai'); assert.equal(expo.userInterfaceStyle, 'automatic');
   assert.equal(expo.updates.enabled, false); assert.deepEqual(expo.android.permissions, []);
   assert.ok(expo.android.blockedPermissions.includes('android.permission.RECORD_AUDIO'));
+  // iOS names the app by this in its sign-in question, and reports English on a German phone unless the app declares German.
+  assert.equal(expo.ios.infoPlist.CFBundleName, 'Onesa AI');
+  assert.deepEqual(expo.ios.infoPlist.CFBundleLocalizations, ['en', 'de']);
 });
