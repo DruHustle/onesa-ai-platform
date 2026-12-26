@@ -11,6 +11,8 @@ export interface SessionStorage {
 export class SessionStore {
   private pending: Promise<void> = Promise.resolve();
   private readonly storage: SessionStorage;
+  /** True once a saved session was found but could no longer be used. */
+  ended = false;
   constructor(storage: SessionStorage) { this.storage = storage; }
 
   private ordered<T>(operation: () => Promise<T>): Promise<T> {
@@ -24,7 +26,7 @@ export class SessionStore {
       const raw = await this.storage.read();
       if (!raw) return null;
       try { return validCredential(JSON.parse(raw)); }
-      catch { await this.storage.remove(); return null; }
+      catch { this.ended = true; await this.storage.remove(); return null; }
     });
   }
 

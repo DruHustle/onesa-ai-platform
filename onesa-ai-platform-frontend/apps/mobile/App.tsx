@@ -3,9 +3,11 @@ import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, Platform, 
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { fetch } from 'expo/fetch';
 import * as WebBrowser from 'expo-web-browser';
-import { clearSession, restoreSession, signIn } from './src/auth';
+import { clearSession, restoreSession, sessionEnded, signIn } from './src/auth';
 import { Client, type Fetch } from './src/client';
-import { ORIGIN, userSchema, type Credential, type User } from './src/protocol';
+import { usedUp, type GuestFailure, type Turn } from '../../packages/api-client/guest-chat';
+import { GuestChat } from './src/guest';
+import { guestSchema, ORIGIN, userSchema, type Credential, type User } from './src/protocol';
 import { Agents, Chat, Knowledge, Travel } from './src/screens';
 import { AccountAvatar, Busy, Button, Copy, Divider, failure, Heading, layout, Notice, Row, Theme } from './src/ui';
 import { Action, Bar, Composer, Welcome } from './src/chat-ui';
@@ -82,6 +84,8 @@ function Application() {
   const [credential, setCredential] = useState<Credential | null>(null), [owner, setOwner] = useState<User | null>(null), [busy, setBusy] = useState(true), [error, setError] = useState('');
   const [guestDraft, setGuestDraft] = useState('');
   // starting: the saved session is still being checked. drafting: writing before signing in.
+  // guest: the service answers without an account. Then the chat itself is the first screen.
+  const [guest, setGuest] = useState<{ limit: GuestFailure | null } | null>(null), [guestTurns, setGuestTurns] = useState<Turn[]>([]), [guestKey, setGuestKey] = useState(0);
   const [starting, setStarting] = useState(true), [drafting, setDrafting] = useState(false);
   const locked = useRef(false), client = useRef<Client | null>(null), mounted = useRef(true);
   if (!client.current) client.current = new Client(fetch as Fetch, () => {
@@ -90,18 +94,41 @@ function Application() {
   });
   const api = client.current;
   useEffect(() => { mounted.current = true; void (async () => {
-    try { const saved = await restoreSession(); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error(t('The stored account did not match the service. Sign in again.', 'Das gespeicherte Konto passt nicht zum Dienst. Bitte melden Sie sich erneut an.')); if (mounted.current) { setOwner(user); setCredential(saved); } } }
-    catch (e) { api.setCredential(null); await clearSession().catch(() => {}); if (mounted.current) setError(failure(e)); }
+    try { const saved = await restoreSession(); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error(t('The stored account did not match the service. Sign in again.', 'Das gespeicherte Konto passt nicht zum Dienst. Bitte melden Sie sich erneut an.')); if (mounted.current) { setOwner(user); setCredential(saved); return; } }
+      if (sessionEnded() && mounted.current) setError(t('Your session has ended. Sign in to see your chats.', 'Ihre Sitzung ist abgelaufen. Melden Sie sich an, um Ihre Chats zu sehen.'));
+      await offerGuestChat(); }
+    catch (e) { api.setCredential(null); await clearSession().catch(() => {}); if (mounted.current) setError(failure(e)); await offerGuestChat(); }
     finally { if (mounted.current) { setBusy(false); setStarting(false); } }
   })(); return () => { mounted.current = false; api.setCredential(null); }; }, [api]);
+  // An answer that arrives after its chat was replaced, or after signing in, changes nothing.
+  const chat = useRef(0);
+  function newGuestChat() {
+    chat.current += 1;
+    setGuestKey(chat.current); setGuestTurns([]); setGuestDraft(''); setError('');
+  }
   // The newly mounted workspace has copied the draft. Never carry it into a later account.
-  useEffect(() => { if (credential) { setGuestDraft(''); setDrafting(false); } }, [credential]);
+  useEffect(() => { if (credential) { newGuestChat(); setDrafting(false); } }, [credential]);
+  /** Without an answer within a few seconds the opening screen appears as before. */
+  async function offerGuestChat() {
+    const wait = new AbortController(), timer = setTimeout(() => wait.abort(), 5000);
+    try {
+      const { enabled, state, reason } = await api.json(guestSchema, '/guest', 'GET', undefined, wait.signal);
+      if (enabled && mounted.current) { setGuest({ limit: state === 'used_up' ? usedUp(reason) : null }); setDrafting(true); }
+    } catch { /* Signing in is still offered. */ } finally { clearTimeout(timer); }
+  }
   const composing = drafting && !owner && !credential;
   useEffect(() => {
-    if (!composing) return;
+    if (!composing || guest) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => { setDrafting(false); return true; });
     return () => back.remove();
-  }, [composing]);
+  }, [composing, guest]);
+  // With the open chat as first screen, the sign-in options are one step behind it.
+  const choosing = !!guest && !starting && !drafting && !owner && !credential;
+  useEffect(() => {
+    if (!choosing) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { setError(''); setDrafting(true); return true; });
+    return () => back.remove();
+  }, [choosing]);
   async function connect() {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
     try { const saved = await signIn(api); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error(t('The signed-in account could not be verified.', 'Das angemeldete Konto konnte nicht bestätigt werden.')); setOwner(user); setCredential(saved); } }
@@ -112,7 +139,7 @@ function Application() {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
     try { await api.request('/auth/native/logout', 'POST'); }
     catch { setError(t('The app is locked. The service could not confirm revocation; use account session controls before returning a lost device.', 'Die App ist gesperrt. Der Dienst konnte den Widerruf nicht bestätigen. Beenden Sie die Sitzung in Ihren Kontoeinstellungen, bevor Sie das Gerät weitergeben.')); }
-    finally { api.setCredential(null); setCredential(null); setOwner(null); await clearSession().catch(() => setError(t('Device session storage could not be cleared. Close the app and try again.', 'Der Sitzungsspeicher auf dem Gerät konnte nicht geleert werden. Schließen Sie die App und versuchen Sie es erneut.'))); locked.current = false; setBusy(false); }
+    finally { api.setCredential(null); setCredential(null); setOwner(null); await clearSession().catch(() => setError(t('Device session storage could not be cleared. Close the app and try again.', 'Der Sitzungsspeicher auf dem Gerät konnte nicht geleert werden. Schließen Sie die App und versuchen Sie es erneut.'))); locked.current = false; setBusy(false); void offerGuestChat(); }
   }
   async function register(audience: 'user' | 'admin') {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
@@ -129,7 +156,7 @@ function Application() {
     <StatusBar barStyle="light-content" />
     <BrandLockup color={opening.text} soft={opening.accent} size={34} />
     <ActivityIndicator color={opening.accent} />
-    <Text accessibilityLiveRegion="polite" style={[layout.text, { color: opening.soft, textAlign: 'center' }]}>{t('Checking your session…', 'Ihre Sitzung wird geprüft…')}</Text>
+    <Text accessibilityLiveRegion="polite" style={[layout.text, { color: opening.soft, textAlign: 'center' }]}>{t('Opening Onesa AI…', 'Onesa AI wird geöffnet…')}</Text>
   </View>;
   if (!credential && !owner && !composing) return <Opening art={require('./assets/opening.jpg')} theme={opening}
     lockup={<BrandLockup color={opening.text} soft={opening.accent} size={30} />}
@@ -137,7 +164,7 @@ function Application() {
     lead={t('Think, write and plan in one private workspace.', 'Denken, schreiben und planen: in einem geschützten Arbeitsbereich.')}
     note={t('AI can make mistakes. Check important information.', 'KI kann Fehler machen. Prüfen Sie wichtige Informationen.')}
     links={<>
-      <OpeningLink role="button" theme={opening} disabled={busy} onPress={() => { setError(''); setDrafting(true); }}>{t('Write a question first', 'Zuerst eine Frage schreiben')}</OpeningLink>
+      <OpeningLink role="button" theme={opening} disabled={busy} onPress={() => { setError(''); setDrafting(true); if (!guest) void offerGuestChat(); }}>{guest ? t('Chat without signing in', 'Ohne Anmeldung chatten') : t('Write a question first', 'Zuerst eine Frage schreiben')}</OpeningLink>
       <OpeningLink theme={opening} disabled={busy} onPress={() => void register('admin')}>{t('Request administrator access', 'Administratorzugang beantragen')}</OpeningLink>
       <OpeningLink theme={opening} onPress={() => browse(SECURITY)}>{t('Recover account', 'Konto wiederherstellen')}</OpeningLink>
       <OpeningLink theme={opening} onPress={() => browse(DELETE_ACCOUNT)}>{t('Delete account', 'Konto löschen')}</OpeningLink>
@@ -153,23 +180,28 @@ function Application() {
       {!credential && <>
         <Bar menu={close => <View style={{ gap: 2 }}>
           <Row disabled={busy} onPress={() => { close(); void connect(); }}>{t('Sign in with Onesa', 'Mit Onesa anmelden')}</Row>
-          {!owner && <Row disabled={busy} onPress={() => { close(); setDrafting(false); }}>{t('Back to the start', 'Zurück zum Start')}</Row>}
+          {!owner && guest && <Row disabled={busy} onPress={() => { close(); void register('user'); }}>{t('Create an Onesa account', 'Onesa-Konto erstellen')}</Row>}
+          {!owner && <Row disabled={busy} onPress={() => { close(); setDrafting(false); }}>{guest ? t('More ways to sign in', 'Weitere Anmeldewege') : t('Back to the start', 'Zurück zum Start')}</Row>}
           <Row link onPress={() => { close(); browse(ORIGIN); }}>{t('Open web workspace', 'Web-Arbeitsbereich öffnen')}</Row>
           <Row link onPress={() => { close(); browse(SECURITY); }}>{t('Recover account', 'Konto wiederherstellen')}</Row>
           <Row link onPress={() => { close(); browse(DELETE_ACCOUNT); }}>{t('Delete account', 'Konto löschen')}</Row>
           <Row link onPress={() => { close(); browse(PRIVACY); }}>{t('Privacy', 'Datenschutz')}</Row>
         </View>}>
+          {!owner && !!guestTurns.length && <Action label={t('New chat', 'Neuer Chat')} disabled={busy} onPress={newGuestChat}>+</Action>}
           <Action label={t('Sign in with Onesa', 'Mit Onesa anmelden')} disabled={busy} onPress={() => void connect()}>{t('Sign in', 'Anmelden')}</Action>
         </Bar>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: 18, justifyContent: 'center', gap: 16 }}>
+        {!owner && guest ? <GuestChat key={guestKey} client={api} disabled={busy} draft={guestDraft} change={text => { if (chat.current === guestKey) setGuestDraft(text); }}
+          turns={guestTurns} setTurns={turns => { if (chat.current === guestKey) setGuestTurns(turns); }} limit={guest.limit}
+          signIn={() => void connect()} error={error} clearError={() => setError('')} />
+        : <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: 18, justifyContent: 'center', gap: 16 }}>
           {owner ? <>
             <View style={{ gap: 6 }}><Heading>{t('Pick up where you left off.', 'Machen Sie dort weiter, wo Sie aufgehört haben.')}</Heading>
               <Copy muted>{t('Your session has ended. Sign in again to continue.', 'Ihre Sitzung ist beendet. Melden Sie sich erneut an, um fortzufahren.')}</Copy></View>
             <Button disabled={busy} busy={busy} onPress={() => void connect()}>{busy ? t('Contacting Onesa…', 'Verbindung zu Onesa…') : t('Sign in to resume', 'Anmelden und fortsetzen')}</Button>
           </> : busy ? <Busy label={t('Contacting Onesa…', 'Verbindung zu Onesa…')} /> : <Welcome choose={setGuestDraft} />}
           <Notice message={error} error />
-        </ScrollView>
-        {!owner && !busy && <>
+        </ScrollView>}
+        {!owner && !busy && !guest && <>
           {!!guestDraft.trim() && <View style={{ alignItems: 'center', paddingHorizontal: 18 }}><Copy muted small>{t('Sign in to continue. Your draft stays here.', 'Melden Sie sich an, um fortzufahren. Ihr Entwurf bleibt erhalten.')}</Copy></View>}
           <Composer guest value={guestDraft} change={setGuestDraft} submit={() => void connect()} disabled={busy} />
         </>}

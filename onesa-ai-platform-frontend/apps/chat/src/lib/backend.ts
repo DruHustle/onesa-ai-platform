@@ -1,6 +1,7 @@
 import "./server/tls-trust";
 // Server-only same-origin BFF; the destination is operator configuration.
 import "server-only";
+import { guestProof, guestProofKey } from "./server/guest-proof";
 
 const nativeOrigin = "onesaai://native";
 const nativeUUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -12,6 +13,8 @@ const nativeRoutes: [string, string][] = [
   ["GET|PATCH|DELETE", `/api/v1/conversations/${nativeUUID}`],
   ["POST", `/api/v1/conversations/${nativeUUID}/cancel`],
   ["POST", "/api/v1/chat/completions"],
+  ["GET", "/api/v1/guest"],
+  ["POST", "/api/v1/guest/chat"],
   ["GET|POST", "/api/v1/knowledge/documents"],
   ["GET|DELETE", `/api/v1/knowledge/documents/${nativeUUID}`],
   ["POST", `/api/v1/knowledge/documents/${nativeUUID}/reindex`],
@@ -62,8 +65,21 @@ export async function proxy(request: Request): Promise<Response> {
         { status: 403, headers: { "cache-control": "no-store" } });
     }
     const headers = new Headers(request.headers);
+    // Chat without an account carries this server's own proof and never a session.
+    headers.delete('x-onesa-guest');
+    const guestRoute = /^\/api\/v1\/guest(\/chat)?$/.test(incoming.pathname);
+    if (guestRoute) {
+      const key = guestProofKey();
+      if (!key) {
+        return Response.json({ error: { code: 'not_found', message: 'Chat without an account is not available' } },
+          { status: 404, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+      }
+      headers.delete('cookie');
+      headers.delete('authorization');
+      if (request.method === 'POST') headers.set('x-onesa-guest', guestProof(request.headers, key));
+    }
     for (const name of ['host', 'connection', 'transfer-encoding', 'content-length',
-                        'forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto',
+                        'forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip',
                         'x-vercel-protection-bypass', 'x-vercel-set-bypass-cookie']) {
       headers.delete(name);
     }

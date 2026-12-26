@@ -165,7 +165,7 @@
   .opening-copy { align-self: end; padding-bottom: max(1.75rem, env(safe-area-inset-bottom)); }
   .opening-copy h1 { max-width: 12ch; font-size: clamp(2.5rem, 12.2vw, 3.75rem); }
   .opening .opening-primary { flex: 1 1 100%; }
-  .opening .opening-secondary { flex: 1 1 100%; min-height: 2.75rem; padding: 0.25rem 0; }
+  .opening .opening-secondary { flex: 1 1 100%; min-height: 2.875rem; padding: 0.25rem 0; }
   .opening-copy nav, .opening-actions { row-gap: 0.5rem; }
   .opening-copy > small { margin-top: 0.75rem; }
 }

@@ -622,6 +622,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description Whether a visitor can chat right now, and which limit is in the way. No counts.
+         */
+        get: operations["status_api_v1_guest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat */
+        post: operations["chat_api_v1_guest_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/knowledge/documents": {
         parameters: {
             query?: never;
@@ -2718,6 +2755,38 @@ export interface components {
             status: "failed";
             /** Error */
             error: string;
+        };
+        /** GuestChatRequest */
+        GuestChatRequest: {
+            /** Messages */
+            messages: components["schemas"]["GuestMessage"][];
+        };
+        /** GuestMessage */
+        GuestMessage: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+        };
+        /**
+         * GuestStatus
+         * @description Whether chat without an account is open, and the state of its free allowance.
+         */
+        GuestStatus: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "available" | "low" | "used_up" | "unmetered";
+            /** Resets At */
+            resets_at: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Reason */
+            reason?: ("guest_allowance" | "model_budget") | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -5179,6 +5248,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_guest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestStatus"];
+                };
+            };
+        };
+    };
+    chat_api_v1_guest_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestChatRequest"];
             };
         };
         responses: {

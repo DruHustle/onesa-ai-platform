@@ -60,6 +60,9 @@ class GenerationStats:
     total_seconds: float | None = None
     first_token_seconds: float | None = None
     finish_reason: str | None = None
+    # Milli-neurons this call finally costs in the account-wide ledger. None means that the
+    # call ended without a known cost, so the ledger keeps the whole reservation.
+    account_charge: int | None = 0
 
 
 active_stats: ContextVar[GenerationStats | None] = ContextVar("generation_stats", default=None)
@@ -358,7 +361,10 @@ class CloudflareModelClient(OpenAIModelClient):
             budget = provider_budget.current(self.settings)
         except provider_budget.BudgetExhausted as exc:
             raise InferenceError("model_budget") from exc
+        stats = active_stats.get()
         if budget is None:
+            if stats is not None:
+                stats.account_charge = None
             async for part in self.provider_stream(messages):
                 yield part
             return
@@ -374,6 +380,8 @@ class CloudflareModelClient(OpenAIModelClient):
             )
         except Exception as exc:  # An unavailable ledger cannot prove the call is free.
             raise InferenceError("model_budget") from exc
+        if stats is not None:
+            stats.account_charge = None
         observed: dict[str, int] = {}
         try:
             async for part in self.provider_stream(messages, observed):
@@ -398,7 +406,10 @@ class CloudflareModelClient(OpenAIModelClient):
         try:
             await asyncio.to_thread(budget.settle, reservation, actual)
         except Exception:
-            pass  # The full reservation remains counted, which is the safe direction.
+            return  # The full reservation remains counted, which is the safe direction.
+        stats = active_stats.get()
+        if stats is not None:
+            stats.account_charge = actual
 
     def completion_url(self) -> str:
         # Earlier provider responses on the compatible endpoint emitted numeric

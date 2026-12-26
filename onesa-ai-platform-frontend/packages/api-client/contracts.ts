@@ -47,6 +47,9 @@ export type Exchange = components["schemas"]["Exchange"];
 export type ExplodeMotion = components["schemas"]["ExplodeMotion"];
 export type ExportConversation = components["schemas"]["ExportConversation"];
 export type FailedToolStep = components["schemas"]["FailedToolStep"];
+export type GuestChatRequest = components["schemas"]["GuestChatRequest"];
+export type GuestMessage = components["schemas"]["GuestMessage"];
+export type GuestStatus = components["schemas"]["GuestStatus"];
 export type HTTPValidationError = components["schemas"]["HTTPValidationError"];
 export type Identifier = components["schemas"]["Identifier"];
 export type ImportCommit = components["schemas"]["ImportCommit"];
@@ -193,6 +196,8 @@ export interface Operations {
   "GET /cybersecurity/workspace": { body: undefined; response: paths["/api/v1/cybersecurity/workspace"]["get"]["responses"][200]["content"]["application/json"] };
   "GET /documentation/access": { body: undefined; response: paths["/api/v1/documentation/access"]["get"]["responses"][200]["content"]["application/json"] };
   "POST /documentation/answer": { body: paths["/api/v1/documentation/answer"]["post"]["requestBody"]["content"]["application/json"]; response: paths["/api/v1/documentation/answer"]["post"]["responses"][200]["content"]["application/json"] };
+  "GET /guest": { body: undefined; response: paths["/api/v1/guest"]["get"]["responses"][200]["content"]["application/json"] };
+  "POST /guest/chat": { body: paths["/api/v1/guest/chat"]["post"]["requestBody"]["content"]["application/json"]; response: paths["/api/v1/guest/chat"]["post"]["responses"][200]["content"]["application/json"] };
   "GET /industrial/assets": { body: undefined; response: paths["/api/v1/industrial/assets"]["get"]["responses"][200]["content"]["application/json"] };
   "GET /industrial/evidence": { body: undefined; response: paths["/api/v1/industrial/evidence"]["get"]["responses"][200]["content"]["application/json"] };
   "POST /industrial/imports/preview": { body: paths["/api/v1/industrial/imports/preview"]["post"]["requestBody"]["content"]["application/json"]; response: paths["/api/v1/industrial/imports/preview"]["post"]["responses"][200]["content"]["application/json"] };

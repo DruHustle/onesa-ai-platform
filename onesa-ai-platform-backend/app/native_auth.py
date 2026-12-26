@@ -45,6 +45,8 @@ _ROUTES = (
     ("GET|PATCH|DELETE", rf"/api/v1/conversations/{_UUID}"),
     ("POST", rf"/api/v1/conversations/{_UUID}/cancel"),
     ("POST", r"/api/v1/chat/completions"),
+    ("GET", r"/api/v1/guest"),
+    ("POST", r"/api/v1/guest/chat"),
     ("GET|POST", r"/api/v1/knowledge/documents"),
     ("GET|DELETE", rf"/api/v1/knowledge/documents/{_UUID}"),
     ("POST", rf"/api/v1/knowledge/documents/{_UUID}/reindex"),

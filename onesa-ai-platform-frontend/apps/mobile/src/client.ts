@@ -3,7 +3,16 @@ import { apiURL, NATIVE_ORIGIN, type Credential } from './protocol.ts';
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) { super(message); this.status = status; }
+  /** Set only for a refusal of chat without an account, from the fixed list below. */
+  readonly code: string;
+  constructor(status: number, message: string, code = '') { super(message); this.status = status; this.code = code; }
+}
+const guestCodes = ['guest_limit', 'guest_allowance', 'model_budget', 'model_capacity', 'guest_rejected', 'not_found'];
+async function guestCode(response: Response): Promise<string> {
+  try {
+    const code = JSON.parse((await response.text()).slice(0, 4096))?.error?.code;
+    return guestCodes.includes(code) ? code : '';
+  } catch { return ''; }
 }
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -22,7 +31,8 @@ export class Client {
   }
   async request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<Response> {
     const url = apiURL(path), generation = this.generation;
-    const publicRoute = path === '/auth/native/start' || path === '/auth/native/token';
+    const guestRoute = path === '/guest' || path === '/guest/chat';
+    const publicRoute = guestRoute || path === '/auth/native/start' || path === '/auth/native/token';
     if (!publicRoute && (!this.credential || Date.parse(this.credential.expires_at) <= Date.now())) {
       this.expired(); throw new ApiError(401, 'Sign in to continue.');
     }
@@ -31,12 +41,12 @@ export class Client {
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) abort();
-    const generationRequest = method === 'POST' && ['/chat/completions', '/agents/runs', '/travel/trips'].includes(path);
+    const generationRequest = method === 'POST' && ['/chat/completions', '/guest/chat', '/agents/runs', '/travel/trips'].includes(path);
     const timer = setTimeout(abort, generationRequest ? 150000 : 30000);
     const cleanup = () => { clearTimeout(timer); this.requests.delete(controller); signal?.removeEventListener('abort', abort); };
     let bodyOwnsCleanup = false;
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Origin': NATIVE_ORIGIN, 'Accept': path === '/chat/completions' ? 'text/event-stream' : 'application/json' };
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Origin': NATIVE_ORIGIN, 'Accept': path === '/chat/completions' || path === '/guest/chat' ? 'text/event-stream' : 'application/json' };
       if (!publicRoute) headers.Authorization = `Bearer ${this.credential!.access_token}`;
       const response = await this.transport(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store' });
       if (generation !== this.generation) { await response.body?.cancel(); throw new Error('Account changed; response discarded.'); }
@@ -44,6 +54,7 @@ export class Client {
         if ([401, 403].includes(response.status) && !publicRoute) this.expired();
         // Do not display server/proxy bodies that may contain private debug output.
         const message = response.status === 401 ? 'Your session has expired. Sign in again.' : response.status === 403 ? 'Your account cannot perform this action.' : response.status === 404 && publicRoute ? 'Native sign-in is not available on this service yet.' : response.status === 409 ? 'This task is already running or changed. Refresh before trying again.' : response.status === 429 ? 'Too many requests. Please wait before trying again.' : 'The service could not complete the request. Your input is preserved.';
+        if (guestRoute) throw new ApiError(response.status, message, await guestCode(response));
         await response.body?.cancel();
         throw new ApiError(response.status, message);
       }
