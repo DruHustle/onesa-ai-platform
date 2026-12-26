@@ -227,6 +227,26 @@ test("a typed question follows the visitor through sign-in, once", async ({ page
   await expect(box).toHaveValue("");
 });
 
+test("the question box stays where it is while documents load", async ({ page }) => {
+  await signedIn(page);
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/knowledge/documents**", async route => {
+    await held;
+    await route.fulfill({ json: { items: [], total: 0, limit: 50, offset: 0 } });
+  });
+  await page.goto("/");
+  const box = page.getByLabel("Message Onesa AI");
+  await expect(box).toBeEnabled();
+  await page.evaluate(() => document.fonts.ready);
+  const before = (await box.boundingBox())!.y;
+  const loaded = page.waitForResponse("**/api/v1/knowledge/documents**");
+  release();
+  await (await loaded).finished();
+  await page.waitForTimeout(250);
+  expect((await box.boundingBox())!.y).toBeCloseTo(before, 0);
+});
+
 test("signing out leaves no earlier visitor chat in the tab", async ({ page }) => {
   await signedIn(page);
   await page.route("**/api/v1/guest/chat", route => answer(route, "Private to this tab"));
