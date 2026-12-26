@@ -12,6 +12,8 @@ export const t: Text = (en, de) => german ? de : en;
 
 /** German wording for the fixed messages that the client and the sign-in checks raise. */
 export const germanMessages: Record<string, string> = {
+  'Your saved sign-in could not be read on this device. Sign in again.': 'Ihre gespeicherte Anmeldung konnte auf diesem Gerät nicht gelesen werden. Melden Sie sich erneut an.',
+  'Your sign-in could not be saved on this device. Please try again.': 'Ihre Anmeldung konnte auf diesem Gerät nicht gespeichert werden. Bitte versuchen Sie es erneut.',
   'Sign in to continue.': 'Bitte melden Sie sich an, um fortzufahren.',
   'Your session has expired. Sign in again.': 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
   'Your session has expired.': 'Ihre Sitzung ist abgelaufen.',

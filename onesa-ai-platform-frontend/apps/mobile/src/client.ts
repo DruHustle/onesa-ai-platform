@@ -15,6 +15,17 @@ async function guestCode(response: Response): Promise<string> {
   } catch { return ''; }
 }
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+/** What the app uses of an answer. React Native's Response cannot carry a stream: it would replace the content. */
+export type Reply = { status: number; body: ReadableStream<Uint8Array> | null; text(): Promise<string> };
+async function readText(body: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = body.getReader(), decoder = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return text + decoder.decode();
+    text += decoder.decode(value, { stream: true });
+  }
+}
 
 export class Client {
   private credential: Credential | null = null;
@@ -29,7 +40,7 @@ export class Client {
     this.requests.clear();
     this.credential = credential;
   }
-  async request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<Response> {
+  async request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<Reply> {
     const url = apiURL(path), generation = this.generation;
     const guestRoute = path === '/guest' || path === '/guest/chat';
     const publicRoute = guestRoute || path === '/auth/native/start' || path === '/auth/native/token';
@@ -87,7 +98,7 @@ export class Client {
       });
       bodyOwnsCleanup = true;
       if (controller.signal.aborted) abortBody();
-      return new Response(guarded, { status: response.status, statusText: response.statusText, headers: response.headers });
+      return { status: response.status, body: guarded, text: () => readText(guarded) };
     } finally {
       if (!bodyOwnsCleanup) cleanup();
     }

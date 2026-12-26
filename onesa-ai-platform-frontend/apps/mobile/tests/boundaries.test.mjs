@@ -16,6 +16,19 @@ test('authorization is bound to the canonical browser origin, path and request',
   for (const url of [`https://example.invalid/auth/native?request=${id}`, `${ORIGIN}/auth/native?request=${id}&request=${id}`, `${ORIGIN}/auth/native?request=${id}&next=https://example.invalid`, `${ORIGIN}/auth/native?request=${id}#x`, `${ORIGIN}/auth/native/other?request=${id}`, `https://user@platform.onesa.eu/auth/native?request=${id}`]) assert.throws(() => authorization({ request_id: id, authorize_url: url }));
 });
 
+test('answers are readable where Response cannot carry a stream, as in React Native', async () => {
+  const lists = ['{"items":["Grüße"]}', 'event: message_start\ndata: {"conversation_id":"c","run_id":"r"}\n\nevent: error\ndata: {"code":"model_capacity","message":"m","request_id":"q"}\n\n'].map(body => new Response(body));
+  const client = new Client(async () => lists.shift(), () => {});
+  const original = globalThis.Response;
+  globalThis.Response = class { constructor() { throw new Error('React Native would replace the content'); } };
+  try {
+    assert.deepEqual(await client.json(z.object({ items: z.array(z.string()) }), '/guest'), { items: ['Grüße'] });
+    const seen = [];
+    for await (const event of chatEvents((await client.request('/guest/chat', 'POST', { messages: [] })).body)) seen.push(event.kind);
+    assert.deepEqual(seen, ['message_start', 'error']);
+  } finally { globalThis.Response = original; }
+});
+
 test('native callback accepts only one code and the pending state at the exact callback', () => {
   assert.equal(callbackCode(`${CALLBACK}?state=${state}&code=${code}`, state), code);
   for (const url of [`${CALLBACK}?state=wrong&code=${code}`, `${CALLBACK}?state=${state}&code=${code}&code=${code}`, `${CALLBACK}?state=${state}&code=${code}&access_token=bad`, `https://auth/callback?state=${state}&code=${code}`, `onesaai://auth/wrong?state=${state}&code=${code}`, `${CALLBACK}?state=${state}&code=${code}#fragment`, `onesaai://user@auth/callback?state=${state}&code=${code}`]) assert.throws(() => callbackCode(url, state));

@@ -9,9 +9,14 @@ import { SessionStore } from './session-store.ts';
 
 const SESSION_KEY = 'onesa.ai.native.session.v1';
 const options: SecureStore.SecureStoreOptions = { keychainService: APP_ID, keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+// The system's own wording of a keychain failure never reaches the screen.
 const sessions = new SessionStore({
-  read: () => SecureStore.getItemAsync(SESSION_KEY, options),
-  write: value => SecureStore.setItemAsync(SESSION_KEY, value, options),
+  read: () => SecureStore.getItemAsync(SESSION_KEY, options).catch(() => {
+    throw new Error('Your saved sign-in could not be read on this device. Sign in again.');
+  }),
+  write: value => SecureStore.setItemAsync(SESSION_KEY, value, options).catch(() => {
+    throw new Error('Your sign-in could not be saved on this device. Please try again.');
+  }),
   remove: () => SecureStore.deleteItemAsync(SESSION_KEY, options),
 });
 const token = () => Array.from(Crypto.getRandomBytes(32), byte => byte.toString(16).padStart(2, '0')).join('');
