@@ -12,7 +12,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "onesa.ai",
       "buildNumber": "1",
-      "config": { "usesNonExemptEncryption": false }
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "CFBundleName": "Onesa AI", "CFBundleLocalizations": ["en", "de"] }
     },
     "android": {
       "package": "onesa.ai",

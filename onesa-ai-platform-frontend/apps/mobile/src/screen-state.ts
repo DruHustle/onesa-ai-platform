@@ -109,3 +109,8 @@ export function composerAction({ value, guest, disabled, busy, stopping }: Compo
 export function nearLatest(offset: number, viewport: number, content: number) {
   return offset + viewport >= content - 64;
 }
+
+/** Only scrolling up stops the view from following an answer. An answer that grows quickly does not. */
+export function followsLatest(following: boolean, before: number, offset: number, viewport: number, content: number) {
+  return nearLatest(offset, viewport, content) || (following && offset >= before - 1);
+}

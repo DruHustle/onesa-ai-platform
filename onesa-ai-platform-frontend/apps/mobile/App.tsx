@@ -4,13 +4,13 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { fetch } from 'expo/fetch';
 import * as WebBrowser from 'expo-web-browser';
 import { clearSession, restoreSession, sessionEnded, signIn } from './src/auth';
-import { Client, type Fetch } from './src/client';
+import { ApiError, Client, unavailable, type Fetch } from './src/client';
 import { usedUp, type GuestFailure, type Turn } from '../../packages/api-client/guest-chat';
 import { GuestChat } from './src/guest';
 import { guestSchema, ORIGIN, userSchema, type Credential, type User } from './src/protocol';
 import { Agents, Chat, Knowledge, Travel } from './src/screens';
 import { AccountAvatar, Busy, Button, Copy, Divider, failure, Heading, layout, Notice, Row, Theme } from './src/ui';
-import { Action, Bar, Composer, Welcome } from './src/chat-ui';
+import { Action, Bar, Composer, Welcome, type CloseMenu } from './src/chat-ui';
 import BrandLockup from './src/BrandLockup';
 import { DELETE_ACCOUNT, PRIVACY, SECURITY } from './src/links';
 import { t } from './src/locale';
@@ -32,8 +32,8 @@ function Workspace({ client, user, active, logout, browse, initialDraft }: {
     const back = BackHandler.addEventListener('hardwareBackPress', () => { setTab('Chat'); return true; });
     return () => back.remove();
   }, [active, tab]);
-  function menu(close: () => void, conversations?: ReactNode) {
-    const link = (url: string) => () => { close(); browse(url); };
+  function menu(close: CloseMenu, conversations?: ReactNode) {
+    const link = (url: string) => () => close(() => browse(url));
     return <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingBottom: 4 }}>
         <AccountAvatar name={user.display_name || user.email} />
@@ -97,7 +97,13 @@ function Application() {
     try { const saved = await restoreSession(); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error(t('The stored account did not match the service. Sign in again.', 'Das gespeicherte Konto passt nicht zum Dienst. Bitte melden Sie sich erneut an.')); if (mounted.current) { setOwner(user); setCredential(saved); return; } }
       if (sessionEnded() && mounted.current) setError(t('Your session has ended. Sign in to see your chats.', 'Ihre Sitzung ist abgelaufen. Melden Sie sich an, um Ihre Chats zu sehen.'));
       await offerGuestChat(); }
-    catch (e) { api.setCredential(null); await clearSession().catch(() => {}); if (mounted.current) setError(failure(e)); await offerGuestChat(); }
+    catch (e) {
+      api.setCredential(null);
+      // Without a connection, or while the service is unavailable, the saved sign-in stays for the next start.
+      if (!unavailable(e)) await clearSession().catch(() => {});
+      if (mounted.current) setError(failure(e));
+      await offerGuestChat();
+    }
     finally { if (mounted.current) { setBusy(false); setStarting(false); } }
   })(); return () => { mounted.current = false; api.setCredential(null); }; }, [api]);
   // An answer that arrives after its chat was replaced, or after signing in, changes nothing.
@@ -108,13 +114,16 @@ function Application() {
   }
   // The newly mounted workspace has copied the draft. Never carry it into a later account.
   useEffect(() => { if (credential) { newGuestChat(); setDrafting(false); } }, [credential]);
-  /** Without an answer within a few seconds the opening screen appears as before. */
+  /** Without an answer within a few seconds the opening screen appears as before. A later answer, as on a slow network, still opens the chat to a draft and offers it on the opening screen. */
   async function offerGuestChat() {
-    const wait = new AbortController(), timer = setTimeout(() => wait.abort(), 5000);
-    try {
-      const { enabled, state, reason } = await api.json(guestSchema, '/guest', 'GET', undefined, wait.signal);
-      if (enabled && mounted.current) { setGuest({ limit: state === 'used_up' ? usedUp(reason) : null }); setDrafting(true); }
-    } catch { /* Signing in is still offered. */ } finally { clearTimeout(timer); }
+    let late = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const answer = api.json(guestSchema, '/guest').then(({ enabled, state, reason }) => {
+      if (!enabled || !mounted.current) return;
+      setGuest({ limit: state === 'used_up' ? usedUp(reason) : null });
+      if (!late) setDrafting(true);
+    }).catch(() => { /* Signing in is still offered. */ });
+    await Promise.race([answer, new Promise<void>(done => { timer = setTimeout(() => { late = true; done(); }, 5000); })]);
+    clearTimeout(timer);
   }
   const composing = drafting && !owner && !credential;
   useEffect(() => {
@@ -132,13 +141,14 @@ function Application() {
   async function connect() {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
     try { const saved = await signIn(api); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error(t('The signed-in account could not be verified.', 'Das angemeldete Konto konnte nicht bestätigt werden.')); setOwner(user); setCredential(saved); } }
-    catch (e) { api.setCredential(null); setCredential(null); await clearSession().catch(() => {}); setError(failure(e)); }
+    catch (e) { api.setCredential(null); setCredential(null); if (!unavailable(e)) await clearSession().catch(() => {}); setError(failure(e)); }
     finally { locked.current = false; if (mounted.current) setBusy(false); }
   }
   async function disconnect() {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
     try { await api.request('/auth/native/logout', 'POST'); }
-    catch { setError(t('The app is locked. The service could not confirm revocation; use account session controls before returning a lost device.', 'Die App ist gesperrt. Der Dienst konnte den Widerruf nicht bestätigen. Beenden Sie die Sitzung in Ihren Kontoeinstellungen, bevor Sie das Gerät weitergeben.')); }
+    // A session that has already ended needs no revocation.
+    catch (e) { if (!(e instanceof ApiError && e.status === 401)) setError(t('The app is locked. The service could not confirm revocation; use account session controls before returning a lost device.', 'Die App ist gesperrt. Der Dienst konnte den Widerruf nicht bestätigen. Beenden Sie die Sitzung in Ihren Kontoeinstellungen, bevor Sie das Gerät weitergeben.')); }
     finally { api.setCredential(null); setCredential(null); setOwner(null); await clearSession().catch(() => setError(t('Device session storage could not be cleared. Close the app and try again.', 'Der Sitzungsspeicher auf dem Gerät konnte nicht geleert werden. Schließen Sie die App und versuchen Sie es erneut.'))); locked.current = false; setBusy(false); void offerGuestChat(); }
   }
   async function register(audience: 'user' | 'admin') {
@@ -175,17 +185,17 @@ function Application() {
     <OpeningButton theme={opening} disabled={busy} busy={busy} onPress={() => void connect()}>{busy ? t('Contacting Onesa…', 'Verbindung zu Onesa…') : t('Sign in with Onesa', 'Mit Onesa anmelden')}</OpeningButton>
     <OpeningButton theme={opening} kind="secondary" disabled={busy} onPress={() => void register('user')}>{t('Create an Onesa account', 'Onesa-Konto erstellen')}</OpeningButton>
   </Opening>;
-  return <Theme.Provider value={color}><SafeAreaView style={[layout.page, { backgroundColor: color.background }]}><StatusBar barStyle={dark ? 'light-content' : 'dark-content'} /><KeyboardAvoidingView style={layout.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <Theme.Provider value={color}><SafeAreaView style={[layout.page, { backgroundColor: color.background }]}><StatusBar barStyle={dark ? 'light-content' : 'dark-content'} /><KeyboardAvoidingView style={layout.page} behavior="padding">
     <View style={{ flex: 1, width: '100%', maxWidth: 820, alignSelf: 'center' }}>
       {!credential && <>
         <Bar menu={close => <View style={{ gap: 2 }}>
-          <Row disabled={busy} onPress={() => { close(); void connect(); }}>{t('Sign in with Onesa', 'Mit Onesa anmelden')}</Row>
-          {!owner && guest && <Row disabled={busy} onPress={() => { close(); void register('user'); }}>{t('Create an Onesa account', 'Onesa-Konto erstellen')}</Row>}
+          <Row disabled={busy} onPress={() => close(() => void connect())}>{t('Sign in with Onesa', 'Mit Onesa anmelden')}</Row>
+          {!owner && guest && <Row disabled={busy} onPress={() => close(() => void register('user'))}>{t('Create an Onesa account', 'Onesa-Konto erstellen')}</Row>}
           {!owner && <Row disabled={busy} onPress={() => { close(); setDrafting(false); }}>{guest ? t('More ways to sign in', 'Weitere Anmeldewege') : t('Back to the start', 'Zurück zum Start')}</Row>}
-          <Row link onPress={() => { close(); browse(ORIGIN); }}>{t('Open web workspace', 'Web-Arbeitsbereich öffnen')}</Row>
-          <Row link onPress={() => { close(); browse(SECURITY); }}>{t('Recover account', 'Konto wiederherstellen')}</Row>
-          <Row link onPress={() => { close(); browse(DELETE_ACCOUNT); }}>{t('Delete account', 'Konto löschen')}</Row>
-          <Row link onPress={() => { close(); browse(PRIVACY); }}>{t('Privacy', 'Datenschutz')}</Row>
+          <Row link onPress={() => close(() => browse(ORIGIN))}>{t('Open web workspace', 'Web-Arbeitsbereich öffnen')}</Row>
+          <Row link onPress={() => close(() => browse(SECURITY))}>{t('Recover account', 'Konto wiederherstellen')}</Row>
+          <Row link onPress={() => close(() => browse(DELETE_ACCOUNT))}>{t('Delete account', 'Konto löschen')}</Row>
+          <Row link onPress={() => close(() => browse(PRIVACY))}>{t('Privacy', 'Datenschutz')}</Row>
         </View>}>
           {!owner && !!guestTurns.length && <Action label={t('New chat', 'Neuer Chat')} disabled={busy} onPress={newGuestChat}>+</Action>}
           <Action label={t('Sign in with Onesa', 'Mit Onesa anmelden')} disabled={busy} onPress={() => void connect()}>{t('Sign in', 'Anmelden')}</Action>

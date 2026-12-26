@@ -12,6 +12,8 @@ export const t: Text = (en, de) => german ? de : en;
 
 /** German wording for the fixed messages that the client and the sign-in checks raise. */
 export const germanMessages: Record<string, string> = {
+  'Your saved sign-in could not be read on this device. Sign in again.': 'Ihre gespeicherte Anmeldung konnte auf diesem Gerät nicht gelesen werden. Melden Sie sich erneut an.',
+  'Your sign-in could not be saved on this device. Please try again.': 'Ihre Anmeldung konnte auf diesem Gerät nicht gespeichert werden. Bitte versuchen Sie es erneut.',
   'Sign in to continue.': 'Bitte melden Sie sich an, um fortzufahren.',
   'Your session has expired. Sign in again.': 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
   'Your session has expired.': 'Ihre Sitzung ist abgelaufen.',
@@ -21,6 +23,8 @@ export const germanMessages: Record<string, string> = {
   'Too many requests. Please wait before trying again.': 'Zu viele Anfragen. Bitte warten Sie, bevor Sie es erneut versuchen.',
   'The service could not complete the request. Your input is preserved.': 'Der Dienst konnte die Anfrage nicht abschließen. Ihre Eingabe bleibt erhalten.',
   'Account changed; response discarded.': 'Das Konto wurde gewechselt. Die Antwort wurde verworfen.',
+  'Onesa AI could not be reached. Check your connection, then try again.': 'Onesa AI ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es dann erneut.',
+  'Response interrupted. You can retry.': 'Die Antwort wurde unterbrochen. Sie können es erneut versuchen.',
   'Request cancelled.': 'Die Anfrage wurde abgebrochen.',
   'Service response exceeded the supported size.': 'Die Antwort des Dienstes war zu groß.',
   'Sign-in is already open.': 'Die Anmeldung ist bereits geöffnet.',
