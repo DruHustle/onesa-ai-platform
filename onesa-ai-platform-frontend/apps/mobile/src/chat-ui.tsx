@@ -130,16 +130,16 @@ export function Message({ mine, children, status }: { mine: boolean; children: s
   </View>;
 }
 
-export function Composer({ value, change, submit, stop, disabled, busy = false, stopping = false, guest = false }: {
+export function Composer({ value, change, submit, stop, disabled, busy = false, stopping = false, guest = false, limit = 32000 }: {
   value: string; change: (value: string) => void; submit: () => void; stop?: () => void; disabled: boolean;
-  busy?: boolean; stopping?: boolean; guest?: boolean;
+  busy?: boolean; stopping?: boolean; guest?: boolean; limit?: number;
 }) {
   const color = useTheme();
   const action = composerAction({ value, guest, disabled, busy, stopping });
   const blocked = action === 'disabled', label = t('Message Onesa AI', 'Nachricht an Onesa AI');
   return <View style={[styles.composer, { backgroundColor: color.panel, borderColor: color.border }]}>
     <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={color.muted}
-      multiline maxLength={32000} editable={!busy && !disabled} value={value} onChangeText={change}
+      multiline maxLength={limit} editable={!busy && !disabled} value={value} onChangeText={change}
       style={[styles.input, { color: color.text }]} />
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked }}
       accessibilityLabel={busy ? t('Stop response', 'Antwort stoppen') : guest ? t('Sign in to continue', 'Anmelden, um fortzufahren') : t('Send message', 'Nachricht senden')}

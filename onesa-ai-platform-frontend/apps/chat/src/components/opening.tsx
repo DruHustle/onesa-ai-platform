@@ -28,7 +28,7 @@ export function OpeningArt({ decorative = false }: { decorative?: boolean }) {
 }
 
 /** The first view of the public page: one illustration, one line, one main action. */
-export default function Opening({ signIn, registration, inside }: { signIn: string; registration: string; inside: string }) {
+export default function Opening({ chat, signIn, registration, inside }: { chat: string | null; signIn: string; registration: string; inside: string }) {
   const { copy } = useLocale();
   const t = useText();
   return (
@@ -48,8 +48,9 @@ export default function Opening({ signIn, registration, inside }: { signIn: stri
           "Denken, schreiben und planen: mit Ihren eigenen Dokumenten zur Hand, in einem geschützten Arbeitsbereich.",
         )}</p>
         <nav aria-label={t("Onesa AI account", "Onesa AI Konto")}>
-          <a className="opening-primary" href={signIn}>{copy.signIn}</a>
-          <a className="opening-secondary" href={registration}>{copy.create}</a>
+          {chat && <a className="opening-primary" href={chat}>{t("Start chatting", "Chat starten")}</a>}
+          <a className={chat ? "opening-secondary" : "opening-primary"} href={signIn}>{copy.signIn}</a>
+          {!chat && <a className="opening-secondary" href={registration}>{copy.create}</a>}
         </nav>
         <small>{t("AI can make mistakes. Check important information.", "KI kann Fehler machen. Prüfen Sie wichtige Informationen.")}</small>
       </div>

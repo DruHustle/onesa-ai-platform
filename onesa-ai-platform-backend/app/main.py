@@ -28,6 +28,7 @@ from app import (
     conversations,
     cybersecurity,
     documentation,
+    guest,
     industrial,
     knowledge,
     native_auth,
@@ -73,6 +74,11 @@ def create_app(settings: Settings | None = None, client: ModelClient | None = No
     api.state.settings = config
     api.state.engine = engine
     api.state.model_client = model_client
+    # Visitors get shorter answers from the same model and the same account-wide ledger.
+    api.state.guest_client = client or build_model_client(
+        config.model_copy(update={"model_max_output_tokens": config.guest_max_output_tokens})
+    )
+    api.state.guest_slots = asyncio.Semaphore(config.guest_concurrency)
     api.state.trip_planner = (
         travel.MockItineraryPlanner()
         if config.model_backend == "mock"
@@ -93,6 +99,7 @@ def create_app(settings: Settings | None = None, client: ModelClient | None = No
     api.include_router(conversations.router)
     api.include_router(consumer_api.router)
     api.include_router(chat.router)
+    api.include_router(guest.router)
     api.include_router(knowledge.router)
     api.include_router(agents.router)
     api.include_router(travel.router)

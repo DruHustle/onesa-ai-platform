@@ -6,6 +6,15 @@
 
 ## Unreleased
 
+- Open Onesa AI directly in the chat, without an account. Visitors ask a question on
+  the first page; nothing they write is stored, and the conversation stays in their
+  browser tab. Sign-in adds saved chats and answers from the person's own documents.
+  The visitor chat has its own bounded slice of the free daily allowance, so it cannot
+  use up what signed-in people need, and one visitor cannot use up the slice of all. It is off until `ONESA_GUEST_CHAT_ENABLED` and
+  `ONESA_GUEST_PROOF_KEY` are set. The signed-in chat shares the new layout: a quiet
+  side panel, the message box in the middle of a new chat, and one column of
+  conversation. Stop and Send are now separate buttons, so Stop never sends a draft.
+
 - Add the open-weight model matrix benchmark harness for the EuroHPC MareNostrum 5
   ACC allocation (`scripts/benchmarks/model_matrix`): eight pinned models with two
   quantisation variants each, vLLM serve settings, SLURM templates, and a runner

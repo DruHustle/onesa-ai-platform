@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const {webcrypto} = require('node:crypto');
+const {createHmac, webcrypto} = require('node:crypto');
 const {createRequire} = require('node:module');
 const chat = path.resolve(__dirname, '../onesa-ai-platform-frontend/apps/chat');
 const ts = createRequire(path.join(chat, 'package.json'))('typescript');
@@ -13,11 +13,19 @@ const exported = {};
 let upstream;
 let fetches = 0;
 let trustLoaded = false;
+const guestProof = {};
+const guestProcess = {env: {}};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(chat, 'src/lib/server/guest-proof.ts'), 'utf8'),
+  {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText, {
+  exports: guestProof, process: guestProcess,
+  require: name => {assert(['node:crypto', 'node:net'].includes(name)); return require(name);},
+});
 const context = {
   exports: exported, Request, Response, Headers, URL, AbortSignal, crypto: webcrypto,
   process: {env: {ONESA_API_URL: 'https://staging-api.example.invalid'}},
   require: name => {
     if (name === 'server-only') return {};
+    if (name === './server/guest-proof') return guestProof;
     assert.equal(name, './server/tls-trust');
     const policySource = fs.readFileSync(path.join(chat, 'src/lib/server/tls-trust.ts'), 'utf8');
     const policyCode = ts.transpileModule(policySource, {compilerOptions: {
@@ -307,9 +315,65 @@ async function main() {
   assert.equal(unavailable.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(fetches, count + 2);
   console.log('Proxy credential/session boundary: PASS; 6 absent-session, 6 delegated-cookie, 8 unchanged-route, 4 hosted credential denials, configuration, sleeping-upstream and failed-session cases');
+  await guestBoundary();
   await legacyMobileCallbackBoundary();
   await nativeTransport();
   await identityMethodBootstrap();
+}
+
+async function guestBoundary() {
+  const origin = 'https://platform.example.test', key = 'synthetic-guest-proof-key-'.padEnd(64, 'x');
+  const post = headers => exported.proxy(new Request(origin + '/api/v1/guest/chat',
+    {method: 'POST', body: '{"messages":[]}', headers: {origin, 'content-type': 'application/json', ...headers}}));
+  context.fetch = async (url, options) => {fetches++; upstream = {url, ...options}; return Response.json({ok: true});};
+  for (const value of ['', 'too-short']) {
+    guestProcess.env.ONESA_GUEST_PROOF_KEY = value;
+    const count = fetches;
+    assert.equal((await post({})).status, 404);
+    assert.equal((await exported.proxy(new Request(origin + '/api/v1/guest'))).status, 404);
+    assert.equal(fetches, count, 'Without a key, chat without an account never reaches the API');
+  }
+  guestProcess.env.ONESA_GUEST_PROOF_KEY = key;
+  const proof = async headers => {
+    assert.equal((await post(headers)).status, 200);
+    const [version, time, visitor, mac, ...rest] = upstream.headers.get('x-onesa-guest').split('.');
+    assert.deepEqual(rest, []);
+    assert.equal(version, 'v1');
+    assert.ok(Math.abs(Date.now() / 1000 - Number(time)) < 5);
+    assert.match(visitor, /^[0-9a-f]{64}$/);
+    assert.equal(mac, createHmac('sha256', key).update(`v1.${time}.${visitor}`).digest('hex'));
+    return visitor;
+  };
+  // The platform's own address header counts on Vercel only, and the address is never passed on.
+  const local = await proof({'x-vercel-forwarded-for': '198.51.100.7'});
+  assert.equal(await proof({'x-vercel-forwarded-for': '198.51.100.8'}), local);
+  guestProcess.env.VERCEL = '1';
+  const first = await proof({'x-vercel-forwarded-for': '198.51.100.7', 'x-real-ip': '198.51.100.7', 'x-forwarded-for': '203.0.113.9'});
+  for (const [, value] of upstream.headers) assert.doesNotMatch(value, /198\.51\.100|203\.0\.113/);
+  assert.equal(await proof({'x-vercel-forwarded-for': '198.51.100.7', 'x-forwarded-for': '203.0.113.10'}), first);
+  assert.notEqual(await proof({'x-vercel-forwarded-for': '198.51.100.8'}), first);
+  const home = await proof({'x-vercel-forwarded-for': '2001:db8:1:2:aaaa::1'});
+  assert.equal(await proof({'x-vercel-forwarded-for': '2001:db8:1:2:ffff:1:2:3'}), home);
+  assert.notEqual(await proof({'x-vercel-forwarded-for': '2001:db8:1:3::1'}), home);
+  // A browser can neither bring its own proof nor its session.
+  const forged = 'v1.1.' + 'a'.repeat(64) + '.' + 'b'.repeat(64);
+  await proof({'x-onesa-guest': forged, cookie: 'onesa_session=synthetic-session; onesa_csrf=synthetic-csrf'});
+  assert.equal(upstream.headers.get('cookie'), null);
+  await exported.proxy(new Request(origin + '/api/v1/guest', {headers: {'x-onesa-guest': forged, cookie: 'onesa_session=synthetic'}}));
+  assert.equal(upstream.headers.get('x-onesa-guest'), null);
+  assert.equal(upstream.headers.get('cookie'), null);
+  await exported.proxy(new Request(origin + '/api/v1/models', {headers: {'x-onesa-guest': forged, cookie: 'onesa_session=synthetic'}}));
+  assert.equal(upstream.headers.get('x-onesa-guest'), null);
+  assert.equal(upstream.headers.get('cookie'), 'onesa_session=synthetic');
+  // The installed app chats without a session as well; one it still holds stays behind.
+  for (const [method, route] of [['GET', '/guest'], ['POST', '/guest/chat']]) for (const headers of [{}, {authorization: 'Bearer nai_' + 's'.repeat(43)}]) {
+    assert.equal((await exported.proxy(new Request(origin + '/api/v1' + route, {method, headers: {origin: 'onesaai://native', ...headers}}))).status, 200);
+    assert.equal(upstream.headers.get('origin'), 'onesaai://native');
+    assert.equal(upstream.headers.get('authorization'), null);
+    assert.equal(Boolean(upstream.headers.get('x-onesa-guest')), method === 'POST');
+  }
+  delete guestProcess.env.VERCEL;
+  console.log('Guest chat boundary: PASS; closed without a key, signed visitor proof, keyed address never forwarded, IPv6 network, forged proof and session removed');
 }
 
 async function legacyMobileCallbackBoundary() {

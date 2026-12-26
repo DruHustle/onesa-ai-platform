@@ -6,6 +6,7 @@ import "./globals.css";
 import { cookies, headers } from "next/headers";
 import { LocaleProvider, type Locale } from "../lib/i18n";
 import { OnesaIdentityProvider } from "../components/onesa-sign-in";
+import { guestProofKey } from "../lib/server/guest-proof";
 import { loadIdentityMethod } from "../lib/server/identity-method";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -48,7 +49,7 @@ export default async function Layout({
         })()}
         <LocaleProvider initialLocale={locale}>
           {identityMethod ? <OnesaIdentityProvider initialMethod={identityMethod} allowLocal={allowLocal} accountHelp={identityMethod.account_url}
-            returning={Boolean(preferences.get("onesa_session")?.value)}>
+            returning={Boolean(preferences.get("onesa_session")?.value)} guestChat={guestProofKey() !== null}>
             <DraftNavigationProvider>{children}</DraftNavigationProvider>
           </OnesaIdentityProvider> : children}
           <CompanyFooter legalName={company.legalName} />

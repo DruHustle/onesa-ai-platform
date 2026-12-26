@@ -21,6 +21,38 @@ Portal client. No browser token/secret or separate paid service is introduced.
 See [shared identity](SHARED_IDENTITY.md#private-configuration-and-storage) for
 exact defaults, callback binding, encryption custody, linking and rollout limits.
 
+## Chat without an account
+
+`ONESA_GUEST_CHAT_ENABLED=false` is the API default; without `ONESA_GUEST_PROOF_KEY`
+the web server also keeps the product overview as its public first page. Enabling the
+feature needs the same private random key (at least 48 characters) on both sides:
+
+| Key | Where | Default and limits |
+| --- | --- | --- |
+| `ONESA_GUEST_CHAT_ENABLED` | API | `false`; `true` also requires a database and the key |
+| `ONESA_GUEST_PROOF_KEY` | API and web server, secret, one per environment | Empty; at least 48 random characters |
+| `ONESA_GUEST_DAILY_MESSAGES` | API, per visitor and UTC day | 25 |
+| `ONESA_GUEST_REQUESTS_PER_MINUTE` | API, all visitors together | 12 |
+| `ONESA_GUEST_CONCURRENCY` | API, answers written at the same time | 2 |
+| `ONESA_GUEST_MAX_OUTPUT_TOKENS` | API, length of one answer | 700 |
+| `ONESA_GUEST_DAILY_NEURON_LIMIT` | API, share of the free Workers AI allowance | 2500, at most half of `ONESA_CLOUDFLARE_DAILY_NEURON_LIMIT` |
+| `ONESA_GUEST_VISITOR_DAILY_NEURON_LIMIT` | API, one visitor's part of that share | 625; the longest question reserves about 460 |
+
+A visitor's counters follow the account-wide ledger: an answer is settled to the same
+final cost, and a call without a known cost keeps its whole reservation in both.
+
+`GET /api/v1/guest` reports whether the chat is open and which limit is reached. `POST /api/v1/guest/chat` streams
+one answer from the turns the browser sends (at most 16 turns, 4,000 characters each and
+12,000 together). The API has no session, account, document or tool in this path and
+stores no message. It keeps only expiring counters under one-way keys. The web server
+removes cookies and any proof a browser sends, then signs the request time and a keyed
+value of the visitor's network that changes every day. The API accepts that proof for two
+minutes and never receives the network address. Requests from another origin, without a
+valid proof or beyond a limit are refused before the model is called. The browser keeps
+the conversation in the open tab only. To close the feature, set the switch to `false`
+and restart the API; the page then leads to the product overview, which offers sign-in
+and no visitor chat.
+
 ## Consumer inference and MCP source candidate
 
 `ONESA_CONSUMER_INFERENCE_ENABLED=false` is the server-only default. Enabling it
