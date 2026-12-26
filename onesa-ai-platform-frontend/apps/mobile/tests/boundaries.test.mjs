@@ -166,6 +166,7 @@ test('native configuration fixes IDs, system appearance, no OTA or hardware perm
   assert.equal(expo.scheme, 'onesaai'); assert.equal(expo.userInterfaceStyle, 'automatic');
   assert.equal(expo.updates.enabled, false); assert.deepEqual(expo.android.permissions, []);
   assert.ok(expo.android.blockedPermissions.includes('android.permission.RECORD_AUDIO'));
-  // iOS reports English on a German phone unless the app declares German.
+  // iOS names the app by this in its sign-in question, and reports English on a German phone unless the app declares German.
+  assert.equal(expo.ios.infoPlist.CFBundleName, 'Onesa AI');
   assert.deepEqual(expo.ios.infoPlist.CFBundleLocalizations, ['en', 'de']);
 });
