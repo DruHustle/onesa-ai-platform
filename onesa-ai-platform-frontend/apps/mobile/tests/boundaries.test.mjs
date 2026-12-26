@@ -45,6 +45,29 @@ test('a lost connection and a refused action keep the session and are explained 
   assert.ok(germanMessages['Response interrupted. You can retry.'] && germanMessages['Onesa AI could not be reached. Check your connection, then try again.']);
 });
 
+test('the screens can tell an ended session from an ordinary failure', async () => {
+  let status = 503;
+  const client = new Client(async () => Response.json({}, { status }), () => client.setCredential(null));
+  client.setCredential(credential);
+  const seen = async () => client.request('/conversations').then(() => assert.fail('answered'), () => client.signedIn);
+  assert.equal(await seen(), true);
+  status = 401; assert.equal(await seen(), false);
+  client.setCredential({ ...credential, expires_at: '2020-01-01T00:00:00Z' }); assert.equal(await seen(), false);
+});
+
+test('an answer that stalls keeps the session, a cancelled one is called cancelled', async () => {
+  const original = globalThis.setTimeout;
+  const stalled = new Client(async () => new Response(new ReadableStream({ start(controller) { controller.enqueue(encoder.encode('{')); } })), () => assert.fail('the session ended'));
+  stalled.setCredential(credential);
+  // Only the client's own time limit is shortened.
+  globalThis.setTimeout = (run, wait, ...rest) => original(run, wait === 30000 ? 20 : wait, ...rest);
+  try { await assert.rejects(stalled.json(z.unknown(), '/auth/me'), error => unavailable(error) && error.message === 'Response interrupted. You can retry.'); }
+  finally { globalThis.setTimeout = original; }
+  const stop = new AbortController(), reading = stalled.json(z.unknown(), '/auth/me', 'GET', undefined, stop.signal);
+  original(() => stop.abort(), 20);
+  await assert.rejects(reading, error => !unavailable(error) && error.message === 'Request cancelled.');
+});
+
 test('a session the service has ended is named, not the abort it causes', async () => {
   const client = new Client(async (_, { signal }) => {
     const body = new ReadableStream({ cancel() { throw signal.reason ?? new Error('signal is aborted without reason'); } });

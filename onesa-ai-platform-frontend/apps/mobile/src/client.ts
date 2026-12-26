@@ -36,6 +36,8 @@ export class Client {
   private readonly transport: Fetch;
   readonly expired: () => void;
   constructor(transport: Fetch, expired: () => void) { this.transport = transport; this.expired = expired; }
+  /** False as soon as the session has ended, before the screens learn of it. */
+  get signedIn() { return this.credential !== null; }
   setCredential(credential: Credential | null) {
     this.generation++;
     for (const request of this.requests) request.abort();
@@ -84,7 +86,8 @@ export class Client {
       const abortBody = () => {
         if (completed) return;
         finish(); void reader.cancel().catch(() => {});
-        downstream?.error(new Error('Request cancelled.'));
+        // Only this client's own time limit remains when nobody cancelled and the account is the same.
+        downstream?.error(signal?.aborted || generation !== this.generation ? new Error('Request cancelled.') : new ApiError(0, 'Response interrupted. You can retry.'));
       };
       controller.signal.addEventListener('abort', abortBody, { once: true });
       const guarded = new ReadableStream<Uint8Array>({

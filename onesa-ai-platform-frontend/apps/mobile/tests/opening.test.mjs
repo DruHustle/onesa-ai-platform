@@ -83,7 +83,7 @@ test('text and control colours keep their contrast in both appearances', () => {
 
 test('a page opens after the iPhone menu is gone, and the keyboard never hides the message box', async () => {
   const app = await read('../App.tsx'), ui = await read('../src/chat-ui.tsx');
-  assert.match(ui, /<Modal visible=\{open && visible\}.*onDismiss=\{dismissed\}/);
+  assert.match(ui, /\{visible && <Modal visible=\{open\}.*onDismiss=\{dismissed\}/);
   assert.doesNotMatch(app, /close\(\); (void )?(browse|connect|register)\(/);
   assert.match(app, /<KeyboardAvoidingView style=\{layout\.page\} behavior="padding">/);
 });

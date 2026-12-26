@@ -14,6 +14,16 @@ import { Action, Bar, Composer, Message, Welcome, type CloseMenu } from './chat-
 
 type ScreenProps = { client: Client; active: boolean };
 
+/** An ended session is explained by the sign-in screen, not here. Back in the workspace, the page loads again. */
+function useProblem({ client, active }: ScreenProps, reload: () => void) {
+  const ended = useRef(false);
+  useEffect(() => { if (active && ended.current) { ended.current = false; reload(); } }, [active]);
+  return (reason: unknown, hint = '') => {
+    if (!client.signedIn) { ended.current = true; return ''; }
+    return hint ? `${failure(reason)} ${hint}` : failure(reason);
+  };
+}
+
 export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
   menu: (close: CloseMenu, conversations?: ReactNode) => ReactNode; initialDraft: string;
 }) {
@@ -30,18 +40,19 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
   const activity = activityRef.current;
   current.current = selected;
   const key = selected || 'new', draft = drafts[key] || '';
+  const problem = useProblem({ client, active }, () => reload());
   const refresh = async (signal?: AbortSignal) => {
     const [list, model] = await Promise.all([client.json(conversationListSchema, '/conversations?limit=100', 'GET', undefined, signal), client.json(modelsSchema, '/models', 'GET', undefined, signal)]);
     if (!signal?.aborted && mounted.current) { setConversations(list.items); setModels(model.items); }
   };
-  useEffect(() => { const stop = new AbortController(); mounted.current = true; void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(failure(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { mounted.current = false; stop.abort(); historyRead.current.cancel(); activity.dispose(); }; }, [client]); // The authenticated workspace remounts on account change.
+  useEffect(() => { const stop = new AbortController(); mounted.current = true; void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(problem(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { mounted.current = false; stop.abort(); historyRead.current.cancel(); activity.dispose(); }; }, [client]); // The authenticated workspace remounts on account change.
   async function open(id: string | null) {
     if (activity.busy) return;
     setPending('');
     follow.current = true;
     current.current = id; setSelected(id); setDetail(null); setPartial(''); setError('');
     await historyRead.current.run(id ? signal => client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, signal) : null, {
-      loading: setLoading, receive: setDetail, failed: e => setError(failure(e)),
+      loading: setLoading, receive: setDetail, failed: e => setError(problem(e)),
     });
   }
   async function send() {
@@ -76,7 +87,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
           await refresh(request.signal);
         }
       } catch (e) {
-        if (owns()) setError(`${failure(e)} ${t('Refresh the conversation before sending again; your message may already be saved.', 'Aktualisieren Sie das Gespräch, bevor Sie erneut senden. Ihre Nachricht ist möglicherweise schon gespeichert.')}`);
+        if (owns()) setError(problem(e, t('Refresh the conversation before sending again; your message may already be saved.', 'Aktualisieren Sie das Gespräch, bevor Sie erneut senden. Ihre Nachricht ist möglicherweise schon gespeichert.')));
       }
     });
   }
@@ -102,7 +113,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
   const status = (value: string) => value === 'completed' ? undefined : value === 'cancelled' ? t('Stopped', 'Gestoppt') : t('Failed', 'Fehlgeschlagen');
   const reload = () => {
     if (selected) void open(selected); // Clears the message first. A failure of the list then stays visible.
-    void refresh().then(() => { if (!selected) setError(''); }, e => setError(failure(e)));
+    void refresh().then(() => { if (!selected) setError(''); }, e => setError(problem(e)));
   };
   return <View style={layout.page}>
     <Bar visible={active} menu={close => menu(close, <>
@@ -157,10 +168,11 @@ export function Knowledge({ client, active }: ScreenProps) {
   const [results, setResults] = useState<z.infer<typeof searchSchema> | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [documentsLoading, setDocumentsLoading] = useState(true), [documentsError, setDocumentsError] = useState('');
   const pending = useRef(false), request = useRef<AbortController | null>(null), documentRead = useRef(new LatestRead());
+  const problem = useProblem({ client, active }, () => void refreshDocuments());
   async function refreshDocuments() {
     setDocumentsError('');
     await documentRead.current.run(signal => client.json(documentsSchema, `${KNOWLEDGE_DOCUMENTS}?limit=100`, 'GET', undefined, signal), {
-      loading: setDocumentsLoading, receive: value => setDocuments(value.items), failed: e => setDocumentsError(failure(e)),
+      loading: setDocumentsLoading, receive: value => setDocuments(value.items), failed: e => setDocumentsError(problem(e)),
     });
   }
   useEffect(() => { void refreshDocuments(); return () => { documentRead.current.cancel(); request.current?.abort(); }; }, [client]);
@@ -168,7 +180,7 @@ export function Knowledge({ client, active }: ScreenProps) {
     if (pending.current || !query.trim() || !active) return;
     pending.current = true; setBusy(true); setError(''); const stop = new AbortController(); request.current = stop;
     try { const value = await client.json(searchSchema, KNOWLEDGE_SEARCH, 'POST', { query: query.trim(), document_ids: [] }, stop.signal); if (!stop.signal.aborted) setResults(value); }
-    catch (e) { if (!stop.signal.aborted) setError(failure(e)); }
+    catch (e) { if (!stop.signal.aborted) setError(problem(e)); }
     finally { pending.current = false; if (!stop.signal.aborted) setBusy(false); }
   }
   return <View style={layout.screen}>
@@ -202,15 +214,17 @@ export function Agents({ client, active }: ScreenProps) {
   const [runs, setRuns] = useState<z.infer<typeof agentRunsSchema>['items']>([]), [tools, setTools] = useState<z.infer<typeof toolsSchema>['items']>([]);
   const [allowed, setAllowed] = useState<string[]>([]), [goal, setGoal] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [loading, setLoading] = useState(true);
   const pending = useRef(false), request = useRef<AbortController | null>(null);
+  const reload = () => void refresh().then(() => setError(''), e => setError(problem(e)));
+  const problem = useProblem({ client, active }, reload);
   const refresh = async (signal?: AbortSignal) => { const [history, available] = await Promise.all([client.json(agentRunsSchema, '/agents/runs?limit=50', 'GET', undefined, signal), client.json(toolsSchema, '/agents/tools', 'GET', undefined, signal)]); if (!signal?.aborted) { setRuns(history.items); setTools(available.items.filter(tool => tool.effect === 'local computation')); } };
-  useEffect(() => { const stop = new AbortController(); void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(failure(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { stop.abort(); request.current?.abort(); }; }, [client]);
+  useEffect(() => { const stop = new AbortController(); void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(problem(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { stop.abort(); request.current?.abort(); }; }, [client]);
   async function run() {
     if (pending.current || !active || !goal.trim() || !allowed.length) return;
     pending.current = true; setBusy(true); setError(''); const stop = new AbortController(); request.current = stop;
     try {
       await client.json(agentRunsSchema.shape.items.element, '/agents/runs', 'POST', { id: Crypto.randomUUID(), goal: goal.trim(), allowed_tools: allowed, steps: [] }, stop.signal);
       if (!stop.signal.aborted) { setGoal(''); await refresh(stop.signal); }
-    } catch (e) { if (!stop.signal.aborted) setError(`${failure(e)} ${t('Refresh history before creating another run.', 'Aktualisieren Sie den Verlauf, bevor Sie einen weiteren Lauf anlegen.')}`); }
+    } catch (e) { if (!stop.signal.aborted) setError(problem(e, t('Refresh history before creating another run.', 'Aktualisieren Sie den Verlauf, bevor Sie einen weiteren Lauf anlegen.'))); }
     finally { pending.current = false; if (!stop.signal.aborted) setBusy(false); }
   }
   const names = allowed.map(name => toolName(name, t)).join(', ');
@@ -234,7 +248,7 @@ export function Agents({ client, active }: ScreenProps) {
         <Copy strong>{title}</Copy>{lines.map((line, n) => <Copy key={n}>{line}</Copy>)}
       </View>; })}
     </Panel>)}
-    <Button secondary disabled={busy || !active} onPress={() => void refresh().then(() => setError('')).catch(e => setError(failure(e)))}>{t('Refresh history', 'Verlauf aktualisieren')}</Button>
+    <Button secondary disabled={busy || !active} onPress={reload}>{t('Refresh history', 'Verlauf aktualisieren')}</Button>
   </View>;
 }
 
@@ -242,15 +256,17 @@ export function Travel({ client, active }: ScreenProps) {
   const [trips, setTrips] = useState<z.infer<typeof tripsSchema>['items']>([]), [selected, setSelected] = useState<z.infer<typeof tripSchema> | null>(null);
   const [destination, setDestination] = useState(''), [duration, setDuration] = useState('3'), [budget, setBudget] = useState(''), [currency, setCurrency] = useState('EUR'), [preferences, setPreferences] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loading, setLoading] = useState(true); const pending = useRef(false), request = useRef<AbortController | null>(null);
+  const reload = () => void refresh().then(() => setError(''), e => setError(problem(e)));
+  const problem = useProblem({ client, active }, reload);
   const refresh = async (signal?: AbortSignal) => { const value = await client.json(tripsSchema, '/travel/trips?limit=50', 'GET', undefined, signal); if (!signal?.aborted) setTrips(value.items); };
-  useEffect(() => { const stop = new AbortController(); void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(failure(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { stop.abort(); request.current?.abort(); }; }, [client]);
+  useEffect(() => { const stop = new AbortController(); void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(problem(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { stop.abort(); request.current?.abort(); }; }, [client]);
   async function plan() {
     if (pending.current || !active) return;
     const length = Number(duration), total = amount(budget);
     if (!destination.trim() || !Number.isInteger(length) || length < 1 || length > 14 || !Number.isFinite(total) || total <= 0 || total > 100000000 || !/^[A-Z]{3}$/.test(currency)) { setError(t('Enter a destination, 1 to 14 days, a positive budget and a three-letter currency.', 'Geben Sie ein Reiseziel, 1 bis 14 Tage, ein positives Budget und eine Währung mit drei Buchstaben ein.')); return; }
     pending.current = true; setBusy(true); setError(''); const stop = new AbortController(); request.current = stop;
     try { const trip = await client.json(tripSchema, '/travel/trips', 'POST', { destination: destination.trim(), duration: length, budget: total, currency, preferences }, stop.signal); if (!stop.signal.aborted) { setSelected(trip); await refresh(stop.signal); } }
-    catch (e) { if (!stop.signal.aborted) setError(`${failure(e)} ${t('Check saved trips before submitting again.', 'Prüfen Sie die gespeicherten Reisen, bevor Sie erneut senden.')}`); }
+    catch (e) { if (!stop.signal.aborted) setError(problem(e, t('Check saved trips before submitting again.', 'Prüfen Sie die gespeicherten Reisen, bevor Sie erneut senden.'))); }
     finally { pending.current = false; if (!stop.signal.aborted) setBusy(false); }
   }
   const editable = active && !busy;
@@ -285,7 +301,7 @@ export function Travel({ client, active }: ScreenProps) {
       <Heading level={2}>{t('Saved trips', 'Gespeicherte Reisen')}</Heading>
       {loading ? <Busy label={t('Loading trips…', 'Reisen werden geladen…')} /> : !trips.length && !error && <Copy muted>{t('Your saved trips will appear here.', 'Hier erscheinen Ihre gespeicherten Reisen.')}</Copy>}
       {trips.map(trip => <Button key={trip.id} secondary selected={selected?.id === trip.id} disabled={busy} onPress={() => setSelected(trip)}>{`${trip.destination} · ${days(trip.duration, t)}`}</Button>)}
-      <Button secondary disabled={!editable} onPress={() => void refresh().then(() => setError('')).catch(e => setError(failure(e)))}>{t('Refresh trips', 'Reisen aktualisieren')}</Button>
+      <Button secondary disabled={!editable} onPress={reload}>{t('Refresh trips', 'Reisen aktualisieren')}</Button>
     </Panel>
   </View>;
 }

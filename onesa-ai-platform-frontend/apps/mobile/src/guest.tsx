@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { describeGuestFailure, guestRequest, maxQuestion, recentTurns, type GuestFailure, type Turn } from '../../../packages/api-client/guest-chat';
 import { chatEvents } from '../../../packages/api-client/sse';
 import { Composer, Message, Welcome } from './chat-ui';
@@ -14,6 +14,8 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
   limit: GuestFailure | null; signIn: () => void; error: string; clearError: () => void;
 }) {
   const color = useTheme();
+  // A chat that opens while someone is writing takes over the keyboard from the box it replaces.
+  const [writing] = useState(() => !!TextInput.State.currentlyFocusedInput());
   const thread = useRef<ComponentRef<typeof ScrollView>>(null), follow = useRef(true), position = useRef(0);
   const request = useRef<AbortController | null>(null);
   const [partial, setPartial] = useState<string | null>(null);
@@ -71,7 +73,7 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
         <Text style={[layout.text, { fontWeight: '700', color: color.accent }]}>{t('Sign in with Onesa', 'Mit Onesa anmelden')}</Text>
       </Pressable>}
     </View>
-    <Composer value={draft} change={change} limit={maxQuestion} submit={() => void send()} stop={() => request.current?.abort()} busy={busy} disabled={disabled} />
+    <Composer focus={writing} value={draft} change={change} limit={maxQuestion} submit={() => void send()} stop={() => request.current?.abort()} busy={busy} disabled={disabled} />
     <View style={{ alignItems: 'center', paddingHorizontal: 18, paddingBottom: 8 }}>
       <Text style={[layout.small, { color: color.muted, textAlign: 'center' }]}>
         {recentTurns(turns).length < turns.length ? `${t('Only your latest messages are considered.', 'Nur Ihre neuesten Nachrichten werden berücksichtigt.')} ` : ''}

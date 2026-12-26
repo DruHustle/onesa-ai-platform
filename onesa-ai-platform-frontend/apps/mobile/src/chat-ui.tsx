@@ -45,7 +45,8 @@ export function Bar({ title, menu, children, visible = true }: {
       ? <Text accessibilityRole="header" style={{ fontSize: 18, fontWeight: '700', color: color.text }}>{title}</Text>
       : <BrandLockup heading color={color.text} soft={color.accent} />}</View>
     {children}
-    <Modal visible={open && visible} transparent animationType="fade" onRequestClose={() => close()} onDismiss={dismissed}>
+    {/* A hidden page must not keep its menu: iOS would leave an invisible layer over the page that swallows every touch. */}
+    {visible && <Modal visible={open} transparent animationType="fade" onRequestClose={() => close()} onDismiss={dismissed}>
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: '#0009' }}>
         <SafeAreaView accessibilityViewIsModal style={{ width: '86%', maxWidth: 380, backgroundColor: color.panel }}>
           <View style={[styles.bar, { paddingLeft: 24 }]}>
@@ -56,7 +57,7 @@ export function Bar({ title, menu, children, visible = true }: {
         </SafeAreaView>
         <Pressable accessible={false} style={layout.page} onPress={() => close()} />
       </View>
-    </Modal>
+    </Modal>}
   </View>;
 }
 
@@ -139,16 +140,16 @@ export function Message({ mine, children, status }: { mine: boolean; children: s
   </View>;
 }
 
-export function Composer({ value, change, submit, stop, disabled, busy = false, stopping = false, guest = false, limit = 32000 }: {
+export function Composer({ value, change, submit, stop, disabled, busy = false, stopping = false, guest = false, limit = 32000, focus = false }: {
   value: string; change: (value: string) => void; submit: () => void; stop?: () => void; disabled: boolean;
-  busy?: boolean; stopping?: boolean; guest?: boolean; limit?: number;
+  busy?: boolean; stopping?: boolean; guest?: boolean; limit?: number; focus?: boolean;
 }) {
   const color = useTheme();
   const action = composerAction({ value, guest, disabled, busy, stopping });
   const blocked = action === 'disabled', label = t('Message Onesa AI', 'Nachricht an Onesa AI');
   return <View style={[styles.composer, { backgroundColor: color.panel, borderColor: color.border }]}>
     <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={color.muted}
-      multiline maxLength={limit} editable={!busy && !disabled} value={value} onChangeText={change}
+      autoFocus={focus} multiline maxLength={limit} editable={!busy && !disabled} value={value} onChangeText={change}
       style={[styles.input, { color: color.text }]} />
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked }}
       accessibilityLabel={busy ? t('Stop response', 'Antwort stoppen') : guest ? t('Sign in to continue', 'Anmelden, um fortzufahren') : t('Send message', 'Nachricht senden')}
