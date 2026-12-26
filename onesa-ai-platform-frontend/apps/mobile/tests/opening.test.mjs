@@ -47,8 +47,9 @@ test('the opening offers every signed-out action and never replaces an open work
 
 test('the chat is the first screen only where the service offers it without an account', async () => {
   const app = await read('../App.tsx'), chat = await read('../src/guest.tsx');
-  assert.match(app, /if \(enabled && mounted\.current\) \{ setGuest\(.*\); setDrafting\(true\); \}/);
+  assert.match(app, /if \(!enabled \|\| !mounted\.current\) return;\s+setGuest\(.*\);\s+if \(!late\) setDrafting\(true\);/);
   assert.match(app, /setCredential\(saved\); return; \} \}\s+if \(sessionEnded\(\)/, 'a saved session opens the workspace');
+  assert.match(app, /const answer = api\.json\(guestSchema, '\/guest'\)\.then[\s\S]*?if \(!late\) setDrafting\(true\);[\s\S]*?Promise\.race\(\[answer,/, 'a slow answer still offers the chat');
   assert.match(app, /setError\(t\('Your session has ended\. Sign in to see your chats\.'.*\s+await offerGuestChat\(\); \}\s+catch [\s\S]{0,500}?\n      await offerGuestChat\(\);\n    \}/, 'a session that ran out says so');
   assert.match(app, /\{!owner && guest \? <GuestChat /);
   assert.ok(chat.includes('This chat is not saved.') && chat.includes('Dieser Chat wird nicht gespeichert.'));

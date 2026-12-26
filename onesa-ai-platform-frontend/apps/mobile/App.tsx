@@ -114,13 +114,16 @@ function Application() {
   }
   // The newly mounted workspace has copied the draft. Never carry it into a later account.
   useEffect(() => { if (credential) { newGuestChat(); setDrafting(false); } }, [credential]);
-  /** Without an answer within a few seconds the opening screen appears as before. */
+  /** Without an answer within a few seconds the opening screen appears as before. A later answer, as on a slow network, still opens the chat to a draft and offers it on the opening screen. */
   async function offerGuestChat() {
-    const wait = new AbortController(), timer = setTimeout(() => wait.abort(), 5000);
-    try {
-      const { enabled, state, reason } = await api.json(guestSchema, '/guest', 'GET', undefined, wait.signal);
-      if (enabled && mounted.current) { setGuest({ limit: state === 'used_up' ? usedUp(reason) : null }); setDrafting(true); }
-    } catch { /* Signing in is still offered. */ } finally { clearTimeout(timer); }
+    let late = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const answer = api.json(guestSchema, '/guest').then(({ enabled, state, reason }) => {
+      if (!enabled || !mounted.current) return;
+      setGuest({ limit: state === 'used_up' ? usedUp(reason) : null });
+      if (!late) setDrafting(true);
+    }).catch(() => { /* Signing in is still offered. */ });
+    await Promise.race([answer, new Promise<void>(done => { timer = setTimeout(() => { late = true; done(); }, 5000); })]);
+    clearTimeout(timer);
   }
   const composing = drafting && !owner && !credential;
   useEffect(() => {
