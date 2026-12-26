@@ -4,7 +4,7 @@ Purpose: maintain the shared interface contract and its independently adopted pr
 
 ## Foundation and ownership
 
-The Company, AI Platform, Robot and Docs experiences share semantic roles and familiar interactions. Each keeps its own authentication, data ownership, framework and release. Chat, Knowledge, Agents and Travel are capabilities within Onesa AI Platform. Administration and operator consoles inherit their product identity.
+The Company, Onesa AI, Robot and Docs experiences share semantic roles and familiar interactions. Each keeps its own authentication, data ownership, framework and release. Chat, Knowledge, Agents and Travel are capabilities within Onesa AI. Administration and operator consoles inherit their product identity.
 
 The canonical CSS source is `onesa-company-portal-frontend/src/styles/onesa-foundation.css` in the Company repository. This repository commits two byte-identical consumer artifacts and records their version, source path and SHA256 in `docs/engineering/design-system.consumer.json`. Builds import only their local copy. Review an owner-source revision, verify its digest, copy the reviewed artifact, update the consumer manifest, run affected checks and promote through `dev → staging → main`. Roll back the consumer independently using its prior qualified artifact. There is no runtime token service or sibling checkout import.
 
@@ -12,7 +12,7 @@ The canonical CSS source is `onesa-company-portal-frontend/src/styles/onesa-foun
 flowchart TB
   Source[Company repository canonical contract 1.0.0] --> Review[Reviewed immutable source and SHA256]
   Review --> Company[Company local artifact]
-  Review --> AI[AI Platform local artifact]
+  Review --> AI[Onesa AI local artifact]
   Review --> Robot[Robot local artifact]
   Review --> Docs[Docs local artifact]
   Company --> Marketing[Public editorial and protected administration shells]
@@ -30,7 +30,7 @@ Text alternative: a reviewed Company-owned CSS artifact is deliberately copied a
 
 ## Tokens and product identities
 
-Use `--onesa-font-body` (Arial, Helvetica, sans-serif) and `--onesa-font-code` (system monospace). Existing installed system fonts avoid a new licensed font dependency. The spacing scale is 4, 8, 12, 16, 24 and 32 CSS pixels at the standard root size; controls have a 44-pixel minimum target and a 6-pixel foundation radius. Density may vary by task. Focus is a visible 3-pixel outline with a 4-pixel offset.
+Use `--onesa-font-body` (Arial, Helvetica, sans-serif) and `--onesa-font-code` (system monospace). Existing installed system fonts avoid a new licensed font dependency. The AI web application sets `--onesa-font-body` to Onest in its own stylesheet, self-hosted from `apps/chat/public/fonts` under the SIL Open Font License kept beside the files, with the same system fonts as fallback. The artwork in `apps/chat/public/opening` is an original render made by Onesa: a decorative illustration, not a photograph. The screens in `apps/chat/public/product` show the real interface with synthetic content. The spacing scale is 4, 8, 12, 16, 24 and 32 CSS pixels at the standard root size; controls have a 44-pixel minimum target and a 6-pixel foundation radius. Density may vary by task. Focus is a visible 3-pixel outline with a 4-pixel offset.
 
 | Role | Canonical variables | Consumer mapping |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Use `--onesa-font-body` (Arial, Helvetica, sans-serif) and `--onesa-font-code` (
 | Product | Explicit name and shell | Accent direction |
 | --- | --- | --- |
 | Company | Onesa / Company; Company Portal / Administration | Navy/blue with restrained cyan |
-| AI | Onesa AI Platform; focused persistent workspace navigation | Indigo |
+| AI | Onesa AI; focused persistent workspace navigation | Indigo |
 | Robot | Onesa Robot; public story or Operator Console | Teal |
 | Docs | Onesa Developer Docs or Onesa Engineering Docs; technical publication | Neutral/slate with restrained blue |
 
@@ -65,7 +65,7 @@ Measure ordinary text at 4.5:1 and qualifying large text and applicable non-text
 
 ## Navigation, identity assets and imagery
 
-The logo links to the current product home; the active capability has `aria-current="page"`. Account controls stay product scoped. External product links use the unique Onesa UG, Onesa AI Platform, Onesa Robot and Onesa Developer Docs labels and indicate leaving the current product. Navigation does not merge sessions or confer access.
+The logo links to the current product home; the active capability has `aria-current="page"`. Account controls stay product scoped. External product links use the unique Onesa UG, Onesa AI, Onesa Robot and Onesa Developer Docs labels and indicate leaving the current product. Navigation does not merge sessions or confer access.
 
 Preserve the approved master mark and recorded source/rights. Use existing approved favicon derivatives and router metadata; do not invent an official mark or add a service worker for icons. Validate icon bytes, dimensions, MIME, HTTP status, document titles and actual tabs at each deployed target. Private customer content, governance records and live telemetry never become decorative screenshots. Internal annotated examples use synthetic fixtures and captions.
 
@@ -79,7 +79,7 @@ Prefer product-count-neutral headlines and marketing copy, such as “Onesa prod
 
 ![Synthetic AI Chat workspace: product identity and capability navigation on the left, honest inference status above content, composer below.](/generated/screenshots/chat.png)
 
-Chat annotations: the product name identifies Onesa AI Platform; the capability navigation stays within that product; the model strip reports its actual configured scope; the composer keeps drafts and Stop independent of appearance. This is a sanitized synthetic application capture, not customer content or a hosted production-readiness claim.
+Chat annotations: the product name identifies Onesa AI; the capability navigation stays within that product; the model strip reports its actual configured scope; the composer keeps drafts and Stop independent of appearance. This is a sanitized synthetic application capture, not customer content or a hosted production-readiness claim.
 
 ![Synthetic Knowledge workspace: labeled upload controls, owner-scoped document list, retrieval results and source actions.](/generated/screenshots/knowledge.png)
 

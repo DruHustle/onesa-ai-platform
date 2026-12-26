@@ -8,7 +8,7 @@ import IndustrialNav from "../components/industrial-nav";
 import DocumentationHelp from "../components/documentation-help";
 import {documentationUrls} from "../lib/documentation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "../components/onesa-sign-in";
+import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity, useReturningVisitor } from "../components/onesa-sign-in";
 import { parseBrowserLogout } from "../lib/identity-method";
 import { describeAllowance, describeChatFailure, draftRestoredNote } from "../lib/chat-failure";
 
@@ -27,6 +27,7 @@ import Link from "next/link";
 import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
 import OnesaLockup from "../components/onesa-lockup";
+import { AuthShell } from "../components/opening";
 const providers: Record<string, string> = {
   cloudflare: "Cloudflare Workers AI", ollama: "Ollama", vllm: "vLLM", llamacpp: "llama.cpp", mock: "mock",
 };
@@ -35,6 +36,7 @@ export default function Chat() {
   const { copy, locale } = useLocale();
   const t = useText();
   const identityMethod = useOnesaIdentity();
+  const returning = useReturningVisitor();
   const [hasWorkspace, setHasWorkspace] = useState(false);
   const [model, setModel] = useState<{
     backend: string;
@@ -427,35 +429,25 @@ export default function Chat() {
     }
   }
   if (!user && (!identityMethod || identityMethod.unavailable))
-    return <main className="auth-shell"><section className="auth-card">
-      <div className="brand"><OnesaLockup/></div>
-      <h1>{locale === "de" ? "Ihr Onesa-Arbeitsbereich" : "Your Onesa workspace"}</h1>
+    return <AuthShell title={locale === "de" ? "Ihr Onesa-Arbeitsbereich" : "Your Onesa workspace"}>
       <IdentityEntryStatus method={identityMethod}/><LanguageSelect/>
-    </section></main>;
+    </AuthShell>;
+  // Someone with a session waits for their workspace, not in front of the sign-in artwork.
+  if (!user && identityMethod?.enabled && checking && returning)
+    return <main className="loading"><span className="brand"><OnesaLockup/></span><p role="status">{copy.opening}</p></main>;
   if (!user && identityMethod?.enabled)
-    return <main className="auth-shell"><section className="auth-card">
-      <div className="brand"><OnesaLockup/></div>
-      <h1>{locale === "de" ? "Gemeinsam weiterdenken." : "Think it through, together."}</h1>
-      <p className="auth-lede">{locale === "de"
-        ? "Chat, Dokumente und Aufgaben an einem geschützten Ort."
-        : "Chat, documents and tasks in one private place."}</p>
+    return <AuthShell title={locale === "de" ? "Gemeinsam weiterdenken." : "Think it through, together."}
+      lead={locale === "de" ? "Chat, Dokumente und Aufgaben an einem geschützten Ort." : "Chat, documents and tasks in one private place."}>
+      <h2>{locale === "de" ? "Arbeitsbereich öffnen" : "Open your workspace"}</h2>
       {error && <p className="error" role="alert">{error}</p>}
       <OnesaSignIn method={identityMethod} preserveDraft={hasWorkspace} onAuthenticated={acceptUser}/>
       <LanguageSelect/>
-    </section></main>;
+    </AuthShell>;
   if (!user)
     return (
-      <main className="auth-shell">
-        <section className="auth-card">
-          <div className="brand">
-            <OnesaLockup/>
-          </div>
-          <h1>{signup ? copy.createTitle : copy.welcome}</h1>
-          <p>{locale==='de'?'Ideen, Wissen und geführte Werkzeuge an einem geschützten Ort.':'Ideas, knowledge and guided tools in one protected place.'}</p>
-          <p>{signup?(locale==='de'?'Die Registrierung hängt von der Freigabe dieser Umgebung ab. Wenn eine Einladung erforderlich ist, verwenden Sie Ihren privaten Einladungslink.':'Registration depends on this environment’s access policy. If an invitation is required, use your private invitation link.'):(locale==='de'?'Mit Ihrem bestehenden Plattformkonto anmelden. Ein Plattformkonto gewährt keinen Administrator-, Engineering- oder Robot-Zugriff.':'Sign in with your existing platform account. A platform account does not grant administrator, engineering or Robot access.')}</p>
-          <nav className="auth-orientation" aria-label={locale==='de'?'Plattform kennenlernen':'Learn about the platform'}><a href={documentationUrls.public+'/docs/public/ai-platform'}>{locale==='de'?'Produkt und Funktionen':'Product and capabilities'}</a><a href={documentationUrls.public+'/docs/public/quickstart'}>{locale==='de'?'Entwickler-Schnellstart':'Developer quickstart'}</a></nav>
+      <AuthShell title={signup ? copy.createTitle : copy.welcome}
+        lead={locale === "de" ? "Ideen, Wissen und geführte Werkzeuge an einem geschützten Ort." : "Ideas, knowledge and guided tools in one protected place."}>
           {(checking || identityMethod?.pending) && <p role="status">{copy.opening}</p>}
-          <Link href="/recovery">{locale === "de" ? "Passwort vergessen?" : "Forgot password?"}</Link>
           {unavailable && <div role="alert"><p>{locale === "de" ? "Der Dienst ist derzeit nicht erreichbar. Bitte versuchen Sie es erneut." : "The service is unavailable. Please retry before signing in."}</p><button type="button" onClick={() => {
             setChecking(true);
             setUnavailable(false);
@@ -504,7 +496,7 @@ export default function Chat() {
               {busy ? copy.wait : signup ? copy.create : copy.signIn}
             </button>
           </form>
-          <LanguageSelect />
+          <Link href="/recovery">{locale === "de" ? "Passwort vergessen?" : "Forgot password?"}</Link>
           <button
             className="switch"
             disabled={checking || busy || unavailable || identityMethod?.pending}
@@ -515,8 +507,10 @@ export default function Chat() {
           >
             {signup ? copy.existing : copy.newAccount}
           </button>
-        </section>
-      </main>
+          <p>{signup?(locale==='de'?'Die Registrierung hängt von der Freigabe dieser Umgebung ab. Wenn eine Einladung erforderlich ist, verwenden Sie Ihren privaten Einladungslink.':'Registration depends on this environment’s access policy. If an invitation is required, use your private invitation link.'):(locale==='de'?'Mit Ihrem bestehenden Plattformkonto anmelden. Ein Plattformkonto gewährt keinen Administrator-, Engineering- oder Robot-Zugriff.':'Sign in with your existing platform account. A platform account does not grant administrator, engineering or Robot access.')}</p>
+          <nav className="auth-orientation" aria-label={locale==='de'?'Plattform kennenlernen':'Learn about the platform'}><a href={documentationUrls.public+'/docs/public/ai-platform'}>{locale==='de'?'Produkt und Funktionen':'Product and capabilities'}</a><a href={documentationUrls.public+'/docs/public/quickstart'}>{locale==='de'?'Entwickler-Schnellstart':'Developer quickstart'}</a></nav>
+          <LanguageSelect />
+      </AuthShell>
     );
   return (
     <main className="workspace">
@@ -540,30 +534,6 @@ export default function Chat() {
         <div className="brand">
           <OnesaLockup/>
         </div>
-        <nav className="feature-nav" aria-label={t("AI workspace", "KI-Arbeitsbereich")}>
-          <Link href="/" aria-current="page">{copy.chat}</Link>
-          <Link href="/work">{t("Work", "Arbeiten")}</Link>
-          <Link href="/plugins">Plugins</Link>
-          <Link href="/knowledge">{copy.knowledge}</Link>
-          <Link href="/agents">{copy.agents}</Link>
-          <Link href="/travel">{copy.travel}</Link>
-          <IndustrialNav />
-        </nav>
-        <nav className="workspace-resources" aria-label={t("Workspace resources", "Arbeitsbereich-Ressourcen")}>
-          <Link href="/settings" prefetch={false}>{t("Account settings", "Kontoeinstellungen")}</Link>
-          {user.administrator && identityMethod?.account_url && (
-            <>
-              <a href={identityMethod.account_url + "?tab=access"}>
-                {locale === "de" ? "Anwendungen verwalten" : "Manage applications"}
-              </a>
-              <a href={new URL("/admin?product=ai", identityMethod.account_url).toString()}>
-                {locale === "de" ? "Onesa-Administratoren verwalten" : "Manage Onesa administrators"}
-              </a>
-            </>
-          )}
-          <DocumentationNav />
-        </nav>
-        <ApplicationsNav />
         <button
           className="new"
           disabled={busy}
@@ -580,12 +550,22 @@ export default function Chat() {
         >
           {copy.newConversation}
         </button>
+        <nav className="feature-nav" aria-label={t("AI workspace", "KI-Arbeitsbereich")}>
+          <Link href="/" aria-current="page">{copy.chat}</Link>
+          <Link href="/work">{t("Work", "Arbeiten")}</Link>
+          <Link href="/plugins">Plugins</Link>
+          <Link href="/knowledge">{copy.knowledge}</Link>
+          <Link href="/agents">{copy.agents}</Link>
+          <Link href="/travel">{copy.travel}</Link>
+          <IndustrialNav />
+        </nav>
         <nav className="conversation-history" aria-label={t("Conversations", "Gespräche")}>
           <RecordPageControls page={history} />
           {list.map((c) => (
             <button
               key={c.id}
               className={`conversation ${c.id === selected ? "selected" : ""}`}
+              aria-current={c.id === selected ? "true" : undefined}
               disabled={busy}
               onClick={() => open(c.id)}
             >
@@ -596,6 +576,21 @@ export default function Chat() {
             <p className="caption">{t("Your saved conversations appear here.", "Hier erscheinen Ihre gespeicherten Gespräche.")}</p>
           )}
         </nav>
+        <nav className="workspace-resources" aria-label={t("Workspace resources", "Arbeitsbereich-Ressourcen")}>
+          <Link href="/settings" prefetch={false}>{t("Account settings", "Kontoeinstellungen")}</Link>
+          <DocumentationNav />
+          {user.administrator && identityMethod?.account_url && (
+            <>
+              <a href={identityMethod.account_url + "?tab=access"}>
+                {locale === "de" ? "Anwendungen verwalten" : "Manage applications"}
+              </a>
+              <a href={new URL("/admin?product=ai", identityMethod.account_url).toString()}>
+                {locale === "de" ? "Onesa-Administratoren verwalten" : "Manage Onesa administrators"}
+              </a>
+            </>
+          )}
+        </nav>
+        <ApplicationsNav />
         <LanguageSelect />
         <div className="account">
           <span className="account-name"><span className="account-avatar" aria-hidden="true">{accountInitials(user.display_name)}</span><span className="account-display-name">{user.display_name}</span></span>
@@ -627,11 +622,13 @@ export default function Chat() {
           <h1 title={list.find((c) => c.id === selected)?.title || copy.chat}>{list.find((c) => c.id === selected)?.title || copy.chat}</h1>
           {selected && (
             <>
-              <button disabled={busy} onClick={rename}>
-                {t("Rename", "Umbenennen")}
+              <button className="topbar-action" disabled={busy} onClick={rename}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3M14.5 7.5l3 3" /></svg>
+                <span>{t("Rename", "Umbenennen")}</span>
               </button>
-              <button className="danger" disabled={busy} onClick={remove}>
-                {t("Delete", "Löschen")}
+              <button className="topbar-action danger" disabled={busy} onClick={remove}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" /></svg>
+                <span>{t("Delete", "Löschen")}</span>
               </button>
             </>
           )}
@@ -641,7 +638,7 @@ export default function Chat() {
           {model ? <>
             {model.real_inference
               ? t("Real inference", "Echte KI-Antworten")
-              : t("Mock inference — no AI model", "Simulierte Antworten – kein KI-Modell")}
+              : t("Mock inference, no AI model", "Simulierte Antworten, kein KI-Modell")}
             {" · "}
             {providerLabel(model.backend)}
             {" · "}
@@ -655,14 +652,13 @@ export default function Chat() {
         }}>
           {!messages.length && partial === null && (
             <div className="welcome">
-              <p className="eyebrow">{locale === "de" ? "BEREIT, WENN SIE ES SIND" : "READY WHEN YOU ARE"}</p>
               <h2>
                 {locale === "de" ? "Große Ideen beginnen" : "Great ideas start"}
                 <br />
                 {locale === "de" ? "mit Fragen." : "with questions."}
               </h2>
               <p>
-                {locale==='de'?'Fragen Sie einfach los. Für Antworten aus Ihren Dateien fügen Sie unter Knowledge Dokumente hinzu.':'Ask anything. For answers from your own files, add documents in Knowledge.'}
+                {locale==='de'?'Fragen Sie einfach los. Für Antworten aus Ihren Dateien fügen Sie unter „Wissen“ Dokumente hinzu.':'Ask anything. For answers from your own files, add documents in Knowledge.'}
               </p>
               <p><Link href="/knowledge">{locale==='de'?'Eigene Wissensquelle hinzufügen':'Add your first knowledge source'}</Link>{' · '}<a href={documentationUrls.public+'/docs/public/applications'}>{locale==='de'?'Anwendungsleitfaden lesen':'Read the application guide'}</a></p>
               <div className="suggestions">

@@ -9,7 +9,7 @@ import { runStatus } from "../../lib/tool-labels";
 
 export default function Agents() {
   const t = useText();
-  return <RequireSession destination="/agents" title={t("Bounded tools", "Begrenzte Werkzeuge")}><AgentsWorkspace /></RequireSession>;
+  return <RequireSession destination="/agents" title={t("Tools you control", "Werkzeuge unter Ihrer Kontrolle")}><AgentsWorkspace /></RequireSession>;
 }
 function AgentsWorkspace() {
   const t = useText();
@@ -43,7 +43,7 @@ function AgentsWorkspace() {
   }
 
   return (
-    <FeatureShell title={t("Bounded tools", "Begrenzte Werkzeuge")}>
+    <FeatureShell title={t("Tools you control", "Werkzeuge unter Ihrer Kontrolle")}>
       <p className="intro">
         {t("Analyze text with a registered local tool. You choose the input and grant permission for each run. No model inference is needed for text statistics.",
           "Analysieren Sie Text mit einem registrierten lokalen Werkzeug. Sie wählen die Eingabe und erteilen für jeden Lauf die Berechtigung. Für Textstatistiken ist kein KI-Modell nötig.")}
@@ -61,7 +61,7 @@ function AgentsWorkspace() {
         <button className="send" disabled={busy || !permission || !goal.trim()}>
           {busy ? t("Running tool…", "Werkzeug läuft…") : t("Run tool", "Werkzeug ausführen")}
         </button>
-        <p className="intro">{t("Local computation · Your private execution history", "Lokale Berechnung · Ihr privater Verlauf")}</p>
+        <p className="hint">{t("Local computation · Your private execution history", "Lokale Berechnung · Ihr privater Verlauf")}</p>
       </form>
       <section aria-labelledby="run-history-title" aria-busy={loading}>
         <h2 id="run-history-title">{t("Run history", "Verlauf")}</h2>

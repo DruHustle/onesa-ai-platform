@@ -1,3 +1,7 @@
+---
+description: "Review Onesa AI Platform release notes, supported documentation versions, API compatibility and changes to local inference and dependencies."
+---
+
 # Release notes and supported versions
 
 ## Reading and navigation in this documentation

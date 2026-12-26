@@ -40,7 +40,7 @@ export default function FeatureShell({
     >
       <header>
         <div className="feature-brand-row">
-          <Link href="/" className="brand" aria-label={t("Onesa AI Platform home", "Onesa AI Platform Startseite")}>
+          <Link href="/" className="brand" aria-label={t("Onesa AI home", "Onesa AI Startseite")}>
             <OnesaLockup/>
           </Link>
           <button
@@ -110,10 +110,11 @@ export default function FeatureShell({
         </div>
       </header>
       <section lang={contentLang ?? locale}>
-        <p className="eyebrow">{copy.workspace}</p>
-        <h1>{title}</h1>
+        <div className="feature-heading">
+          <h1>{title}</h1>
+          {helpTopic && <DocumentationHelp topic={helpTopic} />}
+        </div>
         <ProductionWorkspaceCue />
-        {helpTopic && <DocumentationHelp topic={helpTopic} />}
         {children}
       </section>
     </main>

@@ -15,7 +15,7 @@ name: Free release authorization
         type: string
         required: false
       decision:
-        description: Approve or revoke AI Platform release
+        description: Approve or revoke Onesa AI release
         type: choice
         options:
         - revoke

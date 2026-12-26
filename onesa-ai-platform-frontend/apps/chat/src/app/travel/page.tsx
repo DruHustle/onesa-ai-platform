@@ -168,15 +168,16 @@ function TravelWorkspace() {
       {loadingTrip && <p role="status">{t("Loading saved trip…", "Gespeicherte Reise wird geladen…")}</p>}
       {detailError && <p role="alert">{t("The saved trip is unavailable. Retry or choose another trip.", "Die gespeicherte Reise ist nicht verfügbar. Versuchen Sie es erneut oder wählen Sie eine andere Reise.")} <button onClick={() => {setDetailError(false); setDetailAttempt(value => value + 1);}}>{t("Retry saved trip", "Reise erneut laden")}</button></p>}
       <div className="travel-grid">
-        <nav aria-label={t("Saved trips", "Gespeicherte Reisen")}>
+        <nav className="trip-list" aria-label={t("Saved trips", "Gespeicherte Reisen")}>
           <button disabled={busy || loadingTrip} onClick={() => choose(null)}>
             {t("＋ New trip", "＋ Neue Reise")}
           </button>
           <RecordPageControls page={page} />
-      {trips.map((trip) => (
+          {trips.map((trip) => (
             <button
               disabled={busy || loadingTrip}
               className="trip-link"
+              aria-current={selected?.id === trip.id ? "true" : undefined}
               key={trip.id}
               onClick={() => choose(trip)}
             >
@@ -254,7 +255,7 @@ function TravelWorkspace() {
             </fieldset>
           </form>
           {selected && selected.id === selectedLocation && (
-            <section>
+            <section className="trip-plan">
               <div className="notice">
                 {localizeApiMessage(selected.notice, locale)}{" "}
                 {selected.itinerary.backend === "mock" &&
@@ -280,7 +281,7 @@ function TravelWorkspace() {
                   <li key={i}>{a}</li>
                 ))}
               </ul>
-              <button onClick={remove} disabled={busy}>
+              <button className="danger" onClick={remove} disabled={busy}>
                 {t("Delete trip", "Reise löschen")}
               </button>
             </section>

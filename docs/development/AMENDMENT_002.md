@@ -1,4 +1,4 @@
-# ONESA AI PLATFORM — AMENDMENT 002
+# ONESA AI — AMENDMENT 002
 ## Interactive Documentation, Visual Architecture and Professional PDF Generation
 
 **Repository:** `onesa-ai-platform`  

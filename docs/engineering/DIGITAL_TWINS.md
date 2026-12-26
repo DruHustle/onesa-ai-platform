@@ -1,6 +1,6 @@
 # Digital Twins
 
-Classification: INTERNAL. Owner: Onesa AI Platform maintainers. Contract: v1.
+Classification: INTERNAL. Owner: Onesa AI maintainers. Contract: v1.
 Implementation candidate: 2026-10-25; hosted acceptance and production activation are separate release gates.
 
 Independently pinned viewer dependencies are Three.js 0.186.1, React Three Fiber 9.8.2

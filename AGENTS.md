@@ -1,4 +1,4 @@
-# Onesa AI Platform engineering and agent policies
+# Onesa AI engineering and agent policies
 
 Authoritative agent/contribution/security policy for `onesa-ai-platform` and all components.
 Read README.md, CHANGELOG.md, affected runbooks and roadmap/release
@@ -7,7 +7,7 @@ credentials, history and working functionality; stage only inspected paths.
 
 ## Scope and ownership
 
-Onesa AI Platform is European-based, general-purpose and international; regional
+Onesa AI is European-based, general-purpose and international; regional
 languages/domains are optional specializations. Preserve Chat/Knowledge/Agents/Travel,
 Next.js/TypeScript, FastAPI/Python, PostgreSQL/pgvector and provider interchangeability.
 The canonical source is the standalone `DruHustle/onesa-ai-platform` repository.

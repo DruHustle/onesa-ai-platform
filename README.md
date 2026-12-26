@@ -1,4 +1,4 @@
-# Onesa AI Platform
+# Onesa AI
 
 Canonical source: [DruHustle/onesa-ai-platform](https://github.com/DruHustle/onesa-ai-platform).
 Run product commands from this repository root. The latest application changes
@@ -122,7 +122,7 @@ operation or comparative accuracy/business benefit is claimed. See the
 Public/protected Docs retain source `373889b`; repository metadata commits do not
 republish any component or establish a new authenticated production walkthrough.
 
-Onesa AI Platform is Onesa UG's general-purpose AI workspace for Chat, Work,
+Onesa AI is Onesa UG's general-purpose AI workspace for Chat, Work,
 Plugins, Knowledge, Agents and Travel. It serves European and international applications; regional
 language/domain adaptation is an additional specialization. Existing open-weight
 models come first, with evaluated fine-tuning kept separate.
@@ -195,7 +195,7 @@ Frontend/backend builds use their own contexts; builds do not import sibling sou
 
 ## Native iOS and Android projects
 
-The [native project](onesa-ai-platform-frontend/apps/mobile/README.md) contains React Native screens, reproducible Xcode/Gradle project generation and credential-free build checks. System-browser Onesa consent and a PKCE-bound native session preserve existing account authority. The additive native server bridge remains disabled until the existing backend/frontend release process qualifies it. The new candidate retains the existing `eu.onesa.aiplatform` application identity and `onesaai` callback scheme. The earlier prototype remains available at `onesa-ai-platform-frontend/mobile`; the protected internal release workflow selects `apps/mobile`. This source addition does not claim a signed store build or production activation.
+The [native project](onesa-ai-platform-frontend/apps/mobile/README.md) contains React Native screens, reproducible Xcode/Gradle project generation and credential-free build checks. System-browser Onesa consent and a PKCE-bound native session preserve existing account authority. The additive native server bridge remains disabled until the existing backend/frontend release process qualifies it. The new candidate retains the existing `onesa.ai` application identity and `onesaai` callback scheme. The earlier prototype remains available at `onesa-ai-platform-frontend/mobile`; the protected internal release workflow selects `apps/mobile`. This source addition does not claim a signed store build or production activation.
 
 ## Local quickstart
 

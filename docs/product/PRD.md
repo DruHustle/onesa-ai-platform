@@ -106,7 +106,7 @@ Cloudflare Workers AI; do not describe the current service as entirely self-host
 EU-only. Interface navigation/authentication has EN/DE catalogs; complete workspace
 translation and domain/model language evaluation remain separate work.
 
-Onesa UG is the company. Onesa AI Platform has **Applications** and **Industrial AI**
+Onesa UG is the company. Onesa AI has **Applications** and **Industrial AI**
 tracks. Onesa Robotics develops **Physical AI**, currently demonstrated through its
 protected one-joint software simulator. Chat and Travel are application experiences,
 not the complete company or a demonstrated industrial automation engine. No AGI,

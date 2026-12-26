@@ -288,14 +288,16 @@ infra/oracle/vercel-tools` and `npm ci --ignore-scripts --prefix
 infra/oracle/npm-runtime`, then `node --test
 scripts/release/oracle_dependency_security.test.cjs`. It checks the real NFT,
 TypeScript/config, npm workspace and packlist consumers and asserts that both
-promise and streaming glob calls stop filesystem reads after cancellation.
+promise and streaming glob calls stop filesystem reads after cancellation. It also
+runs hostile context keys against the installed promzard, whose reviewed source
+patch is recorded in `infra/oracle/security-patches`.
 Adversarial matching runs in a worker with memory/time bounds so a regression
 fails the suite without exhausting the runner. CI retains low-severity audits,
 the actual owner-image build and its separate offline provider protocol tests.
 Local package tests cannot replace those image checks or hosted qualification.
 
 Chat's exact eslint 10.12.0, @eslint/config-array 0.23.5 and TypeScript ESTree
-8.71.1 consumers use scoped upstream minimatch 11.0.10 overrides. Run `node --test
+8.71.1 consumers use scoped upstream minimatch 11.0.12 overrides. Run `node --test
 scripts/test_lint_globs.cjs` after the locked Chat install, then
 `make frontend-check`. Real ESLint fixtures must retain file discovery, dotfiles,
 directory ignores, negation, unmatched-pattern errors and fatal parse diagnostics;

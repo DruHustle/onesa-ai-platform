@@ -127,6 +127,25 @@ try{
  const sitemap=await (await requestGet(origin+'/sitemap.xml')).text();expect(sitemap).toContain('https://docs.onesa.eu/');expect(sitemap).not.toContain('localhost');expect(sitemap).not.toContain('/docs/ecosystem/');
  const publicRoutes=[...new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>new URL(match[1]).pathname))];
  expect(publicRoutes.length).toBeGreaterThan(10);
+ // Confirm the initial HTML answers visitors before hydration or screenshot loading.
+ for(const route of ['/assistant','/tutorials']){
+  expect(publicRoutes).toContain(route);
+  const response=await requestGet(origin+route);
+  expect(response.status()).toBe(200);
+  const html=await response.text();
+  expect(html).toMatch(/<meta(?=[^>]*name="description")(?=[^>]*content="[^"]{40,}")[^>]*>/);
+  expect(html).not.toContain('Screenshot unavailable');
+  expect(html).not.toContain('Documentation assistant unavailable');
+  if(route==='/assistant'){
+   expect(html).toContain('Get help with Onesa AI');
+   expect(html).toContain('/docs/public/troubleshooting');
+   expect(html).not.toContain('<textarea');
+  }else{
+   expect(html.match(/What to check/g)).toHaveLength(7);
+   expect(html).toContain('orchard');
+  }
+ }
+
  for(const mode of ['light','dark']){
   await page.emulateMedia({colorScheme:mode});
  for(const width of [320,1440]) for(const route of publicRoutes){

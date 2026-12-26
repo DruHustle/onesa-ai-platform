@@ -269,7 +269,7 @@ permissions, plan/protection and provider controls. Render automatic deployment/
 and Vercel competing production deployment paths must remain disabled. Local configuration
 files are intent; protected provider readback is evidence. Preserve separate public and
 Access-protected documentation releases. Robot simulation, edge distribution and physical
-hardware authorization remain outside AI Platform release scope.
+hardware authorization remain outside Onesa AI release scope.
 
 See [deployment](DEPLOYMENT.md), [private-Free safeguards](../development/PRIVATE_FREE_SAFEGUARDS.md)
 and the protected release register for current source-specific operational evidence.

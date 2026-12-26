@@ -8599,9 +8599,9 @@
           },
           "app_name": {
             "type": "string",
-            "const": "Onesa AI Platform",
+            "const": "Onesa AI",
             "title": "App Name",
-            "default": "Onesa AI Platform"
+            "default": "Onesa AI"
           },
           "platform": {
             "type": "string",

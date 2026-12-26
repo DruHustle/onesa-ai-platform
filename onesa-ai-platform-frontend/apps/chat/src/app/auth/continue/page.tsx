@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { beginOnesaSignIn, registrationPageKey } from "../../../components/onesa-sign-in";
+import { AuthShell } from "../../../components/opening";
 import { useLocale } from "../../../lib/i18n";
 
 export default function ContinueSignIn() {
@@ -22,11 +23,11 @@ export default function ContinueSignIn() {
     void beginOnesaSignIn(next, { reauthenticate: params.get("reauthenticate") === "true", fromRegistration })
       .catch(reason => setError(reason instanceof Error ? reason.message : de ? "Die Anmeldung ist nicht verfügbar" : "Sign-in is unavailable"));
   }, [de]);
-  return <main className="auth-shell"><section className="auth-card">
+  return <AuthShell>
     <h1>{de ? "Anmelden" : "Sign in"}</h1>
     {error ? <>
       <p role="alert">{error}</p>
       <button type="button" className="send" onClick={() => window.location.reload()}>{de ? "Anmeldung erneut versuchen" : "Retry sign-in"}</button>
     </> : <p role="status">{de ? "Anmeldung wird geöffnet…" : "Opening sign-in…"}</p>}
-  </section></main>;
+  </AuthShell>;
 }

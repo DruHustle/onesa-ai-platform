@@ -9,10 +9,10 @@ import { OnesaIdentityProvider } from "../components/onesa-sign-in";
 import { loadIdentityMethod } from "../lib/server/identity-method";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: { default: "Chat | Onesa AI Platform", template: "%s | Onesa AI Platform" },
+  title: { default: "Chat | Onesa AI", template: "%s | Onesa AI" },
   robots: { index: false, follow: false },
   description:
-    "Onesa AI Platform: ask anything, answer from your own documents and turn plans into action, in one private workspace.",
+    "Onesa AI: ask anything, answer from your own documents and turn plans into action, in one private workspace.",
   icons: {
     icon: [{url: "/brand/icons/v1/onesa-ai.svg", type: "image/svg+xml", sizes: "any"}],
     shortcut: "/favicon.ico",
@@ -40,12 +40,15 @@ export default async function Layout({
   return (
     <html lang={locale} data-onesa-product="ai" data-onesa-environment={process.env.VERCEL_ENV === "production" ? "production" : process.env.VERCEL_ENV === "preview" ? "staging" : undefined}>
       <body>
+        {/* The typeface is part of the first view on every page; React moves this into the head. */}
+        <link rel="preload" href="/fonts/onest-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         {(() => {
           const environment = process.env.VERCEL_ENV === "preview" ? "STAGING" : process.env.NODE_ENV === "development" || process.env.VERCEL_ENV === "development" ? "DEVELOPMENT" : null;
-          return environment ? <div className="environment-context" role="region" aria-label="Deployment context">{environment} · Onesa AI Platform</div> : null;
+          return environment ? <div className="environment-context" role="region" aria-label="Deployment context">{environment} · Onesa AI</div> : null;
         })()}
         <LocaleProvider initialLocale={locale}>
-          {identityMethod ? <OnesaIdentityProvider initialMethod={identityMethod} allowLocal={allowLocal} accountHelp={identityMethod.account_url}>
+          {identityMethod ? <OnesaIdentityProvider initialMethod={identityMethod} allowLocal={allowLocal} accountHelp={identityMethod.account_url}
+            returning={Boolean(preferences.get("onesa_session")?.value)}>
             <DraftNavigationProvider>{children}</DraftNavigationProvider>
           </OnesaIdentityProvider> : children}
           <CompanyFooter legalName={company.legalName} />

@@ -73,6 +73,35 @@ for (const mode of ["light", "dark"] as const) {
   });
 }
 
+test("the conversation header stays on one row on phones in both languages", async ({ page }) => {
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const [locale, message, toggle, names] of [
+      ["en", "Message Onesa AI", "Toggle conversations", ["Rename", "Delete", "Open my account"]],
+      ["de", "Nachricht an Onesa AI", "Gespräche ein- oder ausblenden", ["Umbenennen", "Löschen", "Mein Konto öffnen"]],
+    ] as const) {
+      await page.goto("/");
+      await page.evaluate(value => { document.cookie = `onesa_ui_locale=${value}; path=/`; }, locale);
+      await page.reload();
+      await expect(page.getByLabel(message)).toBeEnabled();
+      await page.getByRole("button", { name: toggle }).click();
+      await page.getByRole("button", { name: "Saved project plan", exact: true }).click();
+      const header = page.locator(".topbar");
+      const title = (await header.getByRole("heading", { name: "Saved project plan" }).boundingBox())!;
+      expect(title.width).toBeGreaterThanOrEqual(60);
+      const middle = title.y + title.height / 2;
+      for (const name of [toggle, ...names]) {
+        const target = header.getByRole(name === names[2] ? "link" : "button", { name, exact: true });
+        await expect(target).toBeVisible();
+        const box = (await target.boundingBox())!;
+        expect(Math.min(box.width, box.height), `${name} at ${width}px`).toBeGreaterThanOrEqual(44);
+        expect(Math.abs(box.y + box.height / 2 - middle), `${name} at ${width}px`).toBeLessThanOrEqual(2);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  }
+});
+
 test("mobile workspace options preserve the task and return keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/knowledge");

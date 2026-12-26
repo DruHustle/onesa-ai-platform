@@ -5,12 +5,12 @@
  */
 export default function OnesaLockup() {
   return (
-    <span className="onesa-lockup" role="img" aria-label="Onesa AI Platform">
-      {/* The approved AI Platform mark (identity icons v1); a plain image keeps it static. */}
+    <span className="onesa-lockup" role="img" aria-label="Onesa AI">
+      {/* The approved Onesa AI mark (identity icons v1); a plain image keeps it static. */}
       <img className="onesa-lockup-mark" src="/brand/icons/v1/onesa-ai.svg" alt="" width={32} height={32} aria-hidden="true" />
       <span className="onesa-lockup-text" aria-hidden="true">
         <span className="onesa-lockup-word">onesa</span>
-        <span className="onesa-lockup-product">ai platform</span>
+        <span className="onesa-lockup-product">ai</span>
       </span>
     </span>
   );

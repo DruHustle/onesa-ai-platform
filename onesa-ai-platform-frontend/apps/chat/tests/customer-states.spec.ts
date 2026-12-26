@@ -97,7 +97,7 @@ test("account settings show today's allowance without numbers, and hide it for l
   expect(await accessibilityViolations(page)).toEqual([]);
   state = "unmetered";
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Active sessions" }).or(page.getByRole("heading", { name: "AI Platform sessions" }))).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Active sessions" }).or(page.getByRole("heading", { name: "Onesa AI sessions" }))).toBeVisible();
   await expect(page.getByRole("region", { name: "Today's AI allowance" })).toHaveCount(0);
 });
 
@@ -173,7 +173,7 @@ for (const [width, scheme, textZoom] of [[1280, "light", 1], [320, "light", 1], 
     for (const route of ["/this-page-does-not-exist", "/settings"]) {
       await page.goto(route);
       if (textZoom !== 1) await page.evaluate(zoom => { document.documentElement.style.fontSize = `${zoom * 100}%`; }, textZoom);
-      const lockup = page.getByRole("img", { name: "Onesa AI Platform", exact: true }).first();
+      const lockup = page.getByRole("img", { name: "Onesa AI", exact: true }).first();
       await expect(lockup).toBeVisible();
       await expect.poll(() => lockup.locator("img").evaluate(mark => (mark as HTMLImageElement).complete && (mark as HTMLImageElement).naturalWidth > 0)).toBe(true);
       const shape = await lockup.evaluate(element => {
@@ -181,8 +181,15 @@ for (const [width, scheme, textZoom] of [[1280, "light", 1], [320, "light", 1], 
         const product = element.querySelector<HTMLElement>(".onesa-lockup-product")!;
         const mark = element.querySelector<HTMLImageElement>(".onesa-lockup-mark")!;
         const size = (node: Element) => parseFloat(getComputedStyle(node).fontSize);
-        // Arial/Helvetica descend about 0.21em below the baseline inside their inline box.
-        const baseline = (node: Element) => node.getBoundingClientRect().bottom - 0.21 * size(node);
+        // An empty inline block rests exactly on the baseline, whatever the typeface.
+        const baseline = (node: Element) => {
+          const probe = document.createElement("span");
+          probe.style.display = "inline-block";
+          node.append(probe);
+          const { bottom } = probe.getBoundingClientRect();
+          probe.remove();
+          return bottom;
+        };
         const channel = (value: string) => value.match(/[\d.]+/g)!.slice(0, 3).map(Number);
         const luminance = (value: string) => {
           const [r, g, b] = channel(value).map(c => c / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -204,14 +211,14 @@ for (const [width, scheme, textZoom] of [[1280, "light", 1], [320, "light", 1], 
           wordWeight: Number(getComputedStyle(word).fontWeight) >= 700,
           ratio: Math.round(size(product) / size(word) * 100) / 100,
           productWeight: getComputedStyle(product).fontWeight,
-          sameBaseline: Math.abs(baseline(word) - baseline(product)) <= 2,
+          sameBaseline: Math.abs(baseline(word) - baseline(product)) <= 1,
           oneLine: box.height < size(word) * 1.6,
           fits: box.left >= 0 && box.right <= innerWidth + 1,
           contrast: (light + 0.05) / (dark + 0.05) >= 4.5,
         };
       });
       expect(shape).toEqual({
-        hiddenParts: "true", markLoaded: true, wordText: "onesa", productText: "ai platform",
+        hiddenParts: "true", markLoaded: true, wordText: "onesa", productText: "ai",
         wordWeight: true, ratio: 0.42, productWeight: "400", sameBaseline: true, oneLine: true, fits: true, contrast: true,
       });
     }

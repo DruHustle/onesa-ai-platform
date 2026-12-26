@@ -1,0 +1,12 @@
+{
+  "name": "domutils",
+  "version": "4.1.2",
+  "repository": "https://github.com/fb55/domutils",
+  "tag": "v4.1.2",
+  "tarball": "https://registry.npmjs.org/domutils/-/domutils-4.1.2.tgz",
+  "integrity": "sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==",
+  "license": "BSD-2-Clause",
+  "advisory": "GHSA-42h4-gpjh-8xhf",
+  "additional_advisories": ["GHSA-67qx-9g9r-35qr", "GHSA-qx47-vpjg-465w", "GHSA-f3vc-4w2g-4762", "GHSA-5pwf-qwq7-cwxj"],
+  "change": "Re-export six node checks from upstream domhandler 6.0.1 beside the unmodified upstream module; no upstream implementation changes."
+}

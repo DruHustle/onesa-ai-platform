@@ -1,4 +1,4 @@
-# Standalone AI Platform source
+# Standalone Onesa AI source
 
 The owner restored `DruHustle/onesa-ai-platform` as the canonical source on 9 November 2026.
 Product commands run at this repository root. The existing product workflows remain

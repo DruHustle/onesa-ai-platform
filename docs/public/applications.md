@@ -2,7 +2,7 @@
 
 ## Application directions
 
-**Apps powered by the Onesa AI Platform** apply the same intelligence engine to
+**Apps powered by the Onesa AI** apply the same intelligence engine to
 different industries. Business and investment decision support and smart farming
 are planned applications; they do not yet have dedicated implemented workflows.
 

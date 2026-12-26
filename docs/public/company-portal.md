@@ -1,3 +1,7 @@
+---
+description: "Learn how the Onesa Company Portal separates public pages from staff administration and handles content approvals, enquiries and access control."
+---
+
 # Company Portal product and integration
 
 ## Website and administration

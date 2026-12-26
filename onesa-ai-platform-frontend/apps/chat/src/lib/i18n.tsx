@@ -26,7 +26,6 @@ const english = {
   newConversation: "＋ New conversation",
   signOut: "Sign out",
   language: "Interface language",
-  workspace: "IDEAS INTO ACTION",
 };
 const german: typeof english = {
   chat: "Chat",
@@ -52,7 +51,6 @@ const german: typeof english = {
   newConversation: "＋ Neues Gespräch",
   signOut: "Abmelden",
   language: "Sprache der Oberfläche",
-  workspace: "AUS IDEEN WIRD WIRKUNG",
 };
 export const catalogs = { en: english, de: german };
 export type Locale = keyof typeof catalogs;
@@ -108,7 +106,7 @@ export function LanguageSelect() {
   const { locale, copy, changeLocale } = useLocale();
   return (
     <label className="locale-select">
-      {copy.language}
+      <span>{copy.language}</span>
       <select
         value={locale}
         onChange={(e) => changeLocale(e.target.value as Locale)}
