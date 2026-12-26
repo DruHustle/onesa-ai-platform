@@ -18,6 +18,8 @@ const token = () => Array.from(Crypto.getRandomBytes(32), byte => byte.toString(
 let signingIn = false;
 
 export function restoreSession(): Promise<Credential | null> { return sessions.restore(); }
+/** Whether restoring found a session that has run out, so the app can say so. */
+export const sessionEnded = () => sessions.ended;
 export function clearSession(): Promise<void> { return sessions.clear(); }
 
 export async function signIn(client: Client): Promise<Credential | null> {

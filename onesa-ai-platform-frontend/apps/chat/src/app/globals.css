@@ -2,6 +2,7 @@
 @import "highlight.js/styles/github-dark.css";
 @import "./onesa-foundation.css";
 @import "./opening.css";
+@import "./guest-chat.css";
 
 .production-workspace-cue { display: none; }
 html[data-onesa-environment="production"] .production-workspace-cue { display: inline-block; }
@@ -271,7 +272,6 @@ p {
   width: auto;
 }
 .input-wrap > button { flex: 0 0 auto; white-space: nowrap; }
-.composer-shortcuts { display: block; }
 .send {
   background: var(--accent);
   color: var(--onesa-on-accent);
@@ -822,7 +822,6 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .composer .caption { line-height: 1.6; }
 @media (max-width: 700px) {
   .composer { width: calc(100% - 24px); padding: 8px 0 12px; }
-  .composer-shortcuts { display: none; }
   .input-wrap > .onesa-dictation .onesa-voice-notice:not(:empty) { display: block; }
 }
 
@@ -891,6 +890,61 @@ a.brand { min-height: 44px; }
 .onesa-lockup-word { font-weight: 800; letter-spacing: -.03em; }
 .onesa-lockup-product { margin-left: .5em; font-size: .42em; font-weight: 400; letter-spacing: 0; color: var(--onesa-lockup-tint); }
 @media (forced-colors: active) { .onesa-lockup-product { color: CanvasText; } }
+
+/* Chat workspace: one quiet side panel, one column of conversation, the question box as the
+   centre of a new chat. It shares its look with the chat for visitors. */
+@media (min-width: 701px) { .workspace { grid-template-columns: 272px minmax(0, 1fr); } }
+.workspace .sidebar { gap: 6px; padding: 12px; }
+.workspace .sidebar .brand { min-height: 44px; margin-left: 8px; }
+.workspace .new { min-height: 44px; border-color: transparent; background: none; color: var(--ink); text-align: left; font-weight: 500; font-size: .9375rem; padding: 8px 12px; }
+.workspace .new:hover:enabled { background: var(--onesa-info-surface); filter: none; }
+.workspace .sidebar .feature-nav { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.workspace .sidebar .feature-nav a:hover, .workspace .conversation:hover:enabled { background: var(--onesa-info-surface); text-decoration: none; }
+.workspace .conversation-history { gap: 0; padding: 8px 0; margin-inline: 0; border-bottom: 0; }
+.workspace .conversation-history h2 { margin: 4px 12px 6px; font-size: .8125rem; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.workspace .workspace-resources, .workspace .sidebar .applications-menu, .workspace .account { padding-inline: 12px; }
+:is(.workspace .sidebar, .guest-side) .locale-select { margin: 0; padding-inline: 4px; font-size: .9375rem; }
+:is(.workspace .sidebar, .guest-side) .locale-select > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:is(.workspace .sidebar, .guest-side) .locale-select select { width: 100%; border-color: var(--onesa-divider); }
+.workspace .account { flex-wrap: nowrap; padding-top: 6px; border-top: 1px solid var(--onesa-divider); }
+.workspace .account button { flex: 0 0 5rem; padding: 6px 0; border-color: transparent; color: var(--muted); font-size: .875rem; white-space: normal; text-align: right; }
+.workspace .account button:hover:enabled { color: var(--ink); text-decoration: underline; }
+@media (min-width: 701px) and (pointer: fine) {
+  .workspace .sidebar .feature-nav a, .workspace .conversation, .workspace .workspace-resources a { min-height: 36px; padding-block: 6px; }
+}
+.workspace .topbar { border-bottom: 0; padding-inline: 16px; min-height: 64px; }
+.workspace .topbar button:not(.danger) { border-color: transparent; background: none; }
+.workspace .topbar button.danger { border-color: transparent; background: none; }
+.workspace .topbar button:hover:enabled { background: var(--onesa-info-surface); }
+.workspace .messages { padding: 8px max(16px, calc((100% - 760px) / 2)) 24px; }
+.workspace .composer { width: min(100% - 32px, 760px); padding: 8px 0 12px; }
+.workspace .input-wrap { gap: 2px 8px; padding: 8px; border-radius: 28px; box-shadow: 0 8px 28px #0b15230f; }
+.workspace .input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 28px #0b15230f; }
+.workspace .input-wrap textarea { min-height: 44px; max-height: min(200px, 34dvh); padding: 10px 12px; font-size: 1.0625rem; line-height: 1.45; }
+.workspace .input-wrap textarea:focus-visible { outline: none; } /* The whole box carries the focus ring. */
+.workspace .input-wrap .send { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.workspace .input-wrap .send:disabled { background: var(--onesa-divider); color: var(--ink); opacity: 1; }
+.workspace .input-wrap .send svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.workspace .composer .caption { margin-top: 10px; font-size: .8125rem; line-height: 1.5; }
+.workspace .inference-status { padding: 2px 0 0; border: 0; text-align: center; font-size: .75rem; }
+.workspace .message { padding: 12px 0; }
+.workspace .message.user { position: relative; width: fit-content; max-width: min(85%, 36rem); margin: 16px 0 8px auto; padding: 10px 18px; border-radius: 22px; }
+.workspace .message-actions > button, .workspace .onesa-reader > button, .workspace .voice-options summary { padding-inline: 8px; border-color: transparent; background: none; color: var(--muted); }
+.workspace :is(.message-actions > button, .onesa-reader > button, .voice-options summary):hover { color: var(--ink); background: var(--onesa-info-surface); }
+.workspace .message.assistant .message-actions { margin-left: -8px; }
+.workspace .message.user p:last-of-type { margin-bottom: 0; }
+/* Copying your own question is there on hover and for the keyboard, beside the bubble. */
+.workspace .message.user .message-actions { position: absolute; right: calc(100% + 4px); bottom: 4px; margin: 0; opacity: 0; }
+.workspace .message.user:hover .message-actions, .workspace .message.user .message-actions:focus-within { opacity: 1; }
+@media (hover: none) { .workspace .message.user .message-actions { display: none; } }
+.workspace-empty .messages { flex: 0 1 auto; margin-top: auto; padding-bottom: 0; }
+.workspace-empty .composer { margin-bottom: auto; padding-bottom: 6vh; }
+.workspace .welcome { padding: 16px 0 20px; text-align: center; }
+.workspace .welcome h2 { margin-bottom: 12px; font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem); font-weight: 600; line-height: 1.15; letter-spacing: -.035em; text-wrap: balance; }
+.workspace .welcome > p { max-width: 52ch; margin-inline: auto; font-size: 1rem; text-wrap: balance; }
+.workspace .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 18px 0 6px; }
+.workspace .suggestions button { min-height: 44px; padding: 8px 16px; border-radius: 999px; background: none; font-size: .9375rem; }
+@media (max-width: 479px) { .workspace .suggestions button:nth-child(n + 4) { display: none; } }
 
 /* Today's shared free AI allowance: shown only when it is low or used up. */
 .allowance-note {

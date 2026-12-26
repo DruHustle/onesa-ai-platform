@@ -44,6 +44,8 @@ services:
       ONESA_EMBEDDING_BASE_URL: ${ONESA_EMBEDDING_BASE_URL:-http://embeddings:8000/v1}
       ONESA_EMBEDDING_API_KEY: ${ONESA_EMBEDDING_API_KEY:-}
       ONESA_METRICS_TOKEN: ${ONESA_METRICS_TOKEN:-}
+      ONESA_GUEST_CHAT_ENABLED: ${ONESA_GUEST_CHAT_ENABLED:-false}
+      ONESA_GUEST_PROOF_KEY: ${ONESA_GUEST_PROOF_KEY:-}
     command: [alembic, upgrade, head]
     healthcheck: {disable: true}
     depends_on: {db: {condition: service_healthy}}
@@ -64,6 +66,7 @@ services:
       ONESA_PROXY_TIMEOUT_SECONDS: ${ONESA_PROXY_TIMEOUT_SECONDS:-135}
       ONESA_API_URL: ${ONESA_API_URL:-http://api:8000}
       ONESA_UI_LOCALE: ${ONESA_UI_LOCALE:-en}
+      ONESA_GUEST_PROOF_KEY: ${ONESA_GUEST_PROOF_KEY:-}
     build:
       context: ./onesa-ai-platform-frontend
       dockerfile: Dockerfile

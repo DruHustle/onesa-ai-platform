@@ -3,7 +3,7 @@ export type ModelIdentity = { backend: string; model_identifier: string; real_in
 export type ChatEvent =
   | { kind: "message_start"; conversation_id: string; run_id: string }
   | { kind: "content_delta"; text: string }
-  | { kind: "message_end"; model: ModelIdentity }
+  | { kind: "message_end"; model: ModelIdentity; truncated?: true }
   | { kind: "error"; message: string; code: string };
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -40,7 +40,8 @@ export async function* chatEvents(body: ReadableStream<Uint8Array>): AsyncGenera
           const model = parsed.model;
           if (!started || typeof parsed.message_id !== "string" || !object(model) || typeof model.backend !== "string" || typeof model.model_identifier !== "string" || typeof model.real_inference !== "boolean") throw new Error("Invalid stream completion");
           ended = true;
-          yield { kind, model: { backend: model.backend, model_identifier: model.model_identifier, real_inference: model.real_inference } };
+          yield { kind, model: { backend: model.backend, model_identifier: model.model_identifier, real_inference: model.real_inference },
+            ...(parsed.truncated === true ? { truncated: true as const } : {}) };
         } else if (kind === "error") {
           if (typeof parsed.code !== "string" || typeof parsed.message !== "string" || typeof parsed.request_id !== "string") throw new Error("Invalid stream error");
           ended = true;

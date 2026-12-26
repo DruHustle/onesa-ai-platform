@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("the product overview requires no workspace API and opens the chosen feature", async ({ page }) => {
+test("the product overview requires no workspace API and opens the chosen feature", async ({ page, request }) => {
+  // Where chat without an account is configured, the tour opens it instead of the sign-in page.
+  const guest = (await request.get("/api/v1/guest")).status() !== 404;
   const initialApiCalls: string[] = [];
   const collectApi = (url: string) => {
     const path = new URL(url).pathname;
@@ -12,7 +14,8 @@ test("the product overview requires no workspace API and opens the chosen featur
   });
   await page.goto("/explore");
   await expect(page.getByRole("heading", { level: 1, name: "Bring your biggest questions." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create account" })).toHaveAttribute(
+  if (guest) await expect(page.getByRole("link", { name: "Start chatting" })).toHaveAttribute("href", "/start");
+  else await expect(page.getByRole("link", { name: "Create account" })).toHaveAttribute(
     "href", "https://account.onesa.eu/register?product=ai&platform=web&audience=user",
   );
   const screen = page.getByRole("img", { name: /chat with a synthetic question, its answer and the document/ });
@@ -28,7 +31,7 @@ test("the product overview requires no workspace API and opens the chosen featur
   }
   await page.getByLabel("Interface language").selectOption("de");
   await expect(page.getByRole("heading", { name: "Alles, um größer zu denken" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Chat öffnen" })).toHaveAttribute("href", "/?sign-in=1");
+  await expect(page.getByRole("link", { name: "Chat öffnen" })).toHaveAttribute("href", guest ? "/start" : "/?sign-in=1");
   expect(initialApiCalls).toEqual([]);
   await page.unroute("**/api/**");
   await page.getByRole("link", { name: "Wissen öffnen" }).click();

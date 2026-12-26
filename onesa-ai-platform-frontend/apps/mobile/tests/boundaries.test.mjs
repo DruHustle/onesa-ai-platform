@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { Client } from '../src/client.ts';
-import { apiURL, authorization, callbackCode, CALLBACK, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, NATIVE_ORIGIN, ORIGIN, validCredential } from '../src/protocol.ts';
+import { apiURL, authorization, callbackCode, CALLBACK, guestSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, NATIVE_ORIGIN, ORIGIN, validCredential } from '../src/protocol.ts';
 import { chatEvents } from '../../../packages/api-client/sse.ts';
 
 const id = '765fd0f2-9f1b-48a6-bf1e-b5887b871458';
@@ -65,6 +65,25 @@ test('public PKCE start never receives a retained access token', async () => {
   client.setCredential(credential);
   await client.json(z.unknown(), '/auth/native/start', 'POST', { code_challenge: 'public-challenge', state });
   assert.equal(headers.Authorization, undefined);
+});
+
+test('chat without an account never carries or ends a session and reads only known refusals', async () => {
+  let expired = 0, outgoing, answer = () => Response.json({ enabled: true, state: 'available', resets_at: null });
+  const client = new Client(async (url, init) => { outgoing = { url, init }; return answer(); }, () => { expired++; });
+  assert.deepEqual(await client.json(guestSchema, '/guest'), { enabled: true, state: 'available' });
+  client.setCredential(credential);
+  const body = { messages: [{ role: 'user', content: 'Synthetic question' }] };
+  await client.request('/guest/chat', 'POST', body);
+  assert.equal(outgoing.url, `${ORIGIN}/api/v1/guest/chat`);
+  assert.equal(outgoing.init.headers.Authorization, undefined);
+  assert.equal(outgoing.init.headers.Accept, 'text/event-stream');
+  assert.deepEqual(JSON.parse(outgoing.init.body), body);
+  for (const [status, code, expected] of [[429, 'guest_limit', 'guest_limit'], [403, 'guest_rejected', 'guest_rejected'], [500, 'synthetic private detail', '']]) {
+    answer = () => Response.json({ error: { code, message: 'synthetic private debug trace' } }, { status });
+    await assert.rejects(client.request('/guest/chat', 'POST', body), error => error.status === status && error.code === expected && !error.message.includes('private'));
+  }
+  assert.equal(expired, 0);
+  for (const path of ['/guest/other', '/guest?next=x', '/guest/chat/x']) assert.throws(() => apiURL(path));
 });
 
 test('uncertain writes are issued once and not automatically retried', async () => {
