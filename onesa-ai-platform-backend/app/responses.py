@@ -150,3 +150,5 @@ class GuestStatus(Allowance):
     """Whether chat without an account is open, and the state of its free allowance."""
 
     enabled: bool
+    # Which limit is reached: the visitors' own share, or the allowance of the whole account.
+    reason: Literal["guest_allowance", "model_budget"] | None = None

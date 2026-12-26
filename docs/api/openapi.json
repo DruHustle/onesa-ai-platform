@@ -1685,7 +1685,7 @@
           "guest chat"
         ],
         "summary": "Status",
-        "description": "Whether a visitor can chat right now. Coarse on purpose: no counts, no model details.",
+        "description": "Whether a visitor can chat right now, and which limit is in the way. No counts.",
         "operationId": "status_api_v1_guest_get",
         "responses": {
           "200": {
@@ -9732,6 +9732,21 @@
           "enabled": {
             "type": "boolean",
             "title": "Enabled"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "guest_allowance",
+                  "model_budget"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           }
         },
         "additionalProperties": false,

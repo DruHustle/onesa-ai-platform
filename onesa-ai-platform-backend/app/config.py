@@ -105,6 +105,8 @@ class Settings(BaseSettings):
     guest_concurrency: int = Field(default=2, ge=1, le=16)
     guest_max_output_tokens: int = Field(default=700, ge=64, le=1024)
     guest_daily_neuron_limit: int = Field(default=2500, ge=0, le=5000)
+    # One visitor's part of that slice; the longest question reserves about 460.
+    guest_visitor_daily_neuron_limit: int = Field(default=625, ge=0, le=5000)
 
     loopback_tls_acceptance: bool = False
     # Runtime ledger attached by the application factory; never configuration.

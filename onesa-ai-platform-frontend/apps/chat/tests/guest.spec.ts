@@ -93,7 +93,7 @@ for (const [code, status, text, signIn] of [
   ["guest_allowance", 429, /That's today's free chat without an account\. Sign in to keep going/, true],
   ["model_budget", 429, /Today's free AI allowance is used up/, false],
   ["model_capacity", 429, /Many people are asking right now/, false],
-  ["guest_rejected", 403, /The answer was interrupted/, false],
+  ["guest_rejected", 403, /Chat without an account is not available right now\. Sign in to continue\./, true],
 ] as const) {
   test(`a refusal (${code}) explains itself and keeps the question`, async ({ page }) => {
     await page.route("**/api/v1/guest/chat", route => refuse(route, code, status));
@@ -157,7 +157,101 @@ test("the chat gives way to the tour when it is switched off", async ({ page }) 
   await page.unroute("**/api/v1/guest");
   await page.route("**/api/v1/guest", route => route.fulfill({ json: { enabled: false, state: "available", resets_at: null } }));
   await page.goto("/start");
-  await expect(page).toHaveURL(/\/explore$/);
+  // The tour then offers an account instead of leading straight back to the closed chat.
+  await expect(page).toHaveURL(/\/explore\?chat=off$/);
+  await expect(page.getByRole("link", { name: "Create account" }).first()).toBeVisible();
+  await expect(page.locator('a[href="/start"]')).toHaveCount(0);
+});
+
+test("someone with a session stays in their own workspace after the tour", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "onesa_session", value: "synthetic", url: baseURL! }]);
+  await page.goto("/explore");
+  await expect(page.locator('a[href="/start"]')).toHaveCount(0);
+});
+
+test("signing in cannot help once the whole allowance is used up", async ({ page }) => {
+  await page.unroute("**/api/v1/guest");
+  await page.route("**/api/v1/guest", route => route.fulfill({ json: { enabled: true, state: "used_up", resets_at: null, reason: "model_budget" } }));
+  await page.goto("/start");
+  const notice = page.locator(".guest-notice");
+  await expect(notice).toContainText("Today's free AI allowance is used up");
+  await expect(notice.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await page.getByRole("combobox").first().selectOption("de");
+  await expect(notice).toContainText("heute");
+  await expect(notice).not.toContainText("Today");
+});
+
+async function signedIn(page: Page) {
+  const list = { items: [], total: 0, limit: 20, offset: 0 };
+  await page.route("**/api/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/guest")) return route.fulfill({ json: { enabled: true, state: "available", resets_at: null } });
+    if (path.endsWith("/auth/me")) return route.fulfill({ json: { id: "synthetic-user", display_name: "Synthetic customer", email: "synthetic@example.test" } });
+    if (path.endsWith("/documentation/access")) return route.fulfill({ json: { engineering: false } });
+    if (path.endsWith("/auth/logout")) return route.fulfill({ status: 503, json: { error: { code: "identity_logout_incomplete", message: "Signed out here" } } });
+    return route.fulfill({ json: list });
+  });
+}
+
+test("a typed question follows the visitor through sign-in, once", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/start");
+  await page.getByLabel("Message Onesa AI").fill("Explain my contract");
+  await page.getByRole("navigation", { name: "Onesa AI account" }).getByRole("link", { name: "Sign in" }).click();
+  const box = page.getByLabel("Message Onesa AI");
+  await expect(page.getByRole("button", { name: /^Sign out/ })).toBeVisible();
+  await expect(box).toHaveValue("Explain my contract");
+  await page.reload();
+  await expect(page.getByRole("button", { name: /^Sign out/ })).toBeVisible();
+  await expect(box).toHaveValue("");
+});
+
+test("signing out leaves no earlier visitor chat in the tab", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/v1/guest/chat", route => answer(route, "Private to this tab"));
+  await page.goto("/start");
+  const box = page.getByLabel("Message Onesa AI");
+  await box.fill("A question");
+  await box.press("Enter");
+  await expect(page.locator(".message.assistant")).toContainText("Private to this tab");
+  await page.goto("/");
+  const signOut = page.getByRole("button", { name: /^Sign out/ });
+  await signOut.click();
+  await expect(signOut).toHaveCount(0);
+  await page.goto("/start");
+  await expect(page.getByRole("heading", { level: 1, name: "Great ideas start with questions." })).toBeVisible();
+  await expect(page.locator(".message")).toHaveCount(0);
+});
+
+test("a failed question returns even when a follow-up was typed", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/guest/chat", async route => { await held; await refuse(route, "model_capacity"); });
+  await page.goto("/start");
+  const box = page.getByLabel("Message Onesa AI");
+  await box.fill("First question");
+  await box.press("Enter");
+  await box.fill("And a follow-up");
+  release();
+  await expect(page.locator(".guest-notice")).toContainText("Many people are asking right now");
+  await expect(box).toHaveValue("First question\n\nAnd a follow-up");
+});
+
+test("an answer without text never blocks the next question", async ({ page }) => {
+  const bodies: { messages: unknown[] }[] = [];
+  await page.route("**/api/v1/guest/chat", route => {
+    bodies.push(route.request().postDataJSON());
+    return answer(route, bodies.length === 1 ? "\n" : "A real answer");
+  });
+  await page.goto("/start");
+  const box = page.getByLabel("Message Onesa AI");
+  await box.fill("Ask me");
+  await box.press("Enter");
+  await expect(page.locator(".guest-notice")).toBeVisible();
+  await expect(box).toHaveValue("Ask me");
+  await box.press("Enter");
+  await expect(page.locator(".message.assistant")).toContainText("A real answer");
+  expect(bodies.map(body => body.messages.length)).toEqual([1, 1]);
 });
 
 test("the chat fits phones and has no accessibility violations in either language and appearance", async ({ page, baseURL }) => {

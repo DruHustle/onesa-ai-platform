@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeGuestFailure, guestRequest, recentTurns, renewalTime } from "./guest-chat.ts";
+import { describeGuestFailure, guestRequest, recentTurns, renewalTime, usedUp } from "./guest-chat.ts";
 
 const turn = (role, text = role) => ({ id: crypto.randomUUID(), role, text });
 const talk = count => Array.from({ length: count }, (_, index) => turn(index % 2 ? "assistant" : "user", String(index)));
@@ -23,6 +23,9 @@ test("limits offer sign-in only where signing in helps", () => {
   assert.deepEqual([describe("guest_limit").signIn, describe("guest_allowance").signIn], [true, true]);
   assert.match(describe("guest_limit").text, /Sign in to keep going, or come back after 01:00/);
   assert.match(describe("guest_limit", "de").text, /Melden Sie sich an, um weiterzumachen, oder kommen Sie nach 01:00 Uhr wieder/);
+  assert.equal(describe("guest_rejected").signIn, true);
+  assert.deepEqual(["model_budget", "guest_allowance", null, undefined].map(reason => usedUp(reason).code),
+    ["model_budget", "guest_allowance", "guest_allowance", "guest_allowance"]);
   for (const code of ["model_budget", "model_capacity", "inference_timeout", "request_failed"])
     assert.equal(describe(code).signIn, false, code);
 });
@@ -34,4 +37,8 @@ test("a request holds only roles and text", () => {
 test("the renewal is midnight UTC in local time", () => {
   const now = new Date("2026-12-31T22:30:00Z"), reset = new Date("2027-01-01T00:00:00Z");
   assert.equal(renewalTime(now), reset.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));
+});
+
+test("a stored answer without text never blocks later questions", () => {
+  assert.deepEqual(guestRequest([turn("user", "Hi"), turn("assistant", "\n"), turn("user", "x")]).messages.map(item => item.content), ["Hi", "x"]);
 });

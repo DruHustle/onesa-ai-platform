@@ -22,6 +22,7 @@ test('a delayed expiry clear cannot delete a newer successful sign-in', async ()
   finishDelete();
   await Promise.all([clearing, signingIn]);
   assert.deepEqual(await store.restore(), credential);
+  assert.equal(store.ended, false);
 });
 
 test('invalid restored data is deleted before a later credential is saved', async () => {
@@ -50,4 +51,14 @@ test('storage failures remain visible and do not deadlock later cleanup', async 
   await store.save(credential).catch(error => { failed = error.message === 'synthetic keychain failure'; });
   await store.clear();
   assert.equal(failed, true); assert.equal(removed, true);
+});
+
+test('a saved session that ran out is removed and remembered, an empty store is not', async () => {
+  const memory = value => ({ value, read() { return Promise.resolve(this.value); }, write() { throw new Error('unexpected'); }, remove() { this.value = null; return Promise.resolve(); } });
+  const empty = new SessionStore(memory(null));
+  assert.equal(await empty.restore(), null);
+  assert.equal(empty.ended, false);
+  const storage = memory(JSON.stringify({ ...credential, expires_at: '2000-01-01T00:00:00Z' })), store = new SessionStore(storage);
+  assert.equal(await store.restore(), null);
+  assert.deepEqual([store.ended, storage.value], [true, null]);
 });

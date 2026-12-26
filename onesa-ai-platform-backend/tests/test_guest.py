@@ -1,9 +1,11 @@
 """Chat without an account: attested, stateless and inside its own free slice."""
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncIterator
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -11,13 +13,21 @@ from sqlalchemy import text
 
 from app import guest, provider_budget
 from app.config import Settings
-from app.inference import InferenceError, active_stats
+from app.inference import CloudflareModelClient, InferenceError, active_stats
 from app.main import create_app
 
 KEY = "synthetic-guest-proof-key-for-tests-only-0123456789"
 VISITOR = "a" * 64
 OTHER = "b" * 64
 ASK = {"messages": [{"role": "user", "content": "What is photosynthesis?"}]}
+REAL = object()  # The configured provider client instead of a synthetic one.
+
+
+def cost(prompt, completion):
+    rates = provider_budget.GENERATION_RATES["@cf/google/gemma-4-26b-a4b-it"]
+    return provider_budget.milli_neurons(prompt, rates[0]) + provider_budget.milli_neurons(
+        completion, rates[1]
+    )
 
 
 class Model:
@@ -36,6 +46,7 @@ class Model:
         stats = active_stats.get()
         if stats is not None:
             stats.finish_reason = self.finish
+            stats.account_charge = None if self.usage is None else cost(*self.usage)
             if self.usage:
                 stats.input_tokens, stats.output_tokens = self.usage
 
@@ -60,7 +71,7 @@ def visit(pg):
 
     def start(model=None, **changes):
         config = settings(pg, **changes)
-        client = TestClient(create_app(config, model or Model()))
+        client = TestClient(create_app(config, None if model is REAL else model or Model()))
         client.__enter__()
         client.headers["Origin"] = config.public_origin
         opened.append(client)
@@ -199,8 +210,9 @@ CLOUDFLARE = {
 }
 
 
-def used(pg):
-    key = guest.neuron_key(guest.datetime.now(guest.UTC))
+def used(pg, who=None):
+    today = guest.datetime.now(guest.UTC)
+    key = guest.visitor_neuron_key(today, who) if who else guest.neuron_key(today)
     with pg.connect() as db:
         return db.scalar(text("SELECT count FROM rate_buckets WHERE key=:key"), {"key": key})
 
@@ -209,14 +221,15 @@ def test_visitors_stay_inside_their_own_slice(visit, pg):
     api = visit(guest_daily_neuron_limit=30, **CLOUDFLARE)
     assert api.get("/api/v1/guest").json()["state"] == "available"
     events(api.post("/api/v1/guest/chat", headers=headers(), json=ASK))
-    rates = provider_budget.GENERATION_RATES[CLOUDFLARE["model_name"]]
     # The reservation was replaced by the reported cost of this one answer.
-    assert used(pg) == provider_budget.milli_neurons(40, rates[0]) + provider_budget.milli_neurons(
-        6, rates[1]
-    )
+    assert used(pg) == used(pg, VISITOR) == cost(40, 6)
     with pg.begin() as db:
-        db.execute(text("UPDATE rate_buckets SET count = 29000 WHERE count > 100"))
-    assert api.get("/api/v1/guest").json()["state"] == "used_up"
+        db.execute(
+            text("UPDATE rate_buckets SET count = 29000 WHERE key = :key"),
+            {"key": guest.neuron_key(guest.datetime.now(guest.UTC))},
+        )
+    status = api.get("/api/v1/guest").json()
+    assert (status["state"], status["reason"]) == ("used_up", "guest_allowance")
     assert code(api.post("/api/v1/guest/chat", headers=headers(OTHER), json=ASK)) == (
         429,
         "guest_allowance",
@@ -227,8 +240,7 @@ def test_visitors_stay_inside_their_own_slice(visit, pg):
 def test_an_answer_without_reported_cost_keeps_its_reservation(visit, pg):
     api = visit(Model(usage=None), guest_daily_neuron_limit=100, **CLOUDFLARE)
     events(api.post("/api/v1/guest/chat", headers=headers(), json=ASK))
-    rates = provider_budget.GENERATION_RATES[CLOUDFLARE["model_name"]]
-    assert used(pg) > provider_budget.milli_neurons(700, rates[1])
+    assert used(pg) == used(pg, VISITOR) > cost(0, 700)
 
 
 def test_failure_before_any_text_costs_the_visitor_slice_nothing(visit, pg):
@@ -240,6 +252,127 @@ def test_failure_before_any_text_costs_the_visitor_slice_nothing(visit, pg):
     received = events(api.post("/api/v1/guest/chat", headers=headers(), json=ASK))
     assert received[-1][0] == "error" and received[-1][1]["code"] == "model_budget"
     assert used(pg) == 0
+
+
+def test_one_visitor_cannot_use_up_the_share_of_all(visit, pg):
+    # Answers without a reported cost keep the whole reservation, about 460 for this question.
+    api = visit(Model(usage=None), **CLOUDFLARE)
+    longest = {"messages": [{"role": "user", "content": "\U0001f331" * 4000}] * 3}
+    events(api.post("/api/v1/guest/chat", headers=headers(), json=longest))
+    assert 450_000 < used(pg) < 625_000
+    kept = used(pg)
+    assert code(api.post("/api/v1/guest/chat", headers=headers(), json=longest)) == (
+        429,
+        "guest_limit",
+    )
+    assert used(pg) == used(pg, VISITOR) == kept
+    events(api.post("/api/v1/guest/chat", headers=headers(OTHER), json=ASK))
+
+
+def sse(*frames):
+    return "".join(f"data: {json.dumps(frame)}\n\n" for frame in frames)
+
+
+HELLO = {"choices": [{"index": 0, "delta": {"content": "Hello"}, "finish_reason": None}]}
+STOP = {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+USAGE = {"choices": [], "usage": {"prompt_tokens": 40, "completion_tokens": 6}}
+DONE = "data: [DONE]\n\n"
+
+
+async def silent(request: httpx.Request) -> httpx.Response:
+    raise httpx.ReadTimeout("synthetic", request=request)
+
+
+@pytest.mark.parametrize(
+    ("reply", "charge"),
+    [
+        (lambda _: httpx.Response(200, text=sse(HELLO, STOP, USAGE) + DONE), cost(40, 6)),
+        (lambda _: httpx.Response(503), 0),
+        (lambda _: httpx.Response(200, text=sse(HELLO, STOP) + DONE), None),
+        (lambda _: httpx.Response(200, text=sse(HELLO, USAGE)), None),
+        (lambda _: httpx.Response(200, text=""), None),
+        (silent, None),
+    ],
+    ids=["complete", "refused", "no-usage", "broken-after-usage", "empty", "timeout"],
+)
+def test_visitor_share_never_gives_back_more_than_the_account_ledger(visit, pg, reply, charge):
+    api = visit(REAL, **CLOUDFLARE)
+    config = api.app.state.guest_client.settings
+    assert config.model_max_output_tokens == 700
+    api.app.state.guest_client = CloudflareModelClient(config, httpx.MockTransport(reply))
+    events(api.post("/api/v1/guest/chat", headers=headers(), json=ASK))
+    account = provider_budget.current(config).used(config.model_base_url)
+    assert used(pg) == used(pg, VISITOR) == account
+    assert account == charge if charge is not None else account > cost(0, 700)
+
+
+def test_leaving_before_the_first_word_stays_counted(visit, pg):
+    api = visit(REAL, **CLOUDFLARE)
+    config = api.app.state.guest_client.settings
+    called = asyncio.Event()
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        called.set()
+        await asyncio.sleep(30)
+        return httpx.Response(503)
+
+    api.app.state.guest_client = CloudflareModelClient(config, httpx.MockTransport(slow))
+
+    async def leave() -> None:
+        body = json.dumps(ASK).encode()
+        sent = False
+
+        async def receive():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            await called.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            pass
+
+        values = headers() | {
+            "Host": "testserver",
+            "Origin": config.public_origin,
+            "Content-Type": "application/json",
+            "Content-Length": str(len(body)),
+        }
+        await asyncio.wait_for(
+            api.app(
+                {
+                    "type": "http",
+                    "asgi": {"version": "3.0", "spec_version": "2.3"},
+                    "http_version": "1.1",
+                    "method": "POST",
+                    "scheme": "http",
+                    "path": "/api/v1/guest/chat",
+                    "raw_path": b"/api/v1/guest/chat",
+                    "query_string": b"",
+                    "headers": [(k.lower().encode(), v.encode()) for k, v in values.items()],
+                    "client": ("testclient", 1),
+                    "server": ("testserver", 80),
+                },
+                receive,
+                send,
+            ),
+            10,
+        )
+
+    api.portal.call(leave)
+    assert api.app.state.guest_slots._value == config.guest_concurrency
+    account = provider_budget.current(config).used(config.model_base_url)
+    assert used(pg) == used(pg, VISITOR) == account > cost(0, 700)
+
+
+def test_status_names_the_limit_that_signing_in_cannot_lift(visit):
+    api = visit(**CLOUDFLARE)
+    config = api.app.state.settings
+    budget = provider_budget.current(config)
+    budget.reserve(config.model_base_url, budget.limit - 1000)
+    status = api.get("/api/v1/guest").json()
+    assert (status["state"], status["reason"]) == ("used_up", "model_budget")
 
 
 def test_long_answer_is_marked_as_shortened(visit):

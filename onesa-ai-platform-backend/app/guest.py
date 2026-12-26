@@ -114,6 +114,10 @@ def neuron_key(day: datetime) -> str:
     return digest(f"guest:neurons:{day.date().isoformat()}")
 
 
+def visitor_neuron_key(day: datetime, who: str) -> str:
+    return digest(f"guest:visitor-neurons:{day.date().isoformat()}:{who}")
+
+
 def ceiling(config: Settings, messages: list[ModelMessage]) -> int:
     """Upper bound of one answer in milli-neurons; zero when calls are not metered."""
     rates = provider_budget.GENERATION_RATES.get(config.model_name)
@@ -124,12 +128,12 @@ def ceiling(config: Settings, messages: list[ModelMessage]) -> int:
     ) + provider_budget.milli_neurons(config.guest_max_output_tokens, rates[1])
 
 
-def admit(request: Request, who: str, amount: int) -> str:
+def admit(request: Request, who: str, amount: int) -> tuple[str, str]:
     """Count one question. A refused question rolls back, so it costs nothing."""
     config: Settings = request.app.state.settings
     instant = datetime.now(UTC)
     tomorrow = instant + timedelta(days=1)
-    neurons = neuron_key(instant)
+    own, shared = visitor_neuron_key(instant, who), neuron_key(instant)
     with Session(request.app.state.engine) as db:
         db.execute(delete(RateBucket).where(RateBucket.expires_at < now()))
         for key, add, limit, expires, code, message in (
@@ -150,7 +154,15 @@ def admit(request: Request, who: str, amount: int) -> str:
                 "Today's free messages are used up; sign in to continue",
             ),
             (
-                neurons,
+                own,
+                amount,
+                config.guest_visitor_daily_neuron_limit * 1000,
+                tomorrow,
+                "guest_limit",
+                "Today's free messages are used up; sign in to continue",
+            ),
+            (
+                shared,
                 amount,
                 config.guest_daily_neuron_limit * 1000,
                 tomorrow,
@@ -170,33 +182,27 @@ def admit(request: Request, who: str, amount: int) -> str:
                 db.rollback()
                 fail(429, code, message)
         db.commit()
-    return neurons
+    return own, shared
 
 
-def settle(
-    request: Request, key: str, reserved: int, stats: GenerationStats, any_text: bool
-) -> None:
-    """Replace the reservation with the reported cost; keep it when the cost is unknown."""
-    rates = provider_budget.GENERATION_RATES.get(request.app.state.settings.model_name)
-    if not reserved or rates is None:
-        return
-    if stats.input_tokens is not None and stats.output_tokens is not None:
-        actual = provider_budget.milli_neurons(
-            stats.input_tokens, rates[0]
-        ) + provider_budget.milli_neurons(stats.output_tokens, rates[1])
-    elif not any_text:
-        # Nothing was generated for the visitor. The account-wide ledger still keeps
-        # its own reservation, and that one is what protects the free allocation.
-        actual = 0
-    else:
+def settle(request: Request, keys: tuple[str, str], reserved: int, stats: GenerationStats) -> None:
+    """Follow the account-wide ledger: the same final cost, or the whole reservation.
+
+    Refunding visitors more than that ledger gave back would let them use up what
+    signed-in people need.
+    """
+    if not reserved or stats.account_charge is None:
         return
     try:
         with Session(request.app.state.engine) as db:
-            db.execute(
-                update(RateBucket)
-                .where(RateBucket.key == key)
-                .values(count=func.greatest(RateBucket.count + actual - reserved, 0))
-            )
+            for key in keys:  # The order in which admit() locks them.
+                db.execute(
+                    update(RateBucket)
+                    .where(RateBucket.key == key)
+                    .values(
+                        count=func.greatest(RateBucket.count + stats.account_charge - reserved, 0)
+                    )
+                )
             db.commit()
     except Exception:
         pass  # The full reservation remains counted, which is the safe direction.
@@ -204,11 +210,13 @@ def settle(
 
 @router.get("", response_model=GuestStatus)
 def status(request: Request) -> dict[str, Any]:
-    """Whether a visitor can chat right now. Coarse on purpose: no counts, no model details."""
+    """Whether a visitor can chat right now, and which limit is in the way. No counts."""
     config: Settings = request.app.state.settings
     if not config.guest_chat_enabled:
-        return {"enabled": False, "state": "used_up", "resets_at": None}
+        return {"enabled": False, "state": "used_up", "resets_at": None, "reason": None}
     state, resets_at = provider_budget.allowance(config)
+    # Signing in helps only while the account-wide allowance lasts.
+    reason = "model_budget" if state == "used_up" else None
     if state in {"available", "low"}:
         smallest = ceiling(config, [])
         with Session(request.app.state.engine) as db:
@@ -216,8 +224,8 @@ def status(request: Request) -> dict[str, Any]:
                 select(RateBucket.count).where(RateBucket.key == neuron_key(datetime.now(UTC)))
             )
         if (used or 0) + smallest > config.guest_daily_neuron_limit * 1000:
-            state = "used_up"
-    return {"enabled": True, "state": state, "resets_at": resets_at}
+            state, reason = "used_up", "guest_allowance"
+    return {"enabled": True, "state": state, "resets_at": resets_at, "reason": reason}
 
 
 @router.post("/chat", response_model=None)
@@ -232,7 +240,7 @@ async def chat(body: GuestChatRequest, request: Request) -> StreamingResponse:
     if slots.locked():
         fail(429, "model_capacity", "Onesa AI is busy; retry in a moment")
     reserved = ceiling(config, messages)
-    key = await run_in_threadpool(admit, request, who, reserved)
+    keys = await run_in_threadpool(admit, request, who, reserved)
     metadata = model_metadata(config)
     stats = GenerationStats()
 
@@ -294,7 +302,7 @@ async def chat(body: GuestChatRequest, request: Request) -> StreamingResponse:
             )
         finally:
             with CancelScope(shield=True):
-                await run_in_threadpool(settle, request, key, reserved, stats, size > 0)
+                await run_in_threadpool(settle, request, keys, reserved, stats)
 
     return StreamingResponse(
         generate(),

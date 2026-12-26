@@ -10,6 +10,7 @@ export function recentTurns(turns: Turn[]): Turn[] {
   const kept: Turn[] = [];
   let characters = 0;
   for (const turn of [...turns].reverse()) {
+    if (!turn.text.trim()) continue; // The API refuses a turn without text.
     characters += turn.text.length;
     if (kept.length === maxTurns || characters > maxCharacters) break;
     kept.unshift(turn);
@@ -30,9 +31,14 @@ export function renewalTime(now: Date): string {
 }
 
 export type GuestNotice = { text: string; signIn: boolean };
+export type GuestFailure = { status: number; code: string; stopped?: boolean; network?: boolean };
+
+/** The limit that the status route reports. Signing in cannot help once the whole allowance is gone. */
+export const usedUp = (reason?: string | null): GuestFailure =>
+  ({ status: 429, code: reason === "model_budget" ? "model_budget" : "guest_allowance" });
 
 export function describeGuestFailure(
-  { status, code, stopped = false, network = false }: { status: number; code: string; stopped?: boolean; network?: boolean },
+  { status, code, stopped = false, network = false }: GuestFailure,
   locale: "en" | "de",
   renews = renewalTime(new Date()),
 ): GuestNotice {
@@ -45,6 +51,10 @@ export function describeGuestFailure(
   if (code === "model_budget") return { signIn: false, text: t(
     `Today's free AI allowance is used up. It renews at ${renews} your time.`,
     `Das kostenlose KI-Kontingent für heute ist aufgebraucht. Es erneuert sich um ${renews} Uhr Ihrer Zeit.`,
+  ) };
+  if (code === "guest_rejected" || code === "not_found") return { signIn: true, text: t(
+    "Chat without an account is not available right now. Sign in to continue.",
+    "Der Chat ohne Konto ist gerade nicht verfügbar. Melden Sie sich an, um fortzufahren.",
   ) };
   if (code === "model_capacity") return { signIn: false, text: t(
     "Many people are asking right now. Wait a few seconds, then send again.",

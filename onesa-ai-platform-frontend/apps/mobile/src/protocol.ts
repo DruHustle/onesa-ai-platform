@@ -58,7 +58,7 @@ export function messageText(content: Record<string, unknown>): string {
   return typeof content.text === 'string' ? content.text : '';
 }
 
-export const guestSchema = z.object({ enabled: z.boolean(), state: z.enum(['available', 'low', 'used_up', 'unmetered']) });
+export const guestSchema = z.object({ enabled: z.boolean(), state: z.enum(['available', 'low', 'used_up', 'unmetered']), reason: z.enum(['guest_allowance', 'model_budget']).nullish() });
 export const conversationSchema = z.object({ id: z.string().uuid(), title: z.string().max(200), selected_model_id: z.string(), created_at: z.string(), updated_at: z.string() });
 export const conversationListSchema = z.object({ items: z.array(conversationSchema).max(100), total: z.number().nonnegative(), next_cursor: z.string().nullable().optional() });
 export const detailSchema = z.object({ conversation: conversationSchema, messages: z.array(z.object({ id: z.string().uuid(), role: z.enum(['user', 'assistant', 'system']), content: z.record(z.string(), z.unknown()), status: z.enum(['completed', 'failed', 'cancelled']), sequence: z.number() })) });

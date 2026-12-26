@@ -29,6 +29,7 @@ import {SpeechDictation, SpeechReader} from "../components/speech-controls";
 import OnesaLockup from "../components/onesa-lockup";
 import { AuthShell } from "../components/opening";
 import { SendIcon, StopIcon, useGrowingBox } from "../components/chat-box";
+import { forgetGuestChat, readDraft, writeDraft } from "../lib/guest-chat";
 const providers: Record<string, string> = {
   cloudflare: "Cloudflare Workers AI", ollama: "Ollama", vllm: "vLLM", llamacpp: "llama.cpp", mock: "mock",
 };
@@ -88,11 +89,15 @@ export default function Chat() {
       window.history.replaceState(window.history.state, "", url);
       window.dispatchEvent(new Event("onesa-record-page"));
     }
+    const firstSignIn = !draftOwner.current;
     draftOwner.current = current.id;
     // Ordinary chat does not depend on the optional document list.
     setKnowledgeReady(!new URLSearchParams(window.location.search).get("document"));
     const intended = new URLSearchParams(window.location.search).get("next");
     if (intended === "/agents" || intended === "/work" || intended === "/plugins" || intended === "/settings" || intended === "/travel" || intended === "/knowledge" || intended === "/industrial" || intended === "/industrial/twins") {window.location.replace(intended); return;}
+    // A question typed before signing in continues here, once.
+    if (firstSignIn) { const question = readDraft(); if (question) setInput(text => text || question); }
+    writeDraft("");
     setLinkedDocument(null); setDocumentIds([]);
     setUser(current);
   }, []);
@@ -139,7 +144,7 @@ export default function Chat() {
       .catch(() => {});
     return () => controller.abort();
   }, [user, busy]);
-  useGrowingBox(entry, input, messages.length);
+  useGrowingBox(entry, input, `${user?.id ?? ""}:${messages.length}`);
   const allowanceText = describeAllowance(allowance, undefined, locale);
   useEffect(() => {
     let active = true;
@@ -418,6 +423,7 @@ export default function Chat() {
       setHasWorkspace(false);
       setError(notice);
       setInput("");
+      forgetGuestChat();
       draftOwner.current = null;
       setLinkedDocument(null);
       setDocumentIds([]);

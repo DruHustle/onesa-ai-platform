@@ -14,7 +14,8 @@ side. The protected release workflow selects this reviewed project explicitly.
 Where the service answers without an account, a signed-out person starts in the chat
 itself (`src/guest.tsx`). That conversation is held in memory only and ends with the
 app; sign-in stays at the top right and "More ways to sign in" in the menu leads to the
-opening screen. Without that answer within five seconds the opening screen comes first.
+opening screen. Without that answer within five seconds the opening screen comes first, and "Write a question first"
+asks again. A saved session that ran out is announced above the message box.
 
 A signed-out person otherwise sees one opening screen (`src/Opening.tsx`): sign in, create
 an account, write a question first, request administrator access, recover or delete

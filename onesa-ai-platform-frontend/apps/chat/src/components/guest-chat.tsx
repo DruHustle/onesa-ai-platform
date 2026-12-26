@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { describeGuestFailure, guestRequest, maxQuestion, recentTurns, type GuestNotice, type Turn } from "../../../../packages/api-client/guest-chat";
+import { describeGuestFailure, guestRequest, maxQuestion, recentTurns, usedUp, type GuestFailure, type Turn } from "../../../../packages/api-client/guest-chat";
 import { chatEvents } from "../../../../packages/api-client/sse";
 import { ApiError } from "../lib/api";
-import { readTurns, writeTurns } from "../lib/guest-chat";
+import { readDraft, readTurns, writeDraft, writeTurns } from "../lib/guest-chat";
 import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
 import { SendIcon, StopIcon, useGrowingBox } from "./chat-box";
 import OnesaLockup from "./onesa-lockup";
@@ -27,7 +27,8 @@ export default function GuestChat() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [partial, setPartial] = useState<string | null>(null);
-  const [notice, setNotice] = useState<GuestNotice | null>(null);
+  // Why the last question failed. The words are chosen while rendering, so they follow the language.
+  const [problem, setProblem] = useState<GuestFailure | "copy" | null>(null);
   const [copied, setCopied] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [ready, setReady] = useState(false);
@@ -38,12 +39,16 @@ export default function GuestChat() {
   const busy = partial !== null;
   const started = turns.length > 0 || busy;
   const considered = recentTurns(turns).length;
+  const notice = problem === "copy"
+    ? { text: t("Copying was blocked by the browser.", "Der Browser hat das Kopieren verhindert."), signIn: false }
+    : problem && describeGuestFailure(problem, locale);
 
   useEffect(() => {
     const controller = new AbortController();
     void Promise.resolve().then(() => {
       if (controller.signal.aborted) return;
       setTurns(readTurns());
+      setInput(current => current || readDraft());
       setReady(true);
     });
     // Say early when today's allowance is gone. Chat still opens if this check fails.
@@ -51,10 +56,10 @@ export default function GuestChat() {
       .then(async response => {
         const status: unknown = response.ok ? await response.json() : null;
         if (controller.signal.aborted || typeof status !== "object" || !status) return;
-        const { enabled, state } = status as { enabled?: unknown; state?: unknown };
-        if (enabled === false) window.location.replace("/explore");
-        else if (state === "used_up")
-          setNotice(describeGuestFailure({ status: 429, code: "guest_allowance" }, pageText("en", "de") as "en" | "de"));
+        const { enabled, state, reason } = status as { enabled?: unknown; state?: unknown; reason?: string | null };
+        // The tour must not lead straight back here while the chat is switched off.
+        if (enabled === false) window.location.replace("/explore?chat=off");
+        else if (state === "used_up") setProblem(usedUp(reason));
       })
       .catch(() => {});
     return () => { controller.abort(); abort.current?.abort(); };
@@ -67,11 +72,13 @@ export default function GuestChat() {
 
   useGrowingBox(entry, input, started);
 
+  function edit(text: string) { setInput(text); writeDraft(text); }
+
   function newChat() {
     abort.current?.abort();
     abort.current = null;
     setTurns([]); writeTurns([]);
-    setPartial(null); setNotice(null); setInput("");
+    setPartial(null); setProblem(null); edit("");
     entry.current?.focus({ preventScroll: true });
   }
 
@@ -83,8 +90,8 @@ export default function GuestChat() {
     const controller = new AbortController();
     abort.current = controller;
     follow.current = true;
-    setTurns(asked); setInput(""); setNotice(null); setPartial("");
-    let answer = "", shortened = false, failure: GuestNotice | null = null;
+    setTurns(asked); setInput(""); setProblem(null); setAnnouncement(""); setPartial("");
+    let answer = "", shortened = false, failure: GuestFailure | null = null;
     try {
       const response = await fetch("/api/v1/guest/chat", {
         method: "POST",
@@ -102,22 +109,26 @@ export default function GuestChat() {
         if (part.kind === "error") throw new ApiError("refused", 0, part.code);
       }
     } catch (error) {
-      failure = describeGuestFailure({
+      failure = {
         status: error instanceof ApiError ? error.status : 0,
         code: error instanceof ApiError ? error.code : "interrupted",
         stopped: controller.signal.aborted,
         network: error instanceof TypeError,
-      }, pageText("en", "de") as "en" | "de");
+      };
     }
     if (abort.current !== controller) return; // A new chat has replaced this one.
     abort.current = null;
-    const next: Turn[] = answer
+    const answered = Boolean(answer.trim());
+    const next: Turn[] = answered
       ? [...asked, { id: crypto.randomUUID(), role: "assistant", text: answer, ...(shortened ? { shortened } : {}) }]
       : turns;
-    setTurns(next); writeTurns(next); setPartial(null); setNotice(failure);
-    // Nothing came back: the question returns to the box unless something new was typed.
-    if (!answer) setInput(current => current || question);
-    else setAnnouncement(pageText("Answer ready.", "Antwort fertig."));
+    setTurns(next); writeTurns(next); setPartial(null);
+    setProblem(failure ?? (answered ? null : { status: 0, code: "interrupted" }));
+    // Nothing came back: the question returns to the box, before anything typed meanwhile.
+    const typed = entry.current?.value ?? "";
+    if (!answered) edit(typed.trim() ? `${question}\n\n${typed}` : question);
+    else writeDraft(typed);
+    if (answered && !failure) setAnnouncement(pageText("Answer ready.", "Antwort fertig."));
     entry.current?.focus({ preventScroll: true });
   }
 
@@ -127,7 +138,7 @@ export default function GuestChat() {
       setCopied(turn.id); setAnnouncement(t("Copied.", "Kopiert."));
       window.setTimeout(() => { setCopied(current => current === turn.id ? "" : current); setAnnouncement(""); }, 2000);
     } catch {
-      setNotice({ text: t("Copying was blocked by the browser.", "Der Browser hat das Kopieren verhindert."), signIn: false });
+      setProblem("copy");
     }
   }
 
@@ -182,7 +193,7 @@ export default function GuestChat() {
             <textarea ref={entry} rows={1} value={input} maxLength={maxQuestion} disabled={!ready}
               aria-label={t("Message Onesa AI", "Nachricht an Onesa AI")}
               placeholder={t("Ask anything", "Fragen Sie einfach los")}
-              onChange={event => setInput(event.target.value)}
+              onChange={event => edit(event.target.value)}
               onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
@@ -200,7 +211,7 @@ export default function GuestChat() {
               t("Help me plan my next project", "Mein nächstes Projekt planen"),
               t("Write a friendly reminder email", "Eine freundliche Erinnerung schreiben"),
               t("Explore a new perspective", "Eine neue Perspektive entdecken"),
-            ].map(text => <li key={text}><button type="button" onClick={() => { setInput(text); entry.current?.focus({ preventScroll: true }); }}>{text}</button></li>)}
+            ].map(text => <li key={text}><button type="button" onClick={() => { edit(text); entry.current?.focus({ preventScroll: true }); }}>{text}</button></li>)}
           </ul>}
           <p className="guest-note">
             {considered < turns.length && <>{t("Only your latest messages are considered.", "Nur Ihre neuesten Nachrichten werden berücksichtigt.")} </>}

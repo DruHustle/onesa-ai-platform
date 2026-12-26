@@ -631,7 +631,7 @@ export interface paths {
         };
         /**
          * Status
-         * @description Whether a visitor can chat right now. Coarse on purpose: no counts, no model details.
+         * @description Whether a visitor can chat right now, and which limit is in the way. No counts.
          */
         get: operations["status_api_v1_guest_get"];
         put?: never;
@@ -2785,6 +2785,8 @@ export interface components {
             resets_at: string | null;
             /** Enabled */
             enabled: boolean;
+            /** Reason */
+            reason?: ("guest_allowance" | "model_budget") | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
