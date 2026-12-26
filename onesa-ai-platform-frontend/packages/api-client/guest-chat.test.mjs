@@ -23,7 +23,7 @@ test("limits offer sign-in only where signing in helps", () => {
   assert.deepEqual([describe("guest_limit").signIn, describe("guest_allowance").signIn], [true, true]);
   assert.match(describe("guest_limit").text, /Sign in to keep going, or come back after 01:00/);
   assert.match(describe("guest_limit", "de").text, /Melden Sie sich an, um weiterzumachen, oder kommen Sie nach 01:00 Uhr wieder/);
-  assert.equal(describe("guest_rejected").signIn, true);
+  for (const code of ["guest_rejected", "origin_rejected", "not_found"]) assert.equal(describe(code).signIn, true, code);
   assert.deepEqual(["model_budget", "guest_allowance", null, undefined].map(reason => usedUp(reason).code),
     ["model_budget", "guest_allowance", "guest_allowance", "guest_allowance"]);
   for (const code of ["model_budget", "model_capacity", "inference_timeout", "request_failed"])

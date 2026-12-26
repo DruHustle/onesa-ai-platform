@@ -716,7 +716,8 @@ export default function Chat() {
           {allowanceText && allowanceText.level !== "available" && (
             <p className={`allowance-note allowance-${allowanceText.level}`} role="status">{allowanceText.detail}</p>
           )}
-          {(!!documents.length || knowledge.error || knowledge.loading) && (
+          {/* Not while the first page loads: the list would vanish again and move the question box under the pointer. */}
+          {(!!documents.length || knowledge.error) && (
             <details className="document-picker">
               <summary>{t(`Use documents (${documentIds.length} selected)`, `Dokumente verwenden (${documentIds.length} ausgewählt)`)}</summary>
               <RecordPageControls page={knowledge} />

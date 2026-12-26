@@ -52,7 +52,7 @@ export function describeGuestFailure(
     `Today's free AI allowance is used up. It renews at ${renews} your time.`,
     `Das kostenlose KI-Kontingent für heute ist aufgebraucht. Es erneuert sich um ${renews} Uhr Ihrer Zeit.`,
   ) };
-  if (code === "guest_rejected" || code === "not_found") return { signIn: true, text: t(
+  if (code === "guest_rejected" || code === "origin_rejected" || code === "not_found") return { signIn: true, text: t(
     "Chat without an account is not available right now. Sign in to continue.",
     "Der Chat ohne Konto ist gerade nicht verfügbar. Melden Sie sich an, um fortzufahren.",
   ) };
