@@ -7,6 +7,8 @@ export class ApiError extends Error {
   readonly code: string;
   constructor(status: number, message: string, code = '') { super(message); this.status = status; this.code = code; }
 }
+/** No connection, or the service is busy or down: nothing is known about the sign-in itself. */
+export const unavailable = (reason: unknown) => reason instanceof ApiError && (!reason.status || reason.status === 429 || reason.status >= 500);
 const guestCodes = ['guest_limit', 'guest_allowance', 'model_budget', 'model_capacity', 'guest_rejected', 'not_found'];
 async function guestCode(response: Response): Promise<string> {
   try {
@@ -15,6 +17,17 @@ async function guestCode(response: Response): Promise<string> {
   } catch { return ''; }
 }
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+/** What the app uses of an answer. React Native's Response cannot carry a stream: it would replace the content. */
+export type Reply = { status: number; body: ReadableStream<Uint8Array> | null; text(): Promise<string> };
+async function readText(body: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = body.getReader(), decoder = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return text + decoder.decode();
+    text += decoder.decode(value, { stream: true });
+  }
+}
 
 export class Client {
   private credential: Credential | null = null;
@@ -23,13 +36,15 @@ export class Client {
   private readonly transport: Fetch;
   readonly expired: () => void;
   constructor(transport: Fetch, expired: () => void) { this.transport = transport; this.expired = expired; }
+  /** False as soon as the session has ended, before the screens learn of it. */
+  get signedIn() { return this.credential !== null; }
   setCredential(credential: Credential | null) {
     this.generation++;
     for (const request of this.requests) request.abort();
     this.requests.clear();
     this.credential = credential;
   }
-  async request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<Response> {
+  async request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<Reply> {
     const url = apiURL(path), generation = this.generation;
     const guestRoute = path === '/guest' || path === '/guest/chat';
     const publicRoute = guestRoute || path === '/auth/native/start' || path === '/auth/native/token';
@@ -48,14 +63,19 @@ export class Client {
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Origin': NATIVE_ORIGIN, 'Accept': path === '/chat/completions' || path === '/guest/chat' ? 'text/event-stream' : 'application/json' };
       if (!publicRoute) headers.Authorization = `Bearer ${this.credential!.access_token}`;
-      const response = await this.transport(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store' });
-      if (generation !== this.generation) { await response.body?.cancel(); throw new Error('Account changed; response discarded.'); }
+      const response = await this.transport(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store' })
+        // The system's own wording of a connection failure never reaches the screen.
+        .catch(() => { throw new ApiError(0, signal?.aborted || generation !== this.generation ? 'Request cancelled.' : 'Onesa AI could not be reached. Check your connection, then try again.'); });
+      // Ending a session aborts its requests. That abort must not replace the reason the person is told.
+      const discard = async () => { await response.body?.cancel().catch(() => {}); };
+      if (generation !== this.generation) { await discard(); throw new Error('Account changed; response discarded.'); }
       if (!response.ok) {
-        if ([401, 403].includes(response.status) && !publicRoute) this.expired();
+        // A refused action (403), such as an agent tool that was not allowed, does not end the session.
+        if (response.status === 401 && !publicRoute) this.expired();
         // Do not display server/proxy bodies that may contain private debug output.
         const message = response.status === 401 ? 'Your session has expired. Sign in again.' : response.status === 403 ? 'Your account cannot perform this action.' : response.status === 404 && publicRoute ? 'Native sign-in is not available on this service yet.' : response.status === 409 ? 'This task is already running or changed. Refresh before trying again.' : response.status === 429 ? 'Too many requests. Please wait before trying again.' : 'The service could not complete the request. Your input is preserved.';
         if (guestRoute) throw new ApiError(response.status, message, await guestCode(response));
-        await response.body?.cancel();
+        await discard();
         throw new ApiError(response.status, message);
       }
       if (!response.body) { cleanup(); return response; }
@@ -66,7 +86,8 @@ export class Client {
       const abortBody = () => {
         if (completed) return;
         finish(); void reader.cancel().catch(() => {});
-        downstream?.error(new Error('Request cancelled.'));
+        // Only this client's own time limit remains when nobody cancelled and the account is the same.
+        downstream?.error(signal?.aborted || generation !== this.generation ? new Error('Request cancelled.') : new ApiError(0, 'Response interrupted. You can retry.'));
       };
       controller.signal.addEventListener('abort', abortBody, { once: true });
       const guarded = new ReadableStream<Uint8Array>({
@@ -74,7 +95,7 @@ export class Client {
         pull: async stream => {
           if (completed) return;
           try {
-            const part = await reader.read();
+            const part = await reader.read().catch(() => { throw new ApiError(0, 'Response interrupted. You can retry.'); });
             if (completed) return;
             if (generation !== this.generation || controller.signal.aborted) throw new Error('Account changed; response discarded.');
             if (part.done) { finish(); stream.close(); return; }
@@ -87,7 +108,7 @@ export class Client {
       });
       bodyOwnsCleanup = true;
       if (controller.signal.aborted) abortBody();
-      return new Response(guarded, { status: response.status, statusText: response.statusText, headers: response.headers });
+      return { status: response.status, body: guarded, text: () => readText(guarded) };
     } finally {
       if (!bodyOwnsCleanup) cleanup();
     }

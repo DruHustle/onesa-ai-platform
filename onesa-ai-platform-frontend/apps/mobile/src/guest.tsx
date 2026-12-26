@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, Text, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { describeGuestFailure, guestRequest, maxQuestion, recentTurns, type GuestFailure, type Turn } from '../../../packages/api-client/guest-chat';
 import { chatEvents } from '../../../packages/api-client/sse';
 import { Composer, Message, Welcome } from './chat-ui';
 import { ApiError, type Client } from './client';
 import { german, t } from './locale';
-import { nearLatest } from './screen-state';
+import { followsLatest } from './screen-state';
 import { Busy, layout, Notice, useTheme } from './ui';
 
 /** Chat without an account. The conversation is held in memory only and ends with the app. */
@@ -14,7 +14,10 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
   limit: GuestFailure | null; signIn: () => void; error: string; clearError: () => void;
 }) {
   const color = useTheme();
-  const thread = useRef<ComponentRef<typeof ScrollView>>(null), follow = useRef(true);
+  // A chat that opens while someone is writing takes over the keyboard from the box it replaces.
+  // On Android a box keeps its focus after the back button has closed the keyboard.
+  const [writing] = useState(() => !!TextInput.State.currentlyFocusedInput() && (Platform.OS !== 'android' || Keyboard.isVisible()));
+  const thread = useRef<ComponentRef<typeof ScrollView>>(null), follow = useRef(true), position = useRef(0);
   const request = useRef<AbortController | null>(null);
   const [partial, setPartial] = useState<string | null>(null);
   const locale = german ? 'de' : 'en';
@@ -41,8 +44,8 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
         if (event.kind === 'error') throw new ApiError(0, event.message, event.code);
       }
     } catch (reason) {
-      const known = reason instanceof ApiError;
-      failure = { status: known ? reason.status : 0, code: known ? reason.code : '', stopped: controller.signal.aborted, network: !known && !answer };
+      const known = reason instanceof ApiError, code = known ? reason.code : '';
+      failure = { status: known ? reason.status : 0, code, stopped: controller.signal.aborted, network: !answer && !code && (!known || !reason.status) };
     }
     request.current = null;
     const answered = !!answer.trim();
@@ -53,7 +56,10 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
   }
   return <>
     <ScrollView ref={thread} style={layout.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" scrollEventThrottle={64}
-      onScroll={({ nativeEvent: { contentOffset, layoutMeasurement, contentSize } }) => { follow.current = nearLatest(contentOffset.y, layoutMeasurement.height, contentSize.height); }}
+      onScroll={({ nativeEvent: { contentOffset, layoutMeasurement, contentSize } }) => {
+        follow.current = followsLatest(follow.current, position.current, contentOffset.y, layoutMeasurement.height, contentSize.height);
+        position.current = contentOffset.y;
+      }}
       onLayout={latest} onContentSizeChange={latest}
       contentContainerStyle={{ flexGrow: 1, padding: 18, gap: 22, justifyContent: started ? 'flex-start' : 'center' }}>
       {!started && <Welcome choose={change} />}
@@ -68,7 +74,7 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
         <Text style={[layout.text, { fontWeight: '700', color: color.accent }]}>{t('Sign in with Onesa', 'Mit Onesa anmelden')}</Text>
       </Pressable>}
     </View>
-    <Composer value={draft} change={change} limit={maxQuestion} submit={() => void send()} stop={() => request.current?.abort()} busy={busy} disabled={disabled} />
+    <Composer focus={writing} value={draft} change={change} limit={maxQuestion} submit={() => void send()} stop={() => request.current?.abort()} busy={busy} disabled={disabled} />
     <View style={{ alignItems: 'center', paddingHorizontal: 18, paddingBottom: 8 }}>
       <Text style={[layout.small, { color: color.muted, textAlign: 'center' }]}>
         {recentTurns(turns).length < turns.length ? `${t('Only your latest messages are considered.', 'Nur Ihre neuesten Nachrichten werden berücksichtigt.')} ` : ''}
