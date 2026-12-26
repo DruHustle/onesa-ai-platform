@@ -14,6 +14,8 @@ import { Action, Bar, Composer, Message, Welcome, type CloseMenu } from './chat-
 
 type ScreenProps = { client: Client; active: boolean };
 
+const refreshFirst = t('Refresh the conversation before sending again; your message may already be saved.', 'Aktualisieren Sie das Gespräch, bevor Sie erneut senden. Ihre Nachricht ist möglicherweise schon gespeichert.');
+
 /** An ended session is explained by the sign-in screen, not here. Back in the workspace, the page loads again. */
 function useProblem({ client, active }: ScreenProps, reload: () => void) {
   const ended = useRef(false);
@@ -40,7 +42,8 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
   const activity = activityRef.current;
   current.current = selected;
   const key = selected || 'new', draft = drafts[key] || '';
-  const problem = useProblem({ client, active }, () => reload());
+  // An interrupted answer exists only on this screen, so it stays until the person refreshes.
+  const problem = useProblem({ client, active }, () => partial ? setError(refreshFirst) : reload());
   const refresh = async (signal?: AbortSignal) => {
     const [list, model] = await Promise.all([client.json(conversationListSchema, '/conversations?limit=100', 'GET', undefined, signal), client.json(modelsSchema, '/models', 'GET', undefined, signal)]);
     if (!signal?.aborted && mounted.current) { setConversations(list.items); setModels(model.items); }
@@ -87,7 +90,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
           await refresh(request.signal);
         }
       } catch (e) {
-        if (owns()) setError(problem(e, t('Refresh the conversation before sending again; your message may already be saved.', 'Aktualisieren Sie das Gespräch, bevor Sie erneut senden. Ihre Nachricht ist möglicherweise schon gespeichert.')));
+        if (owns()) setError(problem(e, refreshFirst));
       }
     });
   }
@@ -214,8 +217,8 @@ export function Agents({ client, active }: ScreenProps) {
   const [runs, setRuns] = useState<z.infer<typeof agentRunsSchema>['items']>([]), [tools, setTools] = useState<z.infer<typeof toolsSchema>['items']>([]);
   const [allowed, setAllowed] = useState<string[]>([]), [goal, setGoal] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [loading, setLoading] = useState(true);
   const pending = useRef(false), request = useRef<AbortController | null>(null);
-  const reload = () => void refresh().then(() => setError(''), e => setError(problem(e)));
-  const problem = useProblem({ client, active }, reload);
+  const reload = () => void refresh().then(() => setError(''), e => setError(problem(e))).finally(() => setLoading(false));
+  const problem = useProblem({ client, active }, () => { setLoading(true); reload(); });
   const refresh = async (signal?: AbortSignal) => { const [history, available] = await Promise.all([client.json(agentRunsSchema, '/agents/runs?limit=50', 'GET', undefined, signal), client.json(toolsSchema, '/agents/tools', 'GET', undefined, signal)]); if (!signal?.aborted) { setRuns(history.items); setTools(available.items.filter(tool => tool.effect === 'local computation')); } };
   useEffect(() => { const stop = new AbortController(); void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(problem(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { stop.abort(); request.current?.abort(); }; }, [client]);
   async function run() {
@@ -256,8 +259,8 @@ export function Travel({ client, active }: ScreenProps) {
   const [trips, setTrips] = useState<z.infer<typeof tripsSchema>['items']>([]), [selected, setSelected] = useState<z.infer<typeof tripSchema> | null>(null);
   const [destination, setDestination] = useState(''), [duration, setDuration] = useState('3'), [budget, setBudget] = useState(''), [currency, setCurrency] = useState('EUR'), [preferences, setPreferences] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loading, setLoading] = useState(true); const pending = useRef(false), request = useRef<AbortController | null>(null);
-  const reload = () => void refresh().then(() => setError(''), e => setError(problem(e)));
-  const problem = useProblem({ client, active }, reload);
+  const reload = () => void refresh().then(() => setError(''), e => setError(problem(e))).finally(() => setLoading(false));
+  const problem = useProblem({ client, active }, () => { setLoading(true); reload(); });
   const refresh = async (signal?: AbortSignal) => { const value = await client.json(tripsSchema, '/travel/trips?limit=50', 'GET', undefined, signal); if (!signal?.aborted) setTrips(value.items); };
   useEffect(() => { const stop = new AbortController(); void refresh(stop.signal).catch(e => { if (!stop.signal.aborted) setError(problem(e)); }).finally(() => { if (!stop.signal.aborted) setLoading(false); }); return () => { stop.abort(); request.current?.abort(); }; }, [client]);
   async function plan() {

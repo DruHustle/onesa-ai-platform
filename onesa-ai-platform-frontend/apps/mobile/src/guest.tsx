@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { describeGuestFailure, guestRequest, maxQuestion, recentTurns, type GuestFailure, type Turn } from '../../../packages/api-client/guest-chat';
 import { chatEvents } from '../../../packages/api-client/sse';
 import { Composer, Message, Welcome } from './chat-ui';
@@ -15,7 +15,8 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
 }) {
   const color = useTheme();
   // A chat that opens while someone is writing takes over the keyboard from the box it replaces.
-  const [writing] = useState(() => !!TextInput.State.currentlyFocusedInput());
+  // On Android a box keeps its focus after the back button has closed the keyboard.
+  const [writing] = useState(() => !!TextInput.State.currentlyFocusedInput() && (Platform.OS !== 'android' || Keyboard.isVisible()));
   const thread = useRef<ComponentRef<typeof ScrollView>>(null), follow = useRef(true), position = useRef(0);
   const request = useRef<AbortController | null>(null);
   const [partial, setPartial] = useState<string | null>(null);
