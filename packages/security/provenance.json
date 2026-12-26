@@ -111,5 +111,26 @@
       "infra/oracle/vercel-tools/vendor/onesa-minimatch-callable-1.0.2.tgz",
       "scripts/contract-tools/vendor/onesa-minimatch-callable-1.0.2.tgz"
     ]
+  },
+  "domutils-node-checks": {
+    "upstream_version": "4.1.2",
+    "advisory": "GHSA-42h4-gpjh-8xhf",
+    "archive": "onesa-ai-platform-frontend/apps/docs/vendor/onesa-domutils-node-checks-1.0.0.tgz",
+    "archive_sha256": "1e023886b5c3b0a1e3e2d6aecd51e2558d7ec36c841d62cc71f17ac0016cee56",
+    "npm_integrity": "sha512-Xkh9IjA5Qt/ufuqHSVwF2M/4eC+BXeBFwds2oUDDYqOT6k84F0erKHWczAPB1uL0hv+LkqzcabBKFfZ5KlJCaw==",
+    "source_files": {
+      "README.md": "9685526ed88fc34f3ba588499823dd44110459e8b7c44ef6acf1a9a0cdcd7ce8",
+      "UPSTREAM.json": "5d2734589059d7665f18fd3234c6f39ae5fa610264dc7d2aaf9e506d6724f65c",
+      "UPSTREAM_LICENSE.md": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+      "index.mjs": "331b649258cd7ca518827e0f0cdc7896824f7057e278b171b171f2348e81ee3e",
+      "package.json": "9c50101bb179a7b17fe9159d685f09d60f6defebf56283e2d2ddf4f16150fa66"
+    },
+    "shipped_files": {
+      "README.md": "9685526ed88fc34f3ba588499823dd44110459e8b7c44ef6acf1a9a0cdcd7ce8",
+      "UPSTREAM_LICENSE.md": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+      "UPSTREAM.json": "5d2734589059d7665f18fd3234c6f39ae5fa610264dc7d2aaf9e506d6724f65c",
+      "index.mjs": "331b649258cd7ca518827e0f0cdc7896824f7057e278b171b171f2348e81ee3e",
+      "package.json": "9c50101bb179a7b17fe9159d685f09d60f6defebf56283e2d2ddf4f16150fa66"
+    }
   }
 }

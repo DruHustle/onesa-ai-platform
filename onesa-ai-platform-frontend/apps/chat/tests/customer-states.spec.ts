@@ -181,8 +181,15 @@ for (const [width, scheme, textZoom] of [[1280, "light", 1], [320, "light", 1], 
         const product = element.querySelector<HTMLElement>(".onesa-lockup-product")!;
         const mark = element.querySelector<HTMLImageElement>(".onesa-lockup-mark")!;
         const size = (node: Element) => parseFloat(getComputedStyle(node).fontSize);
-        // Arial/Helvetica descend about 0.21em below the baseline inside their inline box.
-        const baseline = (node: Element) => node.getBoundingClientRect().bottom - 0.21 * size(node);
+        // An empty inline block rests exactly on the baseline, whatever the typeface.
+        const baseline = (node: Element) => {
+          const probe = document.createElement("span");
+          probe.style.display = "inline-block";
+          node.append(probe);
+          const { bottom } = probe.getBoundingClientRect();
+          probe.remove();
+          return bottom;
+        };
         const channel = (value: string) => value.match(/[\d.]+/g)!.slice(0, 3).map(Number);
         const luminance = (value: string) => {
           const [r, g, b] = channel(value).map(c => c / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -204,7 +211,7 @@ for (const [width, scheme, textZoom] of [[1280, "light", 1], [320, "light", 1], 
           wordWeight: Number(getComputedStyle(word).fontWeight) >= 700,
           ratio: Math.round(size(product) / size(word) * 100) / 100,
           productWeight: getComputedStyle(product).fontWeight,
-          sameBaseline: Math.abs(baseline(word) - baseline(product)) <= 2,
+          sameBaseline: Math.abs(baseline(word) - baseline(product)) <= 1,
           oneLine: box.height < size(word) * 1.6,
           fits: box.left >= 0 && box.right <= innerWidth + 1,
           contrast: (light + 0.05) / (dark + 0.05) >= 4.5,

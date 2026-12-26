@@ -1,4 +1,6 @@
-"""Reproduce the six tar-8 consumer packages from pinned upstream archives.
+"""Reproduce the patched owner tool packages from pinned upstream archives.
+
+Covers the six tar-8 consumers and the separately recorded security patches.
 
 This never installs or executes a dependency. Supply the original npm archives
 in --upstream-dir as <slug>.tgz. Default mode verifies the checked-in outputs;
@@ -17,7 +19,10 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "infra/oracle/tar8-patches/UPSTREAM.json"
+MANIFESTS = (
+    ROOT / "infra/oracle/tar8-patches/UPSTREAM.json",
+    ROOT / "infra/oracle/security-patches/UPSTREAM.json",
+)
 
 
 def archive_bytes(directory):
@@ -40,7 +45,7 @@ def archive_bytes(directory):
     return result.getvalue()
 
 
-def reproduce(spec, upstream):
+def reproduce(spec, upstream, tar):
     data = (upstream / (spec["slug"] + ".tgz")).read_bytes()
     assert len(data) == spec["archive_bytes"]
     assert hashlib.sha256(data).hexdigest() == spec["archive_sha256"]
@@ -87,7 +92,7 @@ def reproduce(spec, upstream):
         package = json.loads((directory / "package.json").read_text())
         assert package["name"] == spec["name"]
         assert package["version"] == spec["version_patched"]
-        assert package["dependencies"]["tar"] == "8.0.5"
+        assert package["dependencies"].get("tar") == tar
         for entry in spec["licenses"]:
             assert (
                 hashlib.sha256((directory / entry["path"]).read_bytes()).hexdigest()
@@ -101,24 +106,30 @@ def main():
     parser.add_argument("--upstream-dir", type=Path, required=True)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
-    manifest = json.loads(MANIFEST.read_text())
-    for spec in manifest["packages"]:
-        data = reproduce(spec, args.upstream_dir.resolve())
-        output = ROOT / spec["output"]
-        sha = hashlib.sha256(data).hexdigest()
-        integrity = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
-        if args.write:
-            output.write_bytes(data)
-            spec.update(
-                output_sha256=sha, output_integrity=integrity, output_bytes=len(data)
+    for source in MANIFESTS:
+        manifest = json.loads(source.read_text())
+        tar = manifest.get("tar", {}).get("version")
+        for spec in manifest["packages"]:
+            data = reproduce(spec, args.upstream_dir.resolve(), tar)
+            output = ROOT / spec["output"]
+            sha = hashlib.sha256(data).hexdigest()
+            integrity = (
+                "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
             )
-        else:
-            assert data == output.read_bytes(), spec["name"]
-            assert sha == spec["output_sha256"]
-            assert integrity == spec["output_integrity"]
-        print(f"{spec['name']}: {sha}")
-    if args.write:
-        MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
+            if args.write:
+                output.write_bytes(data)
+                spec.update(
+                    output_sha256=sha,
+                    output_integrity=integrity,
+                    output_bytes=len(data),
+                )
+            else:
+                assert data == output.read_bytes(), spec["name"]
+                assert sha == spec["output_sha256"]
+                assert integrity == spec["output_integrity"]
+            print(f"{spec['name']}: {sha}")
+        if args.write:
+            source.write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 if __name__ == "__main__":

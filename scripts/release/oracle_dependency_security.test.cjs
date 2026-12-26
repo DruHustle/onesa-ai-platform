@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const {createRequire} = require('node:module');
 const {execFileSync} = require('node:child_process');
 const {setTimeout: delay} = require('node:timers/promises');
@@ -131,4 +132,92 @@ test('npm packlist keeps private and ignored files out while retaining explicit 
   const files = await packlist(tree);
   assert.ok(files.includes('package.json'));assert.ok(files.includes('index.js'));assert.ok(files.includes('keep.log'));
   for (const excluded of ['private/secret.txt', 'debug.log', '.git/config', '.npmignore']) assert.equal(files.includes(excluded), false, excluded);
+});
+
+test('GHSA-fc4x-77cm-c82f: every npm runtime consumer installs the reviewed promzard source', async () => {
+  const {packages: [spec]} = JSON.parse(fs.readFileSync(path.join(root, 'infra/oracle/security-patches/UPSTREAM.json')));
+  const sha = data => crypto.createHash('sha256').update(data).digest('hex');
+  const archive = fs.readFileSync(path.join(root, spec.output));
+  assert.equal(sha(archive), spec.output_sha256);
+  assert.equal(sha(fs.readFileSync(path.join(root, spec.patch))), spec.patch_sha256);
+  // The real package name stays in the lock, so npm audit still evaluates later advisories.
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'infra/oracle/npm-runtime/package-lock.json')));
+  const copies = Object.entries(lock.packages).filter(([name]) => /(^|\/)node_modules\/promzard$/.test(name));
+  assert.deepEqual(copies.map(([name, entry]) => [name, entry.name, entry.version, entry.integrity]),
+    [['node_modules/promzard', undefined, spec.version_patched, spec.output_integrity]]);
+  const installed = path.dirname(runtime.resolve('promzard/package.json'));
+  const consumer = createRequire(runtime.resolve('init-package-json'));
+  assert.equal(path.dirname(consumer.resolve('promzard/package.json')), installed);
+  const packed = [];
+  await runtime('tar').list({file: path.join(root, spec.output), onEntry: async entry => {
+    const name = entry.path.replace(/^package\//, '');
+    packed.push(name);
+    assert.deepEqual(fs.readFileSync(path.join(installed, name)), Buffer.from(await entry.bytes()), name);
+  }});
+  assert.deepEqual(packed.sort(), ['LICENSE', 'README.md', 'lib/index.js', 'package.json']);
+  assert.equal(sha(fs.readFileSync(path.join(installed, 'LICENSE'))), spec.licenses[0].sha256);
+});
+
+test('GHSA-fc4x-77cm-c82f: promzard refuses context keys that could become code', async t => {
+  const promzard = runtime('promzard');
+  const directory = fixture(t);
+  write(directory, 'template.js', 'module.exports = {ran: true}');
+  globalThis.onesaInjected = 0;
+  t.after(() => { delete globalThis.onesaInjected; });
+  const hostile = [
+    // Each of these runs its assignment in the unpatched release.
+    'a){}); globalThis.onesaInjected++; (function(b',
+    'a = globalThis.onesaInjected++',
+    '{a = globalThis.onesaInjected++} = {}',
+    '[a = globalThis.onesaInjected++] = []',
+    // The rest changed the parameter list or produced an unrelated syntax error.
+    '...a', 'a, b', 'a b', 'a/**/', 'a\n', ' a', '', '1a', 'a-b', 'a.b', '\\u0061', 'a\u2028', 'default', 'this', 'null',
+  ];
+  for (const key of hostile) {
+    const refused = error => error instanceof TypeError && error.code === 'EINVALIDCONTEXTKEY' && error.message.includes(JSON.stringify(key));
+    await assert.rejects(promzard(path.join(directory, 'template.js'), {ordinary: 1, [key]: undefined}), refused, key);
+    await assert.rejects(promzard.fromBuffer('module.exports = {ran: true}', {[key]: undefined}), refused, key);
+  }
+  // The checked keys are the ones used, even if a context reports others on a second read.
+  let reads = 0;
+  const shifting = new Proxy({}, {
+    set: (target, key, value) => Reflect.set(target, key, value),
+    ownKeys: target => [...Reflect.ownKeys(target), ++reads === 1 ? 'ordinary' : hostile[1]],
+    getOwnPropertyDescriptor: (target, key) => Reflect.getOwnPropertyDescriptor(target, key) ?? {value: undefined, writable: true, enumerable: true, configurable: true},
+  });
+  assert.deepEqual(await promzard.fromBuffer('module.exports = {ran: true}', shifting), {ran: true});
+  assert.ok(reads > 1);
+  assert.equal(globalThis.onesaInjected, 0);
+});
+
+test('promzard templates and init-package-json keep their results for ordinary keys', async t => {
+  const promzard = runtime('promzard');
+  const directory = fixture(t);
+  // `package` and the other strict-mode words are valid parameters of this generated function.
+  const context = {package: {name: 'given'}, $value: 1, _private: 2, größe: 3, let: 4, static: 5, yield: 6, await: 7, async: 8, basename: 'base'};
+  const template = `module.exports = {
+    name: package.name, sum: $value + _private + größe + let + static + yield + await + async,
+    nested: {file: __basename, late: function () { return this.basename + '!'; }, callback: function (done) { done(null, 'called'); }},
+    list: ['a', 'b'], resolved: typeof require.resolve('./neighbour.js'),
+  }`;
+  write(directory, 'neighbour.js', '');
+  write(directory, 'template.js', template);
+  const expected = {name: 'given', sum: 36, nested: {file: 'template.js', late: 'base!', callback: 'called'}, list: ['a', 'b'], resolved: 'string'};
+  assert.deepEqual(await promzard(path.join(directory, 'template.js'), {...context}), expected);
+  assert.deepEqual(await promzard(path.join(directory, 'missing.js'), {...context}, {backupFile: path.join(directory, 'template.js')}), expected);
+  await assert.rejects(promzard(path.join(directory, 'missing.js'), {}), {code: 'ENOENT'});
+  const prompted = execFileSync(process.execPath, ['-e', `
+    require(process.argv[1]).fromBuffer('module.exports = {answer: prompt("question", "fallback", value => value.toUpperCase())}', {})
+      .then(result => process.stdout.write(JSON.stringify(result)));
+  `, runtime.resolve('promzard')], {input: 'typed\n', encoding: 'utf8', timeout: 10_000});
+  assert.match(prompted, /question: \(fallback\) .*\{"answer":"TYPED"\}$/s);
+
+  const project = path.join(directory, 'onesa-synthetic-init');
+  write(project, 'index.js', '');
+  write(project, 'test.js', '');
+  const result = await runtime('init-package-json')(project, undefined, {yes: true, silent: true, 'init-license': 'ISC', 'init-version': '1.2.3', 'init-author-name': 'Synthetic Author'});
+  const saved = JSON.parse(fs.readFileSync(path.join(project, 'package.json')));
+  assert.deepEqual(saved, JSON.parse(JSON.stringify(result)));
+  assert.deepEqual({name: saved.name, version: saved.version, main: saved.main, license: saved.license, author: saved.author},
+    {name: 'onesa-synthetic-init', version: '1.2.3', main: 'index.js', license: 'ISC', author: 'Synthetic Author'});
 });

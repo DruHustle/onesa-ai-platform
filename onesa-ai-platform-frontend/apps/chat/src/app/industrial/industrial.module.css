@@ -6,7 +6,8 @@
   border-radius: 0 12px 12px 0;
 }
 .banner span {
-  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
@@ -111,7 +112,7 @@
 .metrics span {
   display: block;
   margin-top: 0.5rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .coverage {

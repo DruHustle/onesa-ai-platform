@@ -119,10 +119,10 @@
   overflow-wrap: anywhere;
   max-height: 26rem;
   overflow: auto;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 .note {
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .empty {

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Onesa AI</title>
+  <rect width="128" height="128" fill="#251655"/>
+  <defs><linearGradient id="inkai" gradientUnits="userSpaceOnUse" x1="45" y1="30" x2="79" y2="98">
+    <stop stop-color="#E8D3FF"/><stop offset="1" stop-color="#AB89FF"/>
+  </linearGradient></defs>
+  <g fill="url(#inkai)">
+    <path d="M55 34Q58 26 61 34Q67 57 89 62Q97 65 89 68Q67 73 61 96Q58 104 55 96Q49 73 27 68Q19 65 27 62Q49 57 55 34Z"/>
+  <path fill="#251655" d="M58 52Q62 61 71 65Q62 69 58 78Q54 69 45 65Q54 61 58 52Z"/>
+  <path fill="#F7F1FF" d="M88 27Q90 22 92 27L95 35L103 38Q108 40 103 42L95 45L92 53Q90 58 88 53L85 45L77 42Q72 40 77 38L85 35Z"/>
+  </g>
+</svg>

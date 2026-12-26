@@ -1,0 +1,18 @@
+{
+  "name": "@onesa/domutils-node-checks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fixed upstream domutils with the node checks its older consumers still read from it",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.mjs", "README.md", "UPSTREAM.json", "UPSTREAM_LICENSE.md"],
+  "engines": {"node": ">=24 <25"},
+  "dependencies": {
+    "domhandler": "6.0.1",
+    "domutils-fixed": "npm:domutils@4.1.2"
+  }
+}
