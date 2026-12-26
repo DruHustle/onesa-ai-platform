@@ -23,6 +23,8 @@ export const germanMessages: Record<string, string> = {
   'Too many requests. Please wait before trying again.': 'Zu viele Anfragen. Bitte warten Sie, bevor Sie es erneut versuchen.',
   'The service could not complete the request. Your input is preserved.': 'Der Dienst konnte die Anfrage nicht abschließen. Ihre Eingabe bleibt erhalten.',
   'Account changed; response discarded.': 'Das Konto wurde gewechselt. Die Antwort wurde verworfen.',
+  'Onesa AI could not be reached. Check your connection, then try again.': 'Onesa AI ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es dann erneut.',
+  'Response interrupted. You can retry.': 'Die Antwort wurde unterbrochen. Sie können es erneut versuchen.',
   'Request cancelled.': 'Die Anfrage wurde abgebrochen.',
   'Service response exceeded the supported size.': 'Die Antwort des Dienstes war zu groß.',
   'Sign-in is already open.': 'Die Anmeldung ist bereits geöffnet.',

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { Alert, ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { z } from 'zod';
+import { describeGuestFailure } from '../../../packages/api-client/guest-chat';
 import { chatEvents } from '../../../packages/api-client/sse';
 import { Client } from './client.ts';
-import { t } from './locale.ts';
+import { german, t } from './locale.ts';
 import { amount, days, fileType, runStatus, runStep, searchMethod, toolName } from './present.ts';
 import { agentRunsSchema, conversationListSchema, conversationSchema, detailSchema, documentsSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, messageText, modelsSchema, searchSchema, toolsSchema, tripSchema, tripsSchema, type Conversation, type Detail, type Model } from './protocol.ts';
 import { ChatActivity, LatestRead, nearLatest } from './screen-state.ts';
@@ -55,7 +56,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
       const owns = () => activity.owns(operation) && !request.signal.aborted && mounted.current;
       try {
         if (!id) {
-          const created = await client.json(conversationSchema, '/conversations', 'POST', { title: text.slice(0, 80), selected_model_id: 'default' }, request.signal);
+          const created = await client.json(conversationSchema, '/conversations', 'POST', { title: [...text].slice(0, 80).join(''), selected_model_id: 'default' }, request.signal);
           if (!owns()) return;
           id = created.id; current.current = id; setSelected(id);
           setDrafts(previous => ({ ...previous, new: '', [created.id]: text }));
@@ -66,7 +67,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
           if (!owns()) break;
           if (event.kind === 'message_start') { if (event.conversation_id !== id) throw new Error(t('Conversation response was rejected.', 'Die Antwort zu diesem Gespräch wurde abgelehnt.')); operation.run = { conversation: id, id: event.run_id }; }
           if (event.kind === 'content_delta') setPartial(previous => previous + event.text);
-          if (event.kind === 'error') throw new Error(t('The response could not finish. Refresh to see its saved status before trying again.', 'Die Antwort konnte nicht abgeschlossen werden. Aktualisieren Sie, um den gespeicherten Stand zu sehen, bevor Sie es erneut versuchen.'));
+          if (event.kind === 'error') throw new Error(['model_budget', 'model_capacity', 'inference_timeout'].includes(event.code) ? describeGuestFailure({ status: 0, code: event.code }, german ? 'de' : 'en').text : t('The response could not finish. Refresh to see its saved status before trying again.', 'Die Antwort konnte nicht abgeschlossen werden. Aktualisieren Sie, um den gespeicherten Stand zu sehen, bevor Sie es erneut versuchen.'));
         }
         if (owns()) {
           const saved = await client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, request.signal);
@@ -99,7 +100,10 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
   const empty = !selected && !busy && !partial;
   const available = active && !busy;
   const status = (value: string) => value === 'completed' ? undefined : value === 'cancelled' ? t('Stopped', 'Gestoppt') : t('Failed', 'Fehlgeschlagen');
-  const reload = () => void (selected ? open(selected) : refresh().then(() => setError(''))).catch(e => setError(failure(e)));
+  const reload = () => {
+    if (selected) void open(selected); // Clears the message first. A failure of the list then stays visible.
+    void refresh().then(() => { if (!selected) setError(''); }, e => setError(failure(e)));
+  };
   return <View style={layout.page}>
     <Bar visible={active} menu={close => menu(close, <>
       <Divider />

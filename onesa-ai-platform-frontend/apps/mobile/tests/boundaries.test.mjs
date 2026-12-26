@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { Client } from '../src/client.ts';
+import { germanMessages } from '../src/locale.ts';
 import { apiURL, authorization, callbackCode, CALLBACK, guestSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, NATIVE_ORIGIN, ORIGIN, validCredential } from '../src/protocol.ts';
 import { chatEvents } from '../../../packages/api-client/sse.ts';
 
@@ -27,6 +28,19 @@ test('answers are readable where Response cannot carry a stream, as in React Nat
     for await (const event of chatEvents((await client.request('/guest/chat', 'POST', { messages: [] })).body)) seen.push(event.kind);
     assert.deepEqual(seen, ['message_start', 'error']);
   } finally { globalThis.Response = original; }
+});
+
+test('a lost connection and a refused action keep the session and are explained in plain words', async () => {
+  let expired = 0, answer = async () => { throw new TypeError('fetch failed: NSURLErrorDomain -1009'); };
+  const client = new Client(() => answer(), () => { expired++; }); client.setCredential(credential);
+  await assert.rejects(client.request('/models'), error => error.status === 0 && /^Onesa AI could not be reached/.test(error.message));
+  answer = async () => Response.json({ error: { code: 'tool_not_allowed' } }, { status: 403 });
+  await assert.rejects(client.request('/agents/runs', 'POST', { goal: 'Synthetic goal' }), error => error.status === 403);
+  let sent = false;
+  answer = async () => new Response(new ReadableStream({ pull(controller) { if (sent) controller.error(new Error('nw_connection reset')); else { sent = true; controller.enqueue(encoder.encode('{')); } } }));
+  await assert.rejects(client.json(z.unknown(), '/models'), /^Error: Response interrupted\. You can retry\.$/);
+  assert.equal(expired, 0);
+  assert.ok(germanMessages['Response interrupted. You can retry.'] && germanMessages['Onesa AI could not be reached. Check your connection, then try again.']);
 });
 
 test('native callback accepts only one code and the pending state at the exact callback', () => {

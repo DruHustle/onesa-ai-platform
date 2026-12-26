@@ -59,10 +59,13 @@ export class Client {
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Origin': NATIVE_ORIGIN, 'Accept': path === '/chat/completions' || path === '/guest/chat' ? 'text/event-stream' : 'application/json' };
       if (!publicRoute) headers.Authorization = `Bearer ${this.credential!.access_token}`;
-      const response = await this.transport(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store' });
+      const response = await this.transport(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store' })
+        // The system's own wording of a connection failure never reaches the screen.
+        .catch(() => { throw new ApiError(0, signal?.aborted || generation !== this.generation ? 'Request cancelled.' : 'Onesa AI could not be reached. Check your connection, then try again.'); });
       if (generation !== this.generation) { await response.body?.cancel(); throw new Error('Account changed; response discarded.'); }
       if (!response.ok) {
-        if ([401, 403].includes(response.status) && !publicRoute) this.expired();
+        // A refused action (403), such as an agent tool that was not allowed, does not end the session.
+        if (response.status === 401 && !publicRoute) this.expired();
         // Do not display server/proxy bodies that may contain private debug output.
         const message = response.status === 401 ? 'Your session has expired. Sign in again.' : response.status === 403 ? 'Your account cannot perform this action.' : response.status === 404 && publicRoute ? 'Native sign-in is not available on this service yet.' : response.status === 409 ? 'This task is already running or changed. Refresh before trying again.' : response.status === 429 ? 'Too many requests. Please wait before trying again.' : 'The service could not complete the request. Your input is preserved.';
         if (guestRoute) throw new ApiError(response.status, message, await guestCode(response));
@@ -85,7 +88,7 @@ export class Client {
         pull: async stream => {
           if (completed) return;
           try {
-            const part = await reader.read();
+            const part = await reader.read().catch(() => { throw new Error('Response interrupted. You can retry.'); });
             if (completed) return;
             if (generation !== this.generation || controller.signal.aborted) throw new Error('Account changed; response discarded.');
             if (part.done) { finish(); stream.close(); return; }

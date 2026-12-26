@@ -4,7 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { fetch } from 'expo/fetch';
 import * as WebBrowser from 'expo-web-browser';
 import { clearSession, restoreSession, sessionEnded, signIn } from './src/auth';
-import { Client, type Fetch } from './src/client';
+import { ApiError, Client, type Fetch } from './src/client';
 import { usedUp, type GuestFailure, type Turn } from '../../packages/api-client/guest-chat';
 import { GuestChat } from './src/guest';
 import { guestSchema, ORIGIN, userSchema, type Credential, type User } from './src/protocol';
@@ -97,7 +97,14 @@ function Application() {
     try { const saved = await restoreSession(); if (saved && mounted.current) { api.setCredential(saved); const user = await api.json(userSchema, '/auth/me'); if (user.id !== saved.user.id) throw new Error(t('The stored account did not match the service. Sign in again.', 'Das gespeicherte Konto passt nicht zum Dienst. Bitte melden Sie sich erneut an.')); if (mounted.current) { setOwner(user); setCredential(saved); return; } }
       if (sessionEnded() && mounted.current) setError(t('Your session has ended. Sign in to see your chats.', 'Ihre Sitzung ist abgelaufen. Melden Sie sich an, um Ihre Chats zu sehen.'));
       await offerGuestChat(); }
-    catch (e) { api.setCredential(null); await clearSession().catch(() => {}); if (mounted.current) setError(failure(e)); await offerGuestChat(); }
+    catch (e) {
+      api.setCredential(null);
+      // Without a connection, or while the service is unavailable, the saved sign-in stays for the next start.
+      const unavailable = e instanceof ApiError && (!e.status || e.status === 429 || e.status >= 500);
+      if (!unavailable) await clearSession().catch(() => {});
+      if (mounted.current) setError(failure(e));
+      await offerGuestChat();
+    }
     finally { if (mounted.current) { setBusy(false); setStarting(false); } }
   })(); return () => { mounted.current = false; api.setCredential(null); }; }, [api]);
   // An answer that arrives after its chat was replaced, or after signing in, changes nothing.
@@ -138,7 +145,8 @@ function Application() {
   async function disconnect() {
     if (locked.current) return; locked.current = true; setBusy(true); setError('');
     try { await api.request('/auth/native/logout', 'POST'); }
-    catch { setError(t('The app is locked. The service could not confirm revocation; use account session controls before returning a lost device.', 'Die App ist gesperrt. Der Dienst konnte den Widerruf nicht bestätigen. Beenden Sie die Sitzung in Ihren Kontoeinstellungen, bevor Sie das Gerät weitergeben.')); }
+    // A session that has already ended needs no revocation.
+    catch (e) { if (!(e instanceof ApiError && e.status === 401)) setError(t('The app is locked. The service could not confirm revocation; use account session controls before returning a lost device.', 'Die App ist gesperrt. Der Dienst konnte den Widerruf nicht bestätigen. Beenden Sie die Sitzung in Ihren Kontoeinstellungen, bevor Sie das Gerät weitergeben.')); }
     finally { api.setCredential(null); setCredential(null); setOwner(null); await clearSession().catch(() => setError(t('Device session storage could not be cleared. Close the app and try again.', 'Der Sitzungsspeicher auf dem Gerät konnte nicht geleert werden. Schließen Sie die App und versuchen Sie es erneut.'))); locked.current = false; setBusy(false); void offerGuestChat(); }
   }
   async function register(audience: 'user' | 'admin') {

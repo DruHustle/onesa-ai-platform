@@ -41,8 +41,8 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
         if (event.kind === 'error') throw new ApiError(0, event.message, event.code);
       }
     } catch (reason) {
-      const known = reason instanceof ApiError;
-      failure = { status: known ? reason.status : 0, code: known ? reason.code : '', stopped: controller.signal.aborted, network: !known && !answer };
+      const known = reason instanceof ApiError, code = known ? reason.code : '';
+      failure = { status: known ? reason.status : 0, code, stopped: controller.signal.aborted, network: !answer && !code && (!known || !reason.status) };
     }
     request.current = null;
     const answered = !!answer.trim();
