@@ -163,7 +163,7 @@ test('explicit Knowledge refresh recovers a failed read and later observes a web
   assert.deepEqual(requests, Array.from({ length: 3 }, () => ['/api/v1/knowledge/documents', 'GET']));
 });
 
-import { composerAction, nearLatest } from '../src/screen-state.ts';
+import { composerAction, followsLatest, nearLatest } from '../src/screen-state.ts';
 
 test('a guest draft requests sign-in and sending requires a new authenticated action', () => {
   const draft = { guest: true, value: 'Hello', disabled: false, busy: false, stopping: false };
@@ -184,4 +184,9 @@ test('follow a reply near the end without pulling readers away from earlier mess
   assert.equal(nearLatest(0, 650, 120), true);
   assert.equal(nearLatest(310, 600, 960), true);
   assert.equal(nearLatest(100, 600, 960), false);
+  // following, offset before, offset now, height of the view, height of the content
+  assert.equal(followsLatest(true, 300, 300, 600, 1400), true, 'a fast answer grew below the view');
+  assert.equal(followsLatest(true, 300, 200, 600, 1400), false, 'the reader scrolled up');
+  assert.equal(followsLatest(false, 200, 240, 600, 1400), false, 'reading on does not jump to the end');
+  assert.equal(followsLatest(false, 700, 790, 600, 1400), true, 'back at the end');
 });

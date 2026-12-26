@@ -47,9 +47,10 @@ test('the opening offers every signed-out action and never replaces an open work
 
 test('the chat is the first screen only where the service offers it without an account', async () => {
   const app = await read('../App.tsx'), chat = await read('../src/guest.tsx');
-  assert.match(app, /if \(enabled && mounted\.current\) \{ setGuest\(.*\); setDrafting\(true\); \}/);
+  assert.match(app, /if \(!enabled \|\| !mounted\.current\) return;\s+setGuest\(.*\);\s+if \(!late\) setDrafting\(true\);/);
   assert.match(app, /setCredential\(saved\); return; \} \}\s+if \(sessionEnded\(\)/, 'a saved session opens the workspace');
-  assert.match(app, /setError\(t\('Your session has ended\. Sign in to see your chats\.'.*\s+await offerGuestChat\(\); \}\s+catch .*await offerGuestChat\(\); \}/, 'a session that ran out says so');
+  assert.match(app, /const answer = api\.json\(guestSchema, '\/guest'\)\.then[\s\S]*?if \(!late\) setDrafting\(true\);[\s\S]*?Promise\.race\(\[answer,/, 'a slow answer still offers the chat');
+  assert.match(app, /setError\(t\('Your session has ended\. Sign in to see your chats\.'.*\s+await offerGuestChat\(\); \}\s+catch [\s\S]{0,500}?\n      await offerGuestChat\(\);\n    \}/, 'a session that ran out says so');
   assert.match(app, /\{!owner && guest \? <GuestChat /);
   assert.ok(chat.includes('This chat is not saved.') && chat.includes('Dieser Chat wird nicht gespeichert.'));
   assert.doesNotMatch(chat, /SecureStore|AsyncStorage|FileSystem/);
@@ -78,4 +79,11 @@ test('text and control colours keep their contrast in both appearances', () => {
   }
   for (const ink of ['text', 'soft', 'accent']) assert.ok(contrast(opening[ink], opening.ink) >= 7, `opening ${ink}`);
   assert.ok(contrast(opening.onAccent, opening.accent) >= 7, 'opening button text');
+});
+
+test('a page opens after the iPhone menu is gone, and the keyboard never hides the message box', async () => {
+  const app = await read('../App.tsx'), ui = await read('../src/chat-ui.tsx');
+  assert.match(ui, /\{visible && <Modal visible=\{open\}.*onDismiss=\{dismissed\}/);
+  assert.doesNotMatch(app, /close\(\); (void )?(browse|connect|register)\(/);
+  assert.match(app, /<KeyboardAvoidingView style=\{layout\.page\} behavior="padding">/);
 });
