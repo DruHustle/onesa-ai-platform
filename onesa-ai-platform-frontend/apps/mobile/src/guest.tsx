@@ -5,7 +5,7 @@ import { chatEvents } from '../../../packages/api-client/sse';
 import { Composer, Message, Welcome } from './chat-ui';
 import { ApiError, type Client } from './client';
 import { german, t } from './locale';
-import { nearLatest } from './screen-state';
+import { followsLatest } from './screen-state';
 import { Busy, layout, Notice, useTheme } from './ui';
 
 /** Chat without an account. The conversation is held in memory only and ends with the app. */
@@ -14,7 +14,7 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
   limit: GuestFailure | null; signIn: () => void; error: string; clearError: () => void;
 }) {
   const color = useTheme();
-  const thread = useRef<ComponentRef<typeof ScrollView>>(null), follow = useRef(true);
+  const thread = useRef<ComponentRef<typeof ScrollView>>(null), follow = useRef(true), position = useRef(0);
   const request = useRef<AbortController | null>(null);
   const [partial, setPartial] = useState<string | null>(null);
   const locale = german ? 'de' : 'en';
@@ -53,7 +53,10 @@ export function GuestChat({ client, disabled, draft, change, turns, setTurns, li
   }
   return <>
     <ScrollView ref={thread} style={layout.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" scrollEventThrottle={64}
-      onScroll={({ nativeEvent: { contentOffset, layoutMeasurement, contentSize } }) => { follow.current = nearLatest(contentOffset.y, layoutMeasurement.height, contentSize.height); }}
+      onScroll={({ nativeEvent: { contentOffset, layoutMeasurement, contentSize } }) => {
+        follow.current = followsLatest(follow.current, position.current, contentOffset.y, layoutMeasurement.height, contentSize.height);
+        position.current = contentOffset.y;
+      }}
       onLayout={latest} onContentSizeChange={latest}
       contentContainerStyle={{ flexGrow: 1, padding: 18, gap: 22, justifyContent: started ? 'flex-start' : 'center' }}>
       {!started && <Welcome choose={change} />}

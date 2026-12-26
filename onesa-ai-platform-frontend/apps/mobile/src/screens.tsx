@@ -8,7 +8,7 @@ import { Client } from './client.ts';
 import { german, t } from './locale.ts';
 import { amount, days, fileType, runStatus, runStep, searchMethod, toolName } from './present.ts';
 import { agentRunsSchema, conversationListSchema, conversationSchema, detailSchema, documentsSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, messageText, modelsSchema, searchSchema, toolsSchema, tripSchema, tripsSchema, type Conversation, type Detail, type Model } from './protocol.ts';
-import { ChatActivity, LatestRead, nearLatest } from './screen-state.ts';
+import { ChatActivity, followsLatest, LatestRead } from './screen-state.ts';
 import { Busy, Button, Copy, Divider, failure, Field, Heading, Intro, layout, Notice, Panel, Row, Toggle } from './ui';
 import { Action, Bar, Composer, Message, Welcome, type CloseMenu } from './chat-ui';
 
@@ -18,7 +18,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
   menu: (close: CloseMenu, conversations?: ReactNode) => ReactNode; initialDraft: string;
 }) {
   const thread = useRef<ComponentRef<typeof ScrollView>>(null);
-  const follow = useRef(true);
+  const follow = useRef(true), position = useRef(0);
   const [pending, setPending] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]), [models, setModels] = useState<Model[]>([]);
   const [selected, setSelected] = useState<string | null>(null), [detail, setDetail] = useState<Detail | null>(null);
@@ -127,7 +127,8 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
     <ScrollView ref={thread} style={layout.page} keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag" contentContainerStyle={{ flexGrow: 1, padding: 18, gap: 24 }}
       onScroll={({ nativeEvent: e }) => {
-        follow.current = nearLatest(e.contentOffset.y, e.layoutMeasurement.height, e.contentSize.height);
+        follow.current = followsLatest(follow.current, position.current, e.contentOffset.y, e.layoutMeasurement.height, e.contentSize.height);
+        position.current = e.contentOffset.y;
       }} scrollEventThrottle={64}
       onLayout={() => { if (follow.current && !empty) thread.current?.scrollToEnd({ animated: false }); }}
       onContentSizeChange={() => { if (follow.current && !empty) thread.current?.scrollToEnd({ animated: false }); }}>
