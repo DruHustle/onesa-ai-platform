@@ -1,3 +1,7 @@
+---
+description: "Set up the Onesa AI Platform locally with Docker Compose, check that the API is ready and run the optional developer checks on your machine."
+---
+
 # Developer quickstart
 
 Use the approved public checkout and supported `main` ref. From the parent directory
@@ -46,7 +50,7 @@ docker compose up --wait --wait-timeout 120
 curl --fail "${ONESA_PUBLIC_ORIGIN:-http://localhost:3100}/health"
 ```
 
-Hosted AI Platform customers choose **Continue with Onesa** and sign in or create an account at Company Portal. The loopback quickstart below uses synthetic development details to register a local account. Fresh development
+Hosted Onesa AI customers choose **Continue with Onesa** and sign in or create an account at Company Portal. The loopback quickstart below uses synthetic development details to register a local account. Fresh development
 settings permit registration, clearly label mock inference and use lexical retrieval.
 Open Chat and send a synthetic message. No provider account, paid service or model
 download is required. This does not prove real hosted inference or grant protected

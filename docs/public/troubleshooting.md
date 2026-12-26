@@ -1,3 +1,7 @@
+---
+description: "Troubleshoot Onesa AI Platform startup failures, mock responses and sign-in errors. Check Docker services, model configuration and session settings."
+---
+
 # Troubleshooting
 
 ## Application unavailable

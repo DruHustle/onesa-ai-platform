@@ -48,7 +48,7 @@ test('the opening offers every signed-out action and never replaces an open work
 test('the brand lockup stays on one line at large system text', async () => {
   const lockup = await read('../src/BrandLockup.tsx');
   assert.match(lockup, /maxFontSizeMultiplier=\{1\.25\} numberOfLines=\{1\}/);
-  assert.match(lockup, /accessibilityLabel="Onesa AI Platform"/);
+  assert.match(lockup, /accessibilityLabel="Onesa AI"/);
 });
 
 function contrast(a, b) {

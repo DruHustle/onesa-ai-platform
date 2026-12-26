@@ -33,7 +33,7 @@
     },
     {
       "id": "ai-platform-architecture",
-      "title": "AI Platform Architecture",
+      "title": "Onesa AI Architecture",
       "diagram": "system",
       "url": "/docs/architecture/SYSTEM_ARCHITECTURE",
       "summary": "Identify shared modular API services and provider adapters."

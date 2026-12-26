@@ -1,4 +1,4 @@
-# ONESA AI PLATFORM — PRODUCTION ACCEPTANCE CONTINUATION 005
+# ONESA AI — PRODUCTION ACCEPTANCE CONTINUATION 005
 ## Staging, Security, Observability, Recovery and Real Inference Acceptance
 
 **Workspace:** `onesa ug/onesa-ai-platform/`
@@ -414,4 +414,4 @@ Do not add major new AI features during this production qualification stage.
 
 Run available tests, fix failures, document actual results and update the session handoff.
 
-**Continue Onesa AI Platform production acceptance now.**
+**Continue Onesa AI production acceptance now.**

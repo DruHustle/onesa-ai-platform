@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "onesa-api"
 version = "0.1.0"
-description = "Onesa AI platform API"
+description = "Onesa AI API"
 requires-python = ">=3.11,<3.14"
 dependencies = [
   "fastapi==0.143.1",

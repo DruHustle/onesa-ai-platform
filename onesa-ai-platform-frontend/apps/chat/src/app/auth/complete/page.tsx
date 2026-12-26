@@ -20,6 +20,6 @@ export default function SignInComplete() {
     {status === "checking" ? <p role="status">{de ? "Anmeldung wird geprüft…" : "Checking your sign-in…"}</p>
       : status === "complete" ? <p>{de ? "Ihre Anmeldung ist bestätigt. Kehren Sie zum ursprünglichen Fenster zurück, um weiterzuarbeiten." : "Your sign-in is confirmed. Return to the window where you started to continue your work."}</p>
       : <p role="alert">{de ? "Ihre Anmeldung konnte nicht bestätigt werden. Ihr ursprünglicher Arbeitsbereich bleibt geöffnet." : "We could not confirm your sign-in. Your original workspace remains open."}</p>}
-    <a href="/">{de ? "AI Platform hier öffnen" : "Open AI Platform here"}</a>
+    <a href="/">{de ? "Onesa AI hier öffnen" : "Open Onesa AI here"}</a>
   </AuthShell>;
 }

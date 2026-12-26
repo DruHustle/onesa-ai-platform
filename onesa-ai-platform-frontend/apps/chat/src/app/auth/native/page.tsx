@@ -9,7 +9,7 @@ import { useText } from "../../../lib/i18n";
 
 const userSchema = z.object({ id: z.string().uuid(), email: z.string().email(), display_name: z.string() });
 const requestSchema = z.object({
-  request_id: z.string().uuid(), app_name: z.literal("Onesa AI Platform"),
+  request_id: z.string().uuid(), app_name: z.literal("Onesa AI"),
   platform: z.enum(["ios", "android"]), expires_at: z.string().datetime({ offset: true }),
   status: z.enum(["pending", "approved", "consumed"]), user: userSchema,
 });
@@ -33,7 +33,7 @@ export default function NativeConsent() {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search), id = query.get("request") || "";
     if (query.getAll("request").length !== 1 || !z.string().uuid().safeParse(id).success) {
-      Promise.resolve().then(() => { setError(document.documentElement.lang === "de" ? "Öffnen Sie die Anmeldung aus der installierten Onesa AI Platform App." : "Open sign-in from the installed Onesa AI Platform app."); setBusy(false); }); return;
+      Promise.resolve().then(() => { setError(document.documentElement.lang === "de" ? "Öffnen Sie die Anmeldung aus der installierten Onesa AI App." : "Open sign-in from the installed Onesa AI app."); setBusy(false); }); return;
     }
     const controller = new AbortController();
     void call(`/auth/native/requests/${id}`, "GET", undefined, AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]))
@@ -66,7 +66,7 @@ export default function NativeConsent() {
   }
 
   return <AuthShell>
-    <h1>{t("Connect Onesa AI Platform", "Onesa AI Platform verbinden")}</h1>
+    <h1>{t("Connect Onesa AI", "Onesa AI verbinden")}</h1>
     {busy && <p role="status">{t("Checking your sign-in request…", "Ihre Anmeldeanfrage wird geprüft…")}</p>}
     {error && <p role="alert">{error}</p>}
     {signedOut && requestId && (method?.enabled && !method.unavailable ? <OnesaSignIn method={method} next={`/auth/native?request=${requestId}`} /> : <IdentityEntryStatus method={method} />)}
@@ -76,7 +76,7 @@ export default function NativeConsent() {
       <p>{t("Continue only if you started this request in your installed app. You can close this page to cancel.", "Fahren Sie nur fort, wenn Sie diese Anfrage in Ihrer installierten App gestartet haben. Schließen Sie diese Seite, um abzubrechen.")}</p>
       <button type="button" className="send" disabled={busy || attempted || details.status !== "pending"} onClick={() => void approve()}>{t("Approve and return to app", "Freigeben und zur App zurückkehren")}</button>
     </>}
-    {returnURL && <p><a href={returnURL}>{t("Return to Onesa AI Platform", "Zurück zu Onesa AI Platform")}</a></p>}
+    {returnURL && <p><a href={returnURL}>{t("Return to Onesa AI", "Zurück zu Onesa AI")}</a></p>}
     <p><a href="/">{t("Return to web workspace", "Zurück zum Web-Arbeitsbereich")}</a></p>
   </AuthShell>;
 }

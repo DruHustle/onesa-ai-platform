@@ -1428,7 +1428,7 @@ def robotics(identifier: UUID, request: Request, db: DB, auth: Auth) -> dict[str
             "actuation": False,
         },
         "authentication": (
-            "Existing AI Platform session and current invitation; no shared Robot SSO is implied"
+            "Existing Onesa AI session and current invitation; no shared Robot SSO is implied"
         ),
     }
 

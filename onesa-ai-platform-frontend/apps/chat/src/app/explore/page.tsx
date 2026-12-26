@@ -33,8 +33,8 @@ const icons: Record<(typeof features)[number]["icon"], React.ReactNode> = {
 // languages and both system appearances, so the picture matches the page around it.
 const screens = {
   chat: { width: 2400, height: 1500,
-    en: "The Onesa AI Platform chat with a synthetic question, its answer and the document it came from.",
-    de: "Der Onesa AI Platform Chat mit einer Beispielfrage, der Antwort und dem Dokument, aus dem sie stammt." },
+    en: "The Onesa AI chat with a synthetic question, its answer and the document it came from.",
+    de: "Der Onesa AI Chat mit einer Beispielfrage, der Antwort und dem Dokument, aus dem sie stammt." },
   knowledge: { width: 1600, height: 1000,
     en: "The Knowledge page with a search in synthetic documents and the matching passages.",
     de: "Die Seite Wissen mit einer Suche in Beispieldokumenten und den passenden Stellen." },

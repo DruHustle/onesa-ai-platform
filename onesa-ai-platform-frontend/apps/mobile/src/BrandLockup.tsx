@@ -7,7 +7,7 @@ export default function BrandLockup({ color, soft, size = 24, heading = false }:
   color: string; soft: string; size?: number; heading?: boolean;
 }) {
   return (
-    <View accessible accessibilityRole={heading ? 'header' : 'image'} accessibilityLabel="Onesa AI Platform"
+    <View accessible accessibilityRole={heading ? 'header' : 'image'} accessibilityLabel="Onesa AI"
       style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.3, flexShrink: 1 }}>
       <Image source={require('../assets/mark.png')} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={{ width: size * 0.75, height: size * 0.75, transform: [{ translateY: size * 0.09 }] }} />

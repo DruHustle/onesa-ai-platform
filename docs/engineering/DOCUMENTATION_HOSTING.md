@@ -269,7 +269,7 @@ checks, expose the site or overwrite concurrent membership changes to finish.
 The owner selected **docs.onesa.eu** for public documentation and confirmed Vercel
 public-use eligibility. The existing Docusaurus application remains within
 `onesa-ai-platform-frontend/apps/docs`; the three repositories stay independent.
-The v0.3 reference covers the Company Portal, AI Platform and Robot simulator.
+The v0.3 reference covers the Company Portal, Onesa AI and Robot simulator.
 Implemented software, verified staging core, unavailable dependencies and proposed
 hardware/model integrations have distinct labels; documentation hosting does not
 qualify application production.

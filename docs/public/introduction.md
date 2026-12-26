@@ -1,6 +1,6 @@
 # Onesa AI developer documentation
 
-Onesa AI Platform is a European-based, internationally applicable platform for
+Onesa AI is a European-based, internationally applicable platform for
 conversations, private knowledge and guided application workflows. Chat, Knowledge,
 Agents and Travel share authenticated APIs and configurable inference providers.
 

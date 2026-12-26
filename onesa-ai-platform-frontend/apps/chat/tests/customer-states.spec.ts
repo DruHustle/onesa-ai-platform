@@ -97,7 +97,7 @@ test("account settings show today's allowance without numbers, and hide it for l
   expect(await accessibilityViolations(page)).toEqual([]);
   state = "unmetered";
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Active sessions" }).or(page.getByRole("heading", { name: "AI Platform sessions" }))).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Active sessions" }).or(page.getByRole("heading", { name: "Onesa AI sessions" }))).toBeVisible();
   await expect(page.getByRole("region", { name: "Today's AI allowance" })).toHaveCount(0);
 });
 
@@ -173,7 +173,7 @@ for (const [width, scheme, textZoom] of [[1280, "light", 1], [320, "light", 1], 
     for (const route of ["/this-page-does-not-exist", "/settings"]) {
       await page.goto(route);
       if (textZoom !== 1) await page.evaluate(zoom => { document.documentElement.style.fontSize = `${zoom * 100}%`; }, textZoom);
-      const lockup = page.getByRole("img", { name: "Onesa AI Platform", exact: true }).first();
+      const lockup = page.getByRole("img", { name: "Onesa AI", exact: true }).first();
       await expect(lockup).toBeVisible();
       await expect.poll(() => lockup.locator("img").evaluate(mark => (mark as HTMLImageElement).complete && (mark as HTMLImageElement).naturalWidth > 0)).toBe(true);
       const shape = await lockup.evaluate(element => {
@@ -218,7 +218,7 @@ for (const [width, scheme, textZoom] of [[1280, "light", 1], [320, "light", 1], 
         };
       });
       expect(shape).toEqual({
-        hiddenParts: "true", markLoaded: true, wordText: "onesa", productText: "ai platform",
+        hiddenParts: "true", markLoaded: true, wordText: "onesa", productText: "ai",
         wordWeight: true, ratio: 0.42, productWeight: "400", sameBaseline: true, oneLine: true, fits: true, contrast: true,
       });
     }

@@ -2,7 +2,7 @@
 
 ## Identity boundaries
 
-Company Portal provides the hosted Onesa account. AI Platform and Onesa Robot require their own approved product access and verify that account when opening a workspace. HttpOnly session cookies, configured origins and CSRF tokens protect mutation paths. Backend authorization checks apply to every object and file access; UI restrictions alone are insufficient.
+Company Portal provides the hosted Onesa account. Onesa AI and Onesa Robot require their own approved product access and verify that account when opening a workspace. HttpOnly session cookies, configured origins and CSRF tokens protect mutation paths. Backend authorization checks apply to every object and file access; UI restrictions alone are insufficient.
 
 Portal implements password/MFA and fresh proof for sensitive account changes. AI checks access to user-owned conversations, documents and trips. Onesa Robot checks the operator grant and applies motion validation independently. Sessions and execution authority can be revoked.
 

@@ -297,7 +297,7 @@ the actual owner-image build and its separate offline provider protocol tests.
 Local package tests cannot replace those image checks or hosted qualification.
 
 Chat's exact eslint 10.12.0, @eslint/config-array 0.23.5 and TypeScript ESTree
-8.71.1 consumers use scoped upstream minimatch 11.0.10 overrides. Run `node --test
+8.71.1 consumers use scoped upstream minimatch 11.0.12 overrides. Run `node --test
 scripts/test_lint_globs.cjs` after the locked Chat install, then
 `make frontend-check`. Real ESLint fixtures must retain file discovery, dotfiles,
 directory ignores, negation, unmatched-pattern errors and fatal parse diagnostics;

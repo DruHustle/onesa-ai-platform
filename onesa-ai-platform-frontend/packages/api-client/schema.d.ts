@@ -2311,10 +2311,10 @@ export interface components {
             request_id: string;
             /**
              * App Name
-             * @default Onesa AI Platform
+             * @default Onesa AI
              * @constant
              */
-            app_name: "Onesa AI Platform";
+            app_name: "Onesa AI";
             /**
              * Platform
              * @enum {string}

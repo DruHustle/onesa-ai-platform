@@ -6,6 +6,17 @@
 
 ## Unreleased
 
+- Add the open-weight model matrix benchmark harness for the EuroHPC MareNostrum 5
+  ACC allocation (`scripts/benchmarks/model_matrix`): eight pinned models with two
+  quantisation variants each, vLLM serve settings, SLURM templates, and a runner
+  for the frozen 43-case Industrial suite and the 48-question retrieval test. The
+  evaluator accepts a real model client and records a model abstention or guard
+  failure as a failed case. Thresholds, cases and mock results are unchanged. No
+  benchmark has run and no result exists yet.
+
+- Use Onesa AI across the web, native clients and sign-in flow. Both stores use
+  `onesa.ai`. The native sign-in callback and API host are unchanged.
+
 - Give the AI web and mobile applications a new opening: original Onesa artwork,
   one headline and sign-in as the first action on every screen size. The product
   overview shows real screens with synthetic data in English and German. Returning
@@ -641,7 +652,7 @@
 - Horizontally overflowing reference tables now enter the keyboard focus order;
   non-scrolling tables retain their usual behavior and native table semantics.
 
-## 2026-10-16 — AI Platform production API moved to Oracle
+## 2026-10-16 — Onesa AI production API moved to Oracle
 
 - Moved the existing qualified backend to an immutable, scanned ARM64 image on
   the existing Oracle Free VM, behind a dedicated HTTPS tunnel and loopback bind.

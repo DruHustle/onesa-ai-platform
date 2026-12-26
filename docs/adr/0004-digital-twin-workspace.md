@@ -1,7 +1,7 @@
 # ADR 0004: Owned equipment workspace and bounded read-only integration
 
 Date: 2026-10-25. Status: implementation decision; production activation requires release qualification.
-Classification: INTERNAL. Owner: AI Platform maintainers.
+Classification: INTERNAL. Owner: Onesa AI maintainers.
 
 ## Context and inspection
 

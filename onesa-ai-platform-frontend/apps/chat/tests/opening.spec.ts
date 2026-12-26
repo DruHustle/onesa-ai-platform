@@ -22,6 +22,9 @@ for (const [name, path] of [["overview", "/explore"], ["sign-in page", "/?sign-i
       await page.goto(path);
       const action = page.locator("main").getByRole(path === "/explore" ? "link" : "button", { name: locale === "de" ? "Anmelden" : "Sign in", exact: true });
       await expect(action).toBeVisible();
+      // Without a configured identity provider the server first draws the local form with a disabled button
+      // and replaces it once the sign-in method is known. Measure the button people can use.
+      await expect(action).toBeEnabled();
       const box = (await action.boundingBox())!;
       const where = `${locale} ${viewport.width}x${viewport.height}`;
       expect(box.y + box.height, where).toBeLessThanOrEqual(viewport.height);
@@ -81,7 +84,7 @@ test("a returning customer waits on a calm screen instead of the sign-in page", 
 
 test("every page names itself in the browser tab", async ({ page }) => {
   await signedOut(page);
-  for (const [path, title] of [["/explore", /^Onesa AI Platform$/], ["/work", /^Work\b/], ["/plugins", /^Plugins\b/]] as const) {
+  for (const [path, title] of [["/explore", /^Onesa AI$/], ["/work", /^Work\b/], ["/plugins", /^Plugins\b/]] as const) {
     await page.goto(path);
     await expect(page).toHaveTitle(title);
   }
