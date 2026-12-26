@@ -379,7 +379,7 @@ function KnowledgeWorkspace() {
               className={`${styles.searchStatus} ${styles.liveStatus}`}
             >
               {search.status === "idle" && (
-                <p>{t("Choose a question to search your uploaded sources.", "Wählen Sie eine Frage, um Ihre hochgeladenen Quellen zu durchsuchen.")}</p>
+                <p>{t("Matching passages appear here.", "Passende Textstellen erscheinen hier.")}</p>
               )}
               {search.status === "pending" && (
                 <p>{t(`Searching for “${search.query}”…`, `Suche nach „${search.query}“…`)}</p>
@@ -454,7 +454,7 @@ function KnowledgeWorkspace() {
                   <h3>{document.title}</h3>
                   <p className={styles.supporting}>
                     {document.embedding_version.startsWith("lexical:")
-                      ? t("Lexical retrieval baseline", "Einfache Stichwortsuche")
+                      ? t("Keyword search", "Stichwortsuche")
                       : t("Configured embedding model", "Eingerichtetes Indexierungsmodell")}
                   </p>
                   <Link

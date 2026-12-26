@@ -37,7 +37,7 @@
   border: 1px solid var(--line);
   border-radius: 24px;
   padding: 6px 12px;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 .choices {
@@ -135,7 +135,7 @@
     height: 75px;
   }
   .choices button {
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
   .preview {
     min-height: 300px;

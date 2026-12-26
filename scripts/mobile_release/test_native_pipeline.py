@@ -89,6 +89,18 @@ class NativePipelineTests(unittest.TestCase):
     def test_android_plugin_checksums_are_checked_before_running_gradle(self):
         # Supply synthetic responses without requesting anything from the network.
         helper = (release.ROOT / "scripts/mobile_release/android-gradle.sh").read_text()
+        mirror = helper.split("name = 'OnesaAICentralMirror'", 1)[1].split("GRADLE", 1)[
+            0
+        ]
+        self.assertIn(
+            "https://maven-central.storage-download.googleapis.com/maven2/", mirror
+        )
+        self.assertIn(
+            "includeVersion('org.jetbrains.kotlin.jvm', 'org.jetbrains.kotlin.jvm.gradle.plugin', '2.2.0')",
+            mirror,
+        )
+        self.assertEqual(mirror.count("includeVersion("), 5)
+        self.assertNotIn("includeGroup", mirror)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             curl = root / "curl"

@@ -8,9 +8,10 @@ import { parseIdentityMethod, type OnesaMethod } from "../lib/identity-method";
 export type { OnesaMethod } from "../lib/identity-method";
 type Identity = { id: string; email: string; display_name: string };
 const IdentityMethodContext = createContext<OnesaMethod | null>(null);
+const ReturningContext = createContext(false);
 
-export function OnesaIdentityProvider({ initialMethod, allowLocal, accountHelp, children }:
-  { initialMethod: OnesaMethod; allowLocal: boolean; accountHelp: string | null; children: React.ReactNode }) {
+export function OnesaIdentityProvider({ initialMethod, allowLocal, accountHelp, returning = false, children }:
+  { initialMethod: OnesaMethod; allowLocal: boolean; accountHelp: string | null; returning?: boolean; children: React.ReactNode }) {
   const [method, setMethod] = useState<OnesaMethod>({ ...initialMethod, pending: true });
   useEffect(() => {
     const controller = new AbortController();
@@ -26,7 +27,14 @@ export function OnesaIdentityProvider({ initialMethod, allowLocal, accountHelp, 
     return () => controller.abort();
   }, [allowLocal]);
   const entry = method.unavailable ? { ...method, account_url: accountHelp } : method;
-  return <IdentityMethodContext.Provider value={entry}>{children}</IdentityMethodContext.Provider>;
+  return <ReturningContext.Provider value={returning}>
+    <IdentityMethodContext.Provider value={entry}>{children}</IdentityMethodContext.Provider>
+  </ReturningContext.Provider>;
+}
+
+/** A session cookie came with this page. Only a display hint: the API still verifies the session. */
+export function useReturningVisitor() {
+  return useContext(ReturningContext);
 }
 
 export function useOnesaIdentity() {
@@ -36,7 +44,7 @@ export function useOnesaIdentity() {
 export function IdentityEntryStatus({ method }: { method: OnesaMethod | null }) {
   const { locale } = useLocale(), de = locale === "de";
   return method?.unavailable ? <div>
-    <p role="alert">{de ? "Die Anmeldemethode konnte nicht geladen werden. Bitte versuche es erneut." : "We could not load the sign-in method. Please try again."}</p>
+    <p role="alert">{de ? "Die Anmeldemethode konnte nicht geladen werden. Bitte versuchen Sie es erneut." : "We could not load the sign-in method. Please try again."}</p>
     <button type="button" onClick={() => window.location.reload()}>{de ? "Erneut versuchen" : "Retry sign-in"}</button>
     {method.account_url && <p><a href={method.account_url}>{de ? "Onesa-Konto öffnen" : "Open your Onesa account"}</a></p>}
   </div> : <p role="status">{de ? "Anmeldung wird vorbereitet…" : "Preparing sign-in…"}</p>;
@@ -157,7 +165,7 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
     {error && <p className="error" role="alert">{error}</p>}
     <p className="signin-register">{de ? "Neu bei Onesa? " : "New to Onesa? "}<a href={registration.href + "&audience=user"} onClick={rememberPage}>{de ? "Registrieren" : "Sign up"}</a></p>
     <p className="signin-secondary">
-      {method.account_url && <><a href={method.account_url}>{de ? "Konto und Zugriff" : "Account and access"}</a><span aria-hidden="true"> · </span></>}
+      {method.account_url && <a href={method.account_url}>{de ? "Konto und Zugriff" : "Account and access"}</a>}
       <a href={registration.href + "&audience=admin"} onClick={rememberPage}>{de ? "Administratorzugang beantragen" : "Request administrator access"}</a>
     </p>
   </div>;

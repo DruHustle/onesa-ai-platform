@@ -117,7 +117,6 @@ function WorkWorkspace() {
     <FeatureShell title={t("Work", "Arbeiten")} wide>
       <div className={styles.intro}>
         <div>
-          <p className="eyebrow">{t("AGENTIC WORKSPACE", "AGENTEN-ARBEITSBEREICH")}</p>
           <h2>{t("Give Onesa AI a task, not just a question.", "Geben Sie Onesa AI eine Aufgabe, nicht nur eine Frage.")}</h2>
           <p>
             {t("Onesa AI can plan and run up to eight registered tool steps. Choose the tools it may use before starting. Results are stored in your private execution history.",
@@ -156,7 +155,7 @@ function WorkWorkspace() {
             </fieldset>
             <p className={styles.notice}>
               {t("Work runs use the configured inference provider. If inference is in mock mode, only the deterministic text-statistics plan runs; a mock result is not an AI-generated answer.",
-                "Läufe in Work nutzen den eingerichteten KI-Anbieter. Im simulierten Modus läuft nur der feste Textstatistik-Plan; ein simuliertes Ergebnis ist keine KI-Antwort.")}
+                "Läufe unter „Arbeiten“ nutzen den eingerichteten KI-Anbieter. Im simulierten Modus läuft nur der feste Textstatistik-Plan; ein simuliertes Ergebnis ist keine KI-Antwort.")}
             </p>
             {error && <p className="error" role="alert">{error}</p>}
             <div className={styles.actions}>
@@ -187,7 +186,7 @@ function WorkWorkspace() {
                 className={selectedRun === run.id ? styles.activeRun : styles.run}
                 onClick={() => setSelectedRun(run.id)}>
                 <strong>{run.goal}</strong>
-                <span>{runStatus(run.status, t)} · {new Date(run.created_at).toLocaleString(dateLocale(locale))}</span>
+                <span>{runStatus(run.status, t)} · {new Date(run.created_at).toLocaleString(dateLocale(locale), { dateStyle: "medium", timeStyle: "short" })}</span>
               </button>
             ))}
           </div>

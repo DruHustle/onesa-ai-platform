@@ -2,5 +2,17 @@
   "source": "onesa-ai-platform-frontend/apps/chat/public/brand/icons/v1/onesa-ai.svg",
   "source_sha256": "f4c7adcc245d703acb999a7aa25dbe87babc2a1499c0083e04ccb9044a0a118b",
   "derivation": "Approved AI identity SVG rendered at1024px on navy background. No new artwork.",
-  "sha256": "2346e53789360a34e15c895135fef184c3f6ef85637dbf5c32c363b47b78b221"
+  "sha256": "2346e53789360a34e15c895135fef184c3f6ef85637dbf5c32c363b47b78b221",
+  "additional": [
+    {
+      "file": "mark.png",
+      "derivation": "The approved AI identity SVG above rendered at 144px with a transparent background for the in-app lockup. No new artwork.",
+      "sha256": "0a30d94b689dc81020227323a7ac1b16b8aa610d22ed6336b80f2ab802d8912f"
+    },
+    {
+      "file": "opening.jpg",
+      "derivation": "Original render made by Onesa for the opening screen. Decorative illustration, not a photograph or a product screen.",
+      "sha256": "d8a9fb9998225ca20121bcff2652113e2e5a53fbfad6d4c433248e15d147bf21"
+    }
+  ]
 }

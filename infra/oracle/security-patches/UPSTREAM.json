@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "packages": [
+    {
+      "name": "promzard",
+      "folder": "npm-runtime",
+      "version": "4.0.0",
+      "url": "https://registry.npmjs.org/promzard/-/promzard-4.0.0.tgz",
+      "integrity": "sha512-zqf38XGznB+ECFHQPGt0RNQCh0YF+r5iac0EZloSQlEWDxt0vCS39PEtUShBJOZU0tcJ+USPvmnyGo+3CEFwcQ==",
+      "license": "ISC",
+      "slug": "promzard",
+      "archive_sha256": "139a0dca5edee41c4acf555a3b21738a3e605f7f5004233baedf9b8ce4190409",
+      "archive_bytes": 4651,
+      "files": 4,
+      "expanded_bytes": 10970,
+      "version_patched": "4.0.1-onesa.1",
+      "advisory": "GHSA-fc4x-77cm-c82f",
+      "change": "Refuse context keys that are not ECMAScript identifiers or are reserved words before they become parameter names of generated source.",
+      "patch": "infra/oracle/security-patches/promzard.patch",
+      "patch_sha256": "e2faba90fc2312b863638c045748342115420ff207a4b80ae9fd51200a7f5e30",
+      "changed_files": [
+        "lib/index.js",
+        "package.json"
+      ],
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "sha256": "05dc4d785ac3a488676d3ed10e901b75ad89dafcc63f8e66610fd4a39cc5c7e8"
+        }
+      ],
+      "output": "infra/oracle/npm-runtime/vendor/onesa-promzard-4.0.1-onesa.1.tgz",
+      "output_sha256": "78361e99168d11e163264185bf324c68fdab9da35f28a06b4e2a873d5871b939",
+      "output_integrity": "sha512-VDbh8eLZB96FG4eKGqqDaGUYplgmFxEWoM9fiJEMoWFIsrPT9RgPHJyuzJFiL2Ns+TxwD71ArD+u0/71CUIm5w==",
+      "output_bytes": 5102
+    }
+  ]
+}

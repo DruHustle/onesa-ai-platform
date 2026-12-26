@@ -1,0 +1,12 @@
+/* Tools sit in one grid per family; the family itself is a heading, not another box. */
+.group { margin-block: 2.5rem; }
+.group h2 { margin: 0 0 1rem; font-size: 1.5rem; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+.grid article { margin: 0; align-content: start; }
+.grid h3 { margin: 0; font-size: 1.1875rem; }
+.meta { color: var(--muted); font-size: 0.875rem; }
+.grid article > a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block-start: auto; align-self: end; }

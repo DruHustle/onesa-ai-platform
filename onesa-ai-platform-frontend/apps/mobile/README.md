@@ -9,11 +9,20 @@ store record or signing identity has been registered. The earlier prototype at
 and that prototype share the product identifier and cannot be installed side by
 side. The protected release workflow selects this reviewed project explicitly.
 
-## Workspace
+## Opening and workspace
+
+A signed-out person sees one opening screen (`src/Opening.tsx`): sign in, create
+an account, write a question first, request administrator access, recover or delete
+an account, open the web workspace and read the privacy notice. Registration opens
+the shared Onesa page and returns only to `onesaai://account/registered`. An
+expired session keeps its workspace mounted and asks for sign-in; it never goes
+back to the opening. The interface follows the device language in English and
+German (`src/locale.ts`). Service content, model names and saved text stay as sent.
 
 - Chat creates conversations, streams bounded responses, restores saved history,
   keeps drafts in memory across tabs, and offers Stop with truthful cancellation
   and persistence status. It uses the same versioned SSE parser as the web app.
+  Answers show basic Markdown as formatted text; links stay plain text.
 - Knowledge lists and searches owned documents with source and retrieval metadata.
   Upload, document removal and full older-history browsing remain on the web.
 - Agents requires explicit selection and confirmation of the available local
@@ -93,3 +102,12 @@ VoiceOver/TalkBack and the four authenticated workspace journeys.
 The source identity and native build identity must match the existing release
 receipt. Follow the repository's dev → staging → main process; do not activate
 the bridge or sign/upload a build from a feature branch.
+
+## Launcher icons
+
+Expo uses the opaque 1024 × 1024 RGB export of `assets/launcher.svg` as
+`assets/launcher.png` for iOS and legacy Android icons. For Android adaptive
+icons, omit the first background rectangle and center the remaining artwork
+at 78.125% scale on a transparent 1024 × 1024 canvas as
+`assets/launcher-foreground.png`. Keep the background color in `app.json`
+in sync with the SVG.

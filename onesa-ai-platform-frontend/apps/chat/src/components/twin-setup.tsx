@@ -285,7 +285,7 @@ export default function TwinSetup({
                 <label>
                   Embedded geometry to review
                   <select name="geometry">
-                    <option value="">No geometry — attach a GLB later</option>
+                    <option value="">No geometry, attach a GLB later</option>
                     {preview.details.attachments
                       ?.filter((a) => a.details.format === "glb")
                       .map((a) => (
