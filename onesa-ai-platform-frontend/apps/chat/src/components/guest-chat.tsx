@@ -52,8 +52,12 @@ export default function GuestChat() {
       setReady(true);
     });
     // Say early when today's allowance is gone. Chat still opens if this check fails.
-    fetch("/api/v1/guest", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), cache: "no-store" })
+    // A plain timer: AbortSignal.any() is missing before Safari 17.4, and this page is the first one people meet.
+    const timer = setTimeout(() => controller.abort(), 8000);
+    fetch("/api/v1/guest", { signal: controller.signal, cache: "no-store" })
       .then(async response => {
+        // An API without this route cannot answer a question either.
+        if (response.status === 404) { window.location.replace("/explore?chat=off"); return; }
         const status: unknown = response.ok ? await response.json() : null;
         if (controller.signal.aborted || typeof status !== "object" || !status) return;
         const { enabled, state, reason } = status as { enabled?: unknown; state?: unknown; reason?: string | null };
@@ -61,8 +65,9 @@ export default function GuestChat() {
         if (enabled === false) window.location.replace("/explore?chat=off");
         else if (state === "used_up") setProblem(usedUp(reason));
       })
-      .catch(() => {});
-    return () => { controller.abort(); abort.current?.abort(); };
+      .catch(() => {})
+      .finally(() => clearTimeout(timer));
+    return () => { clearTimeout(timer); controller.abort(); abort.current?.abort(); };
   }, []);
 
   useEffect(() => {

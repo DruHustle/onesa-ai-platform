@@ -163,6 +163,27 @@ test("the chat gives way to the tour when it is switched off", async ({ page }) 
   await expect(page.locator('a[href="/start"]')).toHaveCount(0);
 });
 
+test("an API without the visitor chat leads to the tour, not to unanswered questions", async ({ page }) => {
+  await page.unroute("**/api/v1/guest");
+  await page.route("**/api/v1/guest", route => route.fulfill({ status: 404, json: { detail: "Not Found" } }));
+  await page.goto("/start");
+  await expect(page).toHaveURL(/\/explore\?chat=off$/);
+});
+
+test("the chat opens and answers in browsers without AbortSignal.any", async ({ page }) => {
+  // Safari before 17.4, which includes every iPhone 8 and iPhone X.
+  await page.addInitScript(() => { delete (AbortSignal as unknown as { any?: unknown }).any; });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/api/v1/guest/chat", route => answer(route, "Still here"));
+  await page.goto("/start");
+  const box = page.getByLabel("Message Onesa AI");
+  await box.fill("A question");
+  await box.press("Enter");
+  await expect(page.locator(".message.assistant")).toContainText("Still here");
+  expect(errors).toEqual([]);
+});
+
 test("someone with a session stays in their own workspace after the tour", async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: "onesa_session", value: "synthetic", url: baseURL! }]);
   await page.goto("/explore");
