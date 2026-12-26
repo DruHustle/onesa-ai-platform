@@ -45,6 +45,15 @@ test('a lost connection and a refused action keep the session and are explained 
   assert.ok(germanMessages['Response interrupted. You can retry.'] && germanMessages['Onesa AI could not be reached. Check your connection, then try again.']);
 });
 
+test('a session the service has ended is named, not the abort it causes', async () => {
+  const client = new Client(async (_, { signal }) => {
+    const body = new ReadableStream({ cancel() { throw signal.reason ?? new Error('signal is aborted without reason'); } });
+    return new Response(body, { status: 401 });
+  }, () => { client.setCredential(null); });
+  client.setCredential(credential);
+  await assert.rejects(client.request('/auth/me'), error => error.status === 401 && error.message === 'Your session has expired. Sign in again.');
+});
+
 test('native callback accepts only one code and the pending state at the exact callback', () => {
   assert.equal(callbackCode(`${CALLBACK}?state=${state}&code=${code}`, state), code);
   for (const url of [`${CALLBACK}?state=wrong&code=${code}`, `${CALLBACK}?state=${state}&code=${code}&code=${code}`, `${CALLBACK}?state=${state}&code=${code}&access_token=bad`, `https://auth/callback?state=${state}&code=${code}`, `onesaai://auth/wrong?state=${state}&code=${code}`, `${CALLBACK}?state=${state}&code=${code}#fragment`, `onesaai://user@auth/callback?state=${state}&code=${code}`]) assert.throws(() => callbackCode(url, state));

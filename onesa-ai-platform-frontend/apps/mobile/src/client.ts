@@ -64,14 +64,16 @@ export class Client {
       const response = await this.transport(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store' })
         // The system's own wording of a connection failure never reaches the screen.
         .catch(() => { throw new ApiError(0, signal?.aborted || generation !== this.generation ? 'Request cancelled.' : 'Onesa AI could not be reached. Check your connection, then try again.'); });
-      if (generation !== this.generation) { await response.body?.cancel(); throw new Error('Account changed; response discarded.'); }
+      // Ending a session aborts its requests. That abort must not replace the reason the person is told.
+      const discard = async () => { await response.body?.cancel().catch(() => {}); };
+      if (generation !== this.generation) { await discard(); throw new Error('Account changed; response discarded.'); }
       if (!response.ok) {
         // A refused action (403), such as an agent tool that was not allowed, does not end the session.
         if (response.status === 401 && !publicRoute) this.expired();
         // Do not display server/proxy bodies that may contain private debug output.
         const message = response.status === 401 ? 'Your session has expired. Sign in again.' : response.status === 403 ? 'Your account cannot perform this action.' : response.status === 404 && publicRoute ? 'Native sign-in is not available on this service yet.' : response.status === 409 ? 'This task is already running or changed. Refresh before trying again.' : response.status === 429 ? 'Too many requests. Please wait before trying again.' : 'The service could not complete the request. Your input is preserved.';
         if (guestRoute) throw new ApiError(response.status, message, await guestCode(response));
-        await response.body?.cancel();
+        await discard();
         throw new ApiError(response.status, message);
       }
       if (!response.body) { cleanup(); return response; }
