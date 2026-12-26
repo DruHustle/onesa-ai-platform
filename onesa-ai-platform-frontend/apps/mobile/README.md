@@ -11,7 +11,12 @@ side. The protected release workflow selects this reviewed project explicitly.
 
 ## Opening and workspace
 
-A signed-out person sees one opening screen (`src/Opening.tsx`): sign in, create
+Where the service answers without an account, a signed-out person starts in the chat
+itself (`src/guest.tsx`). That conversation is held in memory only and ends with the
+app; sign-in stays at the top right and "More ways to sign in" in the menu leads to the
+opening screen. Without that answer within five seconds the opening screen comes first.
+
+A signed-out person otherwise sees one opening screen (`src/Opening.tsx`): sign in, create
 an account, write a question first, request administrator access, recover or delete
 an account, open the web workspace and read the privacy notice. Registration opens
 the shared Onesa page and returns only to `onesaai://account/registered`. An

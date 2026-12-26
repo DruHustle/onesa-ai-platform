@@ -1679,6 +1679,67 @@
         ]
       }
     },
+    "/api/v1/guest": {
+      "get": {
+        "tags": [
+          "guest chat"
+        ],
+        "summary": "Status",
+        "description": "Whether a visitor can chat right now. Coarse on purpose: no counts, no model details.",
+        "operationId": "status_api_v1_guest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/guest/chat": {
+      "post": {
+        "tags": [
+          "guest chat"
+        ],
+        "summary": "Chat",
+        "operationId": "chat_api_v1_guest_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/knowledge/documents": {
       "post": {
         "tags": [
@@ -9599,6 +9660,89 @@
           "error"
         ],
         "title": "FailedToolStep"
+      },
+      "GuestChatRequest": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/GuestMessage"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Messages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "GuestChatRequest"
+      },
+      "GuestMessage": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "GuestMessage"
+      },
+      "GuestStatus": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "available",
+              "low",
+              "used_up",
+              "unmetered"
+            ],
+            "title": "State"
+          },
+          "resets_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resets At"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "resets_at",
+          "enabled"
+        ],
+        "title": "GuestStatus",
+        "description": "Whether chat without an account is open, and the state of its free allowance."
       },
       "HTTPValidationError": {
         "properties": {

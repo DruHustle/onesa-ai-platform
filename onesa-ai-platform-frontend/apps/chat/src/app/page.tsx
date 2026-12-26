@@ -8,7 +8,7 @@ import IndustrialNav from "../components/industrial-nav";
 import DocumentationHelp from "../components/documentation-help";
 import {documentationUrls} from "../lib/documentation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity, useReturningVisitor } from "../components/onesa-sign-in";
+import OnesaSignIn, { GuestChatLink, IdentityEntryStatus, useOnesaIdentity, useReturningVisitor } from "../components/onesa-sign-in";
 import { parseBrowserLogout } from "../lib/identity-method";
 import { describeAllowance, describeChatFailure, draftRestoredNote } from "../lib/chat-failure";
 
@@ -28,6 +28,7 @@ import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
 import OnesaLockup from "../components/onesa-lockup";
 import { AuthShell } from "../components/opening";
+import { SendIcon, StopIcon, useGrowingBox } from "../components/chat-box";
 const providers: Record<string, string> = {
   cloudflare: "Cloudflare Workers AI", ollama: "Ollama", vllm: "vLLM", llamacpp: "llama.cpp", mock: "mock",
 };
@@ -138,6 +139,7 @@ export default function Chat() {
       .catch(() => {});
     return () => controller.abort();
   }, [user, busy]);
+  useGrowingBox(entry, input, messages.length);
   const allowanceText = describeAllowance(allowance, undefined, locale);
   useEffect(() => {
     let active = true;
@@ -441,6 +443,7 @@ export default function Chat() {
       <h2>{locale === "de" ? "Arbeitsbereich öffnen" : "Open your workspace"}</h2>
       {error && <p className="error" role="alert">{error}</p>}
       <OnesaSignIn method={identityMethod} preserveDraft={hasWorkspace} onAuthenticated={acceptUser}/>
+      {!hasWorkspace && <GuestChatLink/>}
       <LanguageSelect/>
     </AuthShell>;
   if (!user)
@@ -508,12 +511,15 @@ export default function Chat() {
             {signup ? copy.existing : copy.newAccount}
           </button>
           <p>{signup?(locale==='de'?'Die Registrierung hängt von der Freigabe dieser Umgebung ab. Wenn eine Einladung erforderlich ist, verwenden Sie Ihren privaten Einladungslink.':'Registration depends on this environment’s access policy. If an invitation is required, use your private invitation link.'):(locale==='de'?'Mit Ihrem bestehenden Plattformkonto anmelden. Ein Plattformkonto gewährt keinen Administrator-, Engineering- oder Robot-Zugriff.':'Sign in with your existing platform account. A platform account does not grant administrator, engineering or Robot access.')}</p>
+          <GuestChatLink />
           <nav className="auth-orientation" aria-label={locale==='de'?'Plattform kennenlernen':'Learn about the platform'}><a href={documentationUrls.public+'/docs/public/ai-platform'}>{locale==='de'?'Produkt und Funktionen':'Product and capabilities'}</a><a href={documentationUrls.public+'/docs/public/quickstart'}>{locale==='de'?'Entwickler-Schnellstart':'Developer quickstart'}</a></nav>
           <LanguageSelect />
       </AuthShell>
     );
+  // A new chat puts the question box in the middle of the page; it moves down once a chat starts.
+  const empty = !messages.length && partial === null && !selected && !selectedLocation;
   return (
-    <main className="workspace">
+    <main className={empty ? "workspace workspace-empty" : "workspace"}>
       <aside
         id="conversation-sidebar"
         ref={sidebar}
@@ -560,6 +566,7 @@ export default function Chat() {
           <IndustrialNav />
         </nav>
         <nav className="conversation-history" aria-label={t("Conversations", "Gespräche")}>
+          <h2>{t("Chats", "Chats")}</h2>
           <RecordPageControls page={history} />
           {list.map((c) => (
             <button
@@ -634,17 +641,6 @@ export default function Chat() {
           )}
           <Link href="/settings" prefetch={false} className="account-avatar account-avatar-link" aria-label={locale === "de" ? "Mein Konto öffnen" : "Open my account"} title={user.display_name}>{accountInitials(user.display_name)}</Link>
         </header>
-        <p className="inference-status" role="status" title={model ? `${model.backend} · ${model.model_identifier}` : undefined}>
-          {model ? <>
-            {model.real_inference
-              ? t("Real inference", "Echte KI-Antworten")
-              : t("Mock inference, no AI model", "Simulierte Antworten, kein KI-Modell")}
-            {" · "}
-            {providerLabel(model.backend)}
-            {" · "}
-            {model.model_identifier}
-          </> : t("Loading inference configuration…", "KI-Konfiguration wird geladen…")}
-        </p>
         <p className="conversation-status visually-hidden" role="status">{announcement || (busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : ""))}</p>
         <div ref={messageViewport} className="messages" aria-busy={busy} onScroll={event => {
           const element = event.currentTarget;
@@ -652,38 +648,17 @@ export default function Chat() {
         }}>
           {!messages.length && partial === null && (
             <div className="welcome">
-              <h2>
-                {locale === "de" ? "Große Ideen beginnen" : "Great ideas start"}
-                <br />
-                {locale === "de" ? "mit Fragen." : "with questions."}
-              </h2>
+              <h2>{t("Great ideas start with questions.", "Große Ideen beginnen mit Fragen.")}</h2>
               <p>
-                {locale==='de'?'Fragen Sie einfach los. Für Antworten aus Ihren Dateien fügen Sie unter „Wissen“ Dokumente hinzu.':'Ask anything. For answers from your own files, add documents in Knowledge.'}
+                {t("Ask anything, or ", "Fragen Sie einfach los oder ")}
+                <Link href="/knowledge">{t("add documents", "fügen Sie Dokumente hinzu")}</Link>
+                {t(" for answers from your own files.", ", um Antworten aus Ihren eigenen Dateien zu erhalten.")}
               </p>
-              <p><Link href="/knowledge">{locale==='de'?'Eigene Wissensquelle hinzufügen':'Add your first knowledge source'}</Link>{' · '}<a href={documentationUrls.public+'/docs/public/applications'}>{locale==='de'?'Anwendungsleitfaden lesen':'Read the application guide'}</a></p>
-              <div className="suggestions">
-                {[
-                  t("Explain a complex idea simply", "Eine komplexe Idee einfach erklären"),
-                  t("Help me plan my next project", "Mein nächstes Projekt planen"),
-                  t("Review a piece of code", "Ein Stück Code prüfen"),
-                  t("Explore a new perspective", "Eine neue Perspektive entdecken"),
-                ].map((text) => (
-                  <button
-                    key={text}
-                    onClick={() => {
-                      setInput(text);
-                      entry.current?.focus({ preventScroll: true });
-                    }}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
             </div>
           )}
           {messages.map((m) => (
             <article key={m.id} className={`message ${m.role}`}>
-              <div className="label">
+              <div className="label visually-hidden">
                 {m.role === "user" ? t("You", "Sie") : "Onesa AI"}
               </div>
               <Suspense fallback={<div style={{whiteSpace: "pre-wrap"}}>{m.content.text}</div>}>
@@ -722,7 +697,7 @@ export default function Chat() {
           ))}
           {partial !== null && (
             <article className="message">
-              <div className="label">
+              <div className={busy ? "label visually-hidden" : "label"}>
                 Onesa AI {busy ? t("· Generating", "· Antwortet") : t("· Interrupted", "· Unterbrochen")}
               </div>
               <Suspense fallback={<div style={{whiteSpace: "pre-wrap"}}>{partial || "…"}</div>}>
@@ -767,6 +742,7 @@ export default function Chat() {
           <form onSubmit={send} className="input-wrap">
             <textarea
               ref={entry}
+              rows={1}
               aria-label={t("Message Onesa AI", "Nachricht an Onesa AI")}
               disabled={!knowledgeReady}
               placeholder={t("Message Onesa AI…", "Nachricht an Onesa AI…")}
@@ -792,23 +768,45 @@ export default function Chat() {
                 entry.current?.focus({preventScroll: true});
               }}/>
             {busy ? (
-              <button type="button" disabled={!canStop} onClick={() => void stop()}>
-                {t("Stop", "Stopp")}
+              <button key="stop" type="button" className="send" aria-label={t("Stop", "Stopp")} disabled={!canStop} onClick={() => void stop()}>
+                <StopIcon />
               </button>
             ) : (
               <button
+                key="send"
                 className="send"
                 disabled={!input.trim() || !knowledgeReady}
                 aria-label={t("Send message", "Nachricht senden")}
               >
-                {t("Send ↑", "Senden ↑")}
+                <SendIcon />
               </button>
             )}
           </form>
+          {empty && <div className="suggestions">
+            {[
+              t("Explain a complex idea simply", "Eine komplexe Idee einfach erklären"),
+              t("Help me plan my next project", "Mein nächstes Projekt planen"),
+              t("Review a piece of code", "Ein Stück Code prüfen"),
+              t("Explore a new perspective", "Eine neue Perspektive entdecken"),
+            ].map(text => <button key={text} onClick={() => {
+              setInput(text);
+              entry.current?.focus({ preventScroll: true });
+            }}>{text}</button>)}
+          </div>}
           <div className="caption">
-            <span className="composer-shortcuts">{t("Enter to send · Shift + Enter for a new line.", "Eingabetaste zum Senden · Umschalt + Eingabetaste für eine neue Zeile.")}</span>
-            <DocumentationHelp topic="chat" /> · {t("Check important information.", "Prüfen Sie wichtige Informationen.")}
+            {t("AI can make mistakes. Check important information.", "KI kann Fehler machen. Prüfen Sie wichtige Informationen.")} · <DocumentationHelp topic="chat" />
           </div>
+          <p className="inference-status" role="status" title={model ? `${model.backend} · ${model.model_identifier}` : undefined}>
+          {model ? <>
+            {model.real_inference
+              ? t("Live AI answers", "Echte KI-Antworten")
+              : t("Mock inference, no AI model", "Simulierte Antworten, kein KI-Modell")}
+            {" · "}
+            {providerLabel(model.backend)}
+            {" · "}
+            {model.model_identifier}
+          </> : t("Loading inference configuration…", "KI-Konfiguration wird geladen…")}
+        </p>
         </div>
       </section>
     </main>

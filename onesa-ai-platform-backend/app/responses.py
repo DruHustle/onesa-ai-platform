@@ -144,3 +144,9 @@ class Allowance(Strict):
 
     state: Literal["available", "low", "used_up", "unmetered"]
     resets_at: datetime | None
+
+
+class GuestStatus(Allowance):
+    """Whether chat without an account is open, and the state of its free allowance."""
+
+    enabled: bool

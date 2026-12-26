@@ -23,12 +23,14 @@ export function proxy(request: NextRequest) {
     process.env.ONESA_PUBLIC_ORIGIN === "https://platform.onesa.eu";
   const showOverview = path === "/" && publicHost && !request.nextUrl.search &&
     !request.cookies.get("onesa_session")?.value;
+  // Visitors land in the chat itself; the product tour stays one click away.
+  const guestChat = (process.env.ONESA_GUEST_PROOF_KEY || "").length >= 48;
   headers.delete("x-onesa-product-overview");
-  if (showOverview || path === "/explore") {
+  if (showOverview || path === "/explore" || path === "/start") {
     headers.set("x-onesa-product-overview", "1");
   }
   const response = showOverview
-    ? NextResponse.rewrite(new URL("/explore", request.url), { request: { headers } })
+    ? NextResponse.rewrite(new URL(guestChat ? "/start" : "/explore", request.url), { request: { headers } })
     : NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   // Pages stay private. The typeface and the public artwork hold no personal data, so a browser

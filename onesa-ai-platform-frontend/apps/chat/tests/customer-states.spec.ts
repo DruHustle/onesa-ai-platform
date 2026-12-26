@@ -135,7 +135,7 @@ test("saved answers show list markers, readable links and one row of actions", a
   const link = answer.getByRole("link", { name: "guide" });
   expect(await link.evaluate(anchor => getComputedStyle(anchor).textDecorationLine)).toContain("underline");
   await expect(answer.getByRole("button", { name: "Copy message" })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Real inference" })).toContainText("@cf/synthetic/fixture-model");
+  await expect(page.getByRole("status").filter({ hasText: "Live AI answers" })).toContainText("@cf/synthetic/fixture-model");
   expect(await accessibilityViolations(page)).toEqual([]);
 });
 

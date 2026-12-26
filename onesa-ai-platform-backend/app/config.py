@@ -95,6 +95,16 @@ class Settings(BaseSettings):
     digital_twins_storage_directory: str = ""
     digital_twins_persistent_mount: bool = False
     consumer_inference_enabled: bool = False
+    # Chat without an account. Visitors share a fixed slice of the free daily allocation,
+    # so they can never use up what signed-in people need.
+    guest_chat_enabled: bool = False
+    # Shared only with this product's own web server, which attests each visitor.
+    guest_proof_key: str = Field(default="", repr=False)
+    guest_daily_messages: int = Field(default=25, ge=1, le=1000)
+    guest_requests_per_minute: int = Field(default=12, ge=1, le=1000)
+    guest_concurrency: int = Field(default=2, ge=1, le=16)
+    guest_max_output_tokens: int = Field(default=700, ge=64, le=1024)
+    guest_daily_neuron_limit: int = Field(default=2500, ge=0, le=5000)
 
     loopback_tls_acceptance: bool = False
     # Runtime ledger attached by the application factory; never configuration.
@@ -171,6 +181,13 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Identity requires a private 32-byte Fernet encryption key"
                 ) from None
+
+        if self.guest_chat_enabled and (not self.database_url or len(self.guest_proof_key) < 48):
+            raise ValueError("Chat without an account requires a database and a 48-character key")
+        if self.guest_chat_enabled and (
+            self.guest_daily_neuron_limit * 2 > self.cloudflare_daily_neuron_limit
+        ):
+            raise ValueError("Visitors may use at most half of the daily free allowance")
 
         if self.identity_mobile_enabled and not self.identity_enabled:
             raise ValueError("Native identity sign-in requires shared Onesa identity")

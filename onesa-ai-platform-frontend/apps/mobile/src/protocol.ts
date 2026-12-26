@@ -42,7 +42,7 @@ export function callbackCode(value: string, state: string): string {
 export function apiURL(path: string): string {
   // This client has no admin, machine-control, provider or arbitrary URL route.
   const [pathname, query = ''] = path.split('?');
-  const safe = /^\/(?:auth\/native\/(?:start|token|logout)|auth\/me|models|conversations(?:\/[0-9a-f-]{36}(?:\/cancel)?)?|chat\/completions|knowledge\/(?:documents|search)|agents\/(?:tools|runs)|travel\/trips(?:\/[0-9a-f-]{36})?)$/i;
+  const safe = /^\/(?:auth\/native\/(?:start|token|logout)|auth\/me|models|guest(?:\/chat)?|conversations(?:\/[0-9a-f-]{36}(?:\/cancel)?)?|chat\/completions|knowledge\/(?:documents|search)|agents\/(?:tools|runs)|travel\/trips(?:\/[0-9a-f-]{36})?)$/i;
   if (!safe.test(pathname) || path.includes('#') || path.split('?').length > 2 ||
       (query && !/^limit=(?:[1-9]|[1-9][0-9]|100)(?:&offset=\d{1,7})?$/.test(query))) throw new Error('Unsupported native API route.');
   return `${ORIGIN}/api/v1${path}`;
@@ -58,6 +58,7 @@ export function messageText(content: Record<string, unknown>): string {
   return typeof content.text === 'string' ? content.text : '';
 }
 
+export const guestSchema = z.object({ enabled: z.boolean(), state: z.enum(['available', 'low', 'used_up', 'unmetered']) });
 export const conversationSchema = z.object({ id: z.string().uuid(), title: z.string().max(200), selected_model_id: z.string(), created_at: z.string(), updated_at: z.string() });
 export const conversationListSchema = z.object({ items: z.array(conversationSchema).max(100), total: z.number().nonnegative(), next_cursor: z.string().nullable().optional() });
 export const detailSchema = z.object({ conversation: conversationSchema, messages: z.array(z.object({ id: z.string().uuid(), role: z.enum(['user', 'assistant', 'system']), content: z.record(z.string(), z.unknown()), status: z.enum(['completed', 'failed', 'cancelled']), sequence: z.number() })) });

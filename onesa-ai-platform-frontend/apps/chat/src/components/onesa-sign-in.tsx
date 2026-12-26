@@ -9,9 +9,10 @@ export type { OnesaMethod } from "../lib/identity-method";
 type Identity = { id: string; email: string; display_name: string };
 const IdentityMethodContext = createContext<OnesaMethod | null>(null);
 const ReturningContext = createContext(false);
+const GuestChatContext = createContext(false);
 
-export function OnesaIdentityProvider({ initialMethod, allowLocal, accountHelp, returning = false, children }:
-  { initialMethod: OnesaMethod; allowLocal: boolean; accountHelp: string | null; returning?: boolean; children: React.ReactNode }) {
+export function OnesaIdentityProvider({ initialMethod, allowLocal, accountHelp, returning = false, guestChat = false, children }:
+  { initialMethod: OnesaMethod; allowLocal: boolean; accountHelp: string | null; returning?: boolean; guestChat?: boolean; children: React.ReactNode }) {
   const [method, setMethod] = useState<OnesaMethod>({ ...initialMethod, pending: true });
   useEffect(() => {
     const controller = new AbortController();
@@ -28,13 +29,22 @@ export function OnesaIdentityProvider({ initialMethod, allowLocal, accountHelp, 
   }, [allowLocal]);
   const entry = method.unavailable ? { ...method, account_url: accountHelp } : method;
   return <ReturningContext.Provider value={returning}>
-    <IdentityMethodContext.Provider value={entry}>{children}</IdentityMethodContext.Provider>
+    <GuestChatContext.Provider value={guestChat}>
+      <IdentityMethodContext.Provider value={entry}>{children}</IdentityMethodContext.Provider>
+    </GuestChatContext.Provider>
   </ReturningContext.Provider>;
 }
 
 /** A session cookie came with this page. Only a display hint: the API still verifies the session. */
 export function useReturningVisitor() {
   return useContext(ReturningContext);
+}
+
+/** The way back to the chat for people who would rather not sign in now. */
+export function GuestChatLink() {
+  const { locale } = useLocale();
+  return useContext(GuestChatContext)
+    ? <p><a href="/start">{locale === "de" ? "Ohne Anmeldung chatten" : "Chat without signing in"}</a></p> : null;
 }
 
 export function useOnesaIdentity() {

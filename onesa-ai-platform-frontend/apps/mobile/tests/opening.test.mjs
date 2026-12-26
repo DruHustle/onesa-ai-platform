@@ -45,6 +45,15 @@ test('the opening offers every signed-out action and never replaces an open work
   assert.ok(screen.includes('KI kann Fehler machen. Prüfen Sie wichtige Informationen.'));
 });
 
+test('the chat is the first screen only where the service offers it without an account', async () => {
+  const app = await read('../App.tsx'), chat = await read('../src/guest.tsx');
+  assert.match(app, /if \(enabled && mounted\.current\) \{ setGuest\(.*\); setDrafting\(true\); \}/);
+  assert.match(app, /setCredential\(saved\); return; \} \}\s+await offerGuestChat\(\);/, 'a saved session opens the workspace');
+  assert.match(app, /\{!owner && guest \? <GuestChat /);
+  assert.ok(chat.includes('This chat is not saved.') && chat.includes('Dieser Chat wird nicht gespeichert.'));
+  assert.doesNotMatch(chat, /SecureStore|AsyncStorage|FileSystem/);
+});
+
 test('the brand lockup stays on one line at large system text', async () => {
   const lockup = await read('../src/BrandLockup.tsx');
   assert.match(lockup, /maxFontSizeMultiplier=\{1\.25\} numberOfLines=\{1\}/);

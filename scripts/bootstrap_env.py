@@ -9,6 +9,8 @@ content = (
     "ONESA_DB_PASSWORD=" + secrets.token_urlsafe(32) + "\n"
     "ONESA_METRICS_TOKEN=" + secrets.token_urlsafe(32) + "\n"
     "ONESA_MODEL_API_KEY=" + secrets.token_urlsafe(32) + "\n"
+    "ONESA_GUEST_CHAT_ENABLED=true\n"
+    "ONESA_GUEST_PROOF_KEY=" + secrets.token_hex(32) + "\n"
     "ONESA_PUBLIC_ORIGIN=http://localhost:3100\n"
     "ONESA_CHAT_PORT=3100\nONESA_MODEL_BACKEND=mock\n"
 )
