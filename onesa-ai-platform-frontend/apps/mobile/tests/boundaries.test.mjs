@@ -86,7 +86,7 @@ test('chat without an account never carries or ends a session and reads only kno
   assert.deepEqual(await client.json(guestSchema, '/guest'), { enabled: true, state: 'available' });
   client.setCredential(credential);
   const body = { messages: [{ role: 'user', content: 'Synthetic question' }] };
-  await client.request('/guest/chat', 'POST', body);
+  await (await client.request('/guest/chat', 'POST', body)).text(); // Reading to the end stops the request's timer.
   assert.equal(outgoing.url, `${ORIGIN}/api/v1/guest/chat`);
   assert.equal(outgoing.init.headers.Authorization, undefined);
   assert.equal(outgoing.init.headers.Accept, 'text/event-stream');
