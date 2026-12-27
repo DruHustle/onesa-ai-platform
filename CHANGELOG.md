@@ -9,8 +9,8 @@
 - Make signing in with a Onesa account work with the sign-in service's real tokens,
   and keep people signed in for up to 30 days instead of five minutes. Administrators
   stay signed in for up to eight hours after their security code, once Onesa Identity
-  remembers that code for Onesa AI. Until then, and always for platform administrators,
-  a session with administrator rights ends after about four minutes. The phone app gains
+  remembers that code for Onesa AI. Until then a session with administrator rights ends
+  after about four minutes. The phone app gains
   the longer sign-in without an update and stays signed in as long as the browser that
   approved it. A removed or blocked account loses access within five minutes. A short
   outage of Auth0 no longer ends a session; an outage of Onesa Identity still can, and

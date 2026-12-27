@@ -134,8 +134,10 @@ after they sign in, because their first renewal is refused.
 
 1. In Onesa Identity, set `"factorSession": true` for this product in `RESOURCE_CLIENTS_JSON`.
    Identity then keeps an administrator's security code for eight hours in the same Auth0
-   session. It does not do that for **platform administrators**: they always need a new code,
-   so their session here ends after about four minutes.
+   session. Do not set `platformAdmin` on this entry: Identity never keeps the code of a
+   person it admits through that setting, so their session here would end after about four
+   minutes. Without it, a platform administrator is admitted through their Onesa AI role like
+   everyone else.
 2. At Auth0, allow offline access for the AI API. Until then every sign-in ends with its first
    access token, as before. Check that refresh tokens rotate, and that the tenant setting
    **Refresh Token Revocation Deletes Grant** is off. If it is on, ending one refresh token
