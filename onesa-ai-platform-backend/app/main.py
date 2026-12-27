@@ -40,6 +40,7 @@ from app import (
 )
 from app.config import Settings
 from app.database import REQUIRED_SCHEMA_REVISION, make_engine
+from app.identity_renewal import Renewals
 from app.inference import ModelClient, build_model_client
 from app.limits import BodyLimit
 
@@ -48,6 +49,8 @@ def create_app(settings: Settings | None = None, client: ModelClient | None = No
     config = settings or Settings()
     model_client = client or build_model_client(config)
     engine = make_engine(config.database_url) if config.database_url else None
+    # Separate connections: a request waiting for a renewal may hold one of the others.
+    renewals = Renewals(config.database_url) if config.database_url else None
     if "cloudflare" in {config.model_backend, config.embedding_backend}:
         provider_budget.attach(config, engine)
 
@@ -56,6 +59,8 @@ def create_app(settings: Settings | None = None, client: ModelClient | None = No
         yield
         if engine is not None:
             engine.dispose()
+        if renewals is not None:
+            renewals.dispose()
 
     logging.getLogger("onesa.requests").setLevel(logging.INFO)
     # Contracts are generated offline and published through classified Docs.
@@ -73,6 +78,7 @@ def create_app(settings: Settings | None = None, client: ModelClient | None = No
     api.state.ingestion_semaphore = asyncio.Semaphore(config.knowledge_upload_concurrency)
     api.state.settings = config
     api.state.engine = engine
+    api.state.identity_renewals = renewals
     api.state.model_client = model_client
     # Visitors get shorter answers from the same model and the same account-wide ledger.
     api.state.guest_client = client or build_model_client(

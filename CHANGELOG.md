@@ -6,6 +6,32 @@
 
 ## Unreleased
 
+- Make signing in with a Onesa account work with the sign-in service's real tokens,
+  and keep people signed in for up to 30 days instead of five minutes. Administrators
+  stay signed in for up to eight hours after their security code, once Onesa Identity
+  remembers that code for Onesa AI. Until then, and always for platform administrators,
+  a session with administrator rights ends after about four minutes. The phone app gains
+  the longer sign-in without an update and stays signed in as long as the browser that
+  approved it. A removed or blocked account loses access within five minutes. A short
+  outage of Auth0 no longer ends a session; an outage of Onesa Identity still can, and
+  people then sign in again. Signing out on one device leaves the other one signed in.
+
+  Exporting or deleting data and signing out other sessions now always need a
+  confirmation from the last five minutes. An ordinary or recent sign-in no longer
+  counts. People without administrator rights confirm with their password, and
+  administrators with a new security code. The same confirmation now protects the
+  security records export, collector and measurement credentials, and security policies,
+  mappings and baselines. The security and equipment pages link to it when it is needed.
+  Administrators and security operators see restricted security evidence only after this
+  confirmation, and the security page now says when such evidence is hidden.
+  A phone approval page that meets a short problem now offers to try the same request
+  again instead of calling it expired.
+
+  The longer sign-in starts once offline access is allowed for Onesa AI at Auth0. Follow
+  the order in `docs/engineering/SHARED_IDENTITY.md`. `ONESA_IDENTITY_SESSION_DAYS` sets
+  a shorter limit. After a rollback to the previous release nobody can sign in with a
+  Onesa account until the application is rolled forward.
+
 - Open Onesa AI directly in the chat, without an account. Visitors ask a question on
   the first page; nothing they write is stored, and the conversation stays in their
   browser tab. Sign-in adds saved chats and answers from the person's own documents.

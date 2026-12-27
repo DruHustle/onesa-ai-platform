@@ -83,7 +83,7 @@ search, export, report, investigation, tool and optional Twin reads remain scope
 | --- | --- |
 | Owned assets, mappings, imports, policies and investigations | Current authenticated owner; mutations require existing Origin/CSRF |
 | Collector ingestion | Separate source credential, server-bound owner/namespace/modes; no retrieval or administration permission |
-| Global native authentication/authorization evidence | Explicit `ONESA_CYBERSECURITY_OPERATOR_USER_IDS`, active eligible configured account; never email matching or self-grant |
+| Global native authentication/authorization evidence | Explicit `ONESA_CYBERSECURITY_OPERATOR_USER_IDS`, active eligible configured account, or a Onesa administrator; never email matching or self-grant. With managed sign-in it opens only for five minutes after an administrator confirms with a new security code; a sign-in alone does not open it, and a listed account without administrator rights has no code to confirm with. `/readiness` reports `operator_confirmation_required` when an entitled account has not confirmed, and the page says so |
 | Native owned configuration evidence | Actual committed owner action; cannot be impersonated by external input |
 | Knowledge guidance and generated summaries | Current owned document and investigation authorization; no embeddings as the source of live findings |
 | Optional installed-component focus | Owned Twin plus explicit reviewed mapping and unchanged asset/model revision |

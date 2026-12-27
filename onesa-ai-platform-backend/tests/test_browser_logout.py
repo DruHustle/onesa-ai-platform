@@ -18,6 +18,7 @@ class LogoutDatabase:
     def __init__(self, issuer=ISSUER):
         self.session = SimpleNamespace(
             id="synthetic-session",
+            user_id="synthetic-user",
             csrf_hash=digest("synthetic-csrf"),
             revoked_at=None,
             expires_at=now() + timedelta(minutes=5),
@@ -61,10 +62,18 @@ def logout_request(*, enabled=True):
     return request
 
 
-def test_browser_logout_revokes_local_session_and_returns_fixed_managed_destination():
-    db = LogoutDatabase()
+def test_browser_logout_revokes_local_session_and_returns_fixed_managed_destination(monkeypatch):
+    db, released = LogoutDatabase(), []
+
+    def release(request, database, user, sessions):
+        # The stored sign-in goes only after the local sign-out is saved.
+        assert database is db and db.committed
+        released.append((user, sessions))
+
+    monkeypatch.setattr("app.shared_identity.release_sessions", release)
     result = logout(logout_request(), Response(), db, LogoutOptions(browser=True))
     assert db.committed and db.session.revoked_at
+    assert released == [("synthetic-user", ["synthetic-session"])]
     assert result.status_code == 200
     assert result.headers["cache-control"] == "private, no-store"
     assert "onesa_session=" in result.headers.getlist("set-cookie")[0]

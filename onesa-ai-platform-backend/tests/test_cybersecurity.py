@@ -1,7 +1,9 @@
 """Real PostgreSQL, actual auth decisions and native independent security journeys."""
 
+import asyncio
 import copy
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Event
@@ -12,6 +14,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import cyber_service
+from app.auth import authenticated
 from app.cyber_models import CyberEvent, CyberSource
 from app.cyber_schemas import SecurityEvent, parse_batch
 from app.main import create_app
@@ -586,6 +590,37 @@ def report_fixture():
             }
         ],
     }
+
+
+def test_report_imports_wait_for_each_other_without_stopping_the_server(cyber, monkeypatch):
+    src, target = source(cyber), asset(cyber)
+    mapping(cyber, src, target)
+    path = BASE + f"/sources/{src['id']}/reports?asset_id={target['id']}"
+    first, second = report_fixture(), report_fixture()
+    second["metadata"]["tools"]["components"][0]["version"] = "1.1"
+    checking = Event()
+
+    def check(*arguments):
+        # The check may wait for a sign-in renewal, with the account already locked.
+        with pytest.raises(RuntimeError, match="no running event loop"):
+            asyncio.get_running_loop()
+        checking.set()
+        time.sleep(0.7)
+        return authenticated(*arguments)
+
+    monkeypatch.setattr(cyber_service, "authenticated", check)
+    began = time.monotonic()
+    with ThreadPoolExecutor(2) as pool:
+        imports = [pool.submit(cyber.post, path, json=first)]
+        assert checking.wait(3)
+        # This one waits for the account lock. The first must still be able to finish.
+        imports.append(pool.submit(cyber.post, path, json=second))
+        time.sleep(0.2)
+        asked = time.monotonic()
+        assert cyber.get("/health").status_code == 200
+        assert time.monotonic() - asked < 0.3
+        assert [item.result(9).status_code for item in imports] == [201, 201]
+    assert time.monotonic() - began < 4
 
 
 def test_bounded_report_real_ingestion_applicability_and_wrong_references(cyber):

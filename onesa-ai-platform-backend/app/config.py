@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     identity_client_secret: str = Field(default="", repr=False)
     identity_callback_url: str = ""
     identity_encryption_key: str = Field(default="", repr=False)
+    # How long a managed Onesa sign-in can be renewed; the company limit is 30 days.
+    identity_session_days: int = Field(default=30, ge=1, le=30)
     access_operator_user_ids: list[str] = Field(default_factory=list)
     auth_delivery_key: str = Field(default="", repr=False)
     mail_provider: Literal["disabled", "resend"] = "disabled"

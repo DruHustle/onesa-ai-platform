@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app import capacity
-from app.auth import DB, Auth, authenticated, digest
+from app.auth import DB, Auth, authenticated, digest, require_confirmation
 from app.cyber_models import (
     OWNED_MODELS,
     CyberAction,
@@ -55,6 +55,7 @@ from app.cyber_service import (
     RULE_VERSION,
     action_history,
     audit,
+    awaits_confirmation,
     canonical,
     control_coverage,
     evidence_snapshots,
@@ -73,7 +74,7 @@ from app.cyber_service import (
 )
 from app.errors import fail
 from app.inference import ModelMessage
-from app.models import Document, User, now
+from app.models import AuthSession, Document, User, now
 
 router = APIRouter(prefix="/api/v1/cybersecurity", tags=["cybersecurity v1"])
 
@@ -93,6 +94,7 @@ def readiness(request: Request, db: DB, auth: Auth) -> dict[str, Any]:
         "schema": "ot-security-evidence/v1",
         "rules": RULE_VERSION,
         "operator": operator(request, auth[0].id),
+        "operator_confirmation_required": awaits_confirmation(request, auth[0].id),
         "provider_required": False,
         "native_capture_configured": bool(
             request.app.state.settings.cybersecurity_operator_user_ids
@@ -292,6 +294,7 @@ def create_asset(body: AssetCreate, request: Request, db: DB, auth: Auth) -> dic
 @router.post("/sources", status_code=201)
 def create_source(body: SourceCreate, request: Request, db: DB, auth: Auth) -> dict[str, Any]:
     enabled(request, db)
+    require_confirmation(request)
     lock_owner(db, auth[0].id)
     quota(db, CyberSource, auth[0].id, 30)
     if body.namespace in {
@@ -337,6 +340,7 @@ def create_source(body: SourceCreate, request: Request, db: DB, auth: Auth) -> d
 @router.post("/sources/{identifier}/revoke")
 def revoke_source(identifier: UUID, request: Request, db: DB, auth: Auth) -> dict[str, Any]:
     enabled(request, db)
+    require_confirmation(request)
     lock_owner(db, auth[0].id)
     row = owned(request, db, CyberSource, identifier, auth[0].id, lock=True)
     if row.scope != "owner":
@@ -357,6 +361,7 @@ def create_mapping(
     identifier: UUID, body: MappingCreate, request: Request, db: DB, auth: Auth
 ) -> dict[str, Any]:
     enabled(request, db)
+    require_confirmation(request)
     lock_owner(db, auth[0].id)
     source = owned(request, db, CyberSource, identifier, auth[0].id, lock=True)
     owned(request, db, CyberAsset, body.asset_id, auth[0].id)
@@ -396,6 +401,7 @@ def create_policy(
     identifier: UUID, body: PolicyCreate, request: Request, db: DB, auth: Auth
 ) -> dict[str, Any]:
     enabled(request, db)
+    require_confirmation(request)
     lock_owner(db, auth[0].id)
     source = owned(request, db, CyberSource, identifier, auth[0].id, lock=True)
     quota(db, CyberPolicy, auth[0].id, 200)
@@ -438,6 +444,7 @@ def create_baseline(
     identifier: UUID, body: BaselineCreate, request: Request, db: DB, auth: Auth
 ) -> dict[str, Any]:
     enabled(request, db)
+    require_confirmation(request)
     lock_owner(db, auth[0].id)
     source = owned(request, db, CyberSource, identifier, auth[0].id, lock=True)
     quota(db, CyberBaseline, auth[0].id, 100)
@@ -749,6 +756,7 @@ def export_events(
     before: UUID | None = None,
 ) -> Response:
     enabled(request, db)
+    require_confirmation(request)
     stmt = visible(request, CyberEvent, auth[0].id).where(CyberEvent.mode == mode)
     if source_id:
         owned(request, db, CyberSource, source_id, auth[0].id)
@@ -1057,6 +1065,24 @@ async def import_report(
     mode: Literal["live", "simulated", "replay"] = "live",
     run_id: str = Query(default="", max_length=128),
 ) -> dict[str, Any]:
+    # Everything after the upload runs in one worker thread. It locks the account and may wait
+    # for a sign-in renewal; the event loop must do neither, nor run while the lock is held.
+    raw = await request.body()
+    return await run_in_threadpool(
+        save_report, request, db, auth, identifier, asset_id, mode, run_id, raw
+    )
+
+
+def save_report(
+    request: Request,
+    db: Session,
+    auth: tuple[User, AuthSession],
+    identifier: UUID,
+    asset_id: UUID,
+    mode: str,
+    run_id: str,
+    raw: bytes,
+) -> dict[str, Any]:
     from app.cyber_reports import raw_sha
 
     enabled(request, db)
@@ -1087,7 +1113,6 @@ async def import_report(
             "mapping_review_required",
             "Review a source-to-asset mapping before importing an inventory",
         )
-    raw = await request.body()
     try:
         report = CycloneDX.model_validate(bounded_json(raw, 2 * 1048576))
     except (ValueError, UnicodeError, RecursionError):

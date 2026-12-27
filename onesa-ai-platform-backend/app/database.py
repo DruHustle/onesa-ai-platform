@@ -7,11 +7,11 @@ from sqlalchemy.orm import Session
 from app.errors import fail
 
 
-def make_engine(url: str) -> Engine:
+def make_engine(url: str, *, pool_size: int = 5) -> Engine:
     engine = create_engine(
         url,
         pool_pre_ping=True,
-        pool_size=5,
+        pool_size=pool_size,
         max_overflow=0,
         pool_timeout=2,
         connect_args={"connect_timeout": 3},
