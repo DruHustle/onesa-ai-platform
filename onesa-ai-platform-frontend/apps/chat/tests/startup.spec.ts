@@ -248,7 +248,7 @@ test("late model metadata does not move Send out from under an in-progress click
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await page.mouse.down();
     model.release();
-    await expect(page.locator(".inference-status").first()).toContainText("deterministic-mock");
+    await expect(page.locator(".composer .caption")).toHaveText("Simulated answers, no AI model.");
     await page.mouse.up();
     // The click reached the API exactly once; customers see plain wording, never the raw server error.
     await expect(page.locator("main").getByRole("alert")).toContainText("The answer was interrupted. Send your message again to retry.");
@@ -319,7 +319,7 @@ test("late optional startup responses cannot repopulate the next signed-in accou
   await authenticated(page);
   const paths = ["/models", "/knowledge/documents", "/conversations"];
   const oldBodies = [
-    { items: [{ backend: "mock", model_identifier: "old-model-fixture", real_inference: false }] },
+    { items: [{ backend: "mock", model_identifier: "old-model-fixture", real_inference: true }] },
     { items: [{ id: "old-document", title: "Old synthetic document" }] },
     { items: [{ id: "old-conversation", title: "Old synthetic conversation" }] },
   ];
@@ -356,13 +356,15 @@ test("late optional startup responses cannot repopulate the next signed-in accou
     await page.getByLabel("Password", { exact: true }).fill("synthetic-fresh-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("button", { name: "Fresh synthetic conversation", exact: true })).toBeVisible();
-    await expect(page.getByText("fresh-model-fixture", { exact: false })).toBeVisible();
+    const caption = page.locator(".composer .caption");
+    await expect(caption).toHaveText("Simulated answers, no AI model.");
     release();
     await page.waitForLoadState("networkidle");
     await expect(page.getByText("Fresh synthetic user", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Old synthetic conversation", exact: true })).toHaveCount(0);
     await expect(page.getByText("Old synthetic document", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("old-model-fixture", { exact: false })).toHaveCount(0);
+    // The late answer for the old account names a real model; it must not replace the fresh state.
+    await expect(caption).toHaveText("Simulated answers, no AI model.");
     await page.getByText("Use documents (0 selected)", { exact: true }).click();
     await expect(page.getByLabel("Fresh synthetic document", { exact: true })).toBeVisible();
   } finally {

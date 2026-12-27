@@ -22,7 +22,9 @@ test("real local model streams, remembers context and persists", async ({
   await page
     .getByRole("button", { name: "Create account", exact: true })
     .click();
-  await expect(page.getByText(/Live AI answers/)).toBeVisible();
+  const models = await (await page.request.get("/api/v1/models")).json();
+  expect(models.items[0].real_inference).toBe(true);
+  await expect(page.getByLabel("Message Onesa AI")).toBeVisible();
   await page
     .getByLabel("Message Onesa AI")
     .fill(

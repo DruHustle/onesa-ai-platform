@@ -67,9 +67,11 @@ for (const [state, note] of [
     await page.route("**/api/v1/usage", route => json(route, {
       state, resets_at: state === "unmetered" ? null : "2026-12-11T00:00:00Z",
     }));
+    const answered = page.waitForResponse("**/api/v1/usage");
     await page.goto("/");
     const box = page.getByLabel("Message Onesa AI");
     await expect(box).toBeVisible();
+    await answered;
     const notice = page.locator(".composer .allowance-note");
     if (note) {
       await expect(notice).toHaveText(note);
@@ -79,7 +81,6 @@ for (const [state, note] of [
       await expect(box).toHaveValue("Draft for later");
       expect(await accessibilityViolations(page)).toEqual([]);
     } else {
-      await expect(page.locator(".inference-status")).toContainText("fixture-model");
       await expect(notice).toHaveCount(0);
     }
   });
@@ -127,6 +128,20 @@ for (const width of [360, 1280]) test(`the message box keeps a full row at ${wid
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+for (const locale of ["en", "de"] as const)
+  test(`${locale}: only the note about mistakes stands under the message box`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "onesa_ui_locale", value: locale, url: baseURL || "http://localhost:3100" }]);
+    const answered = page.waitForResponse("**/api/v1/models");
+    await page.goto("/");
+    await answered;
+    const caption = page.locator(".composer .caption");
+    await expect(caption).toHaveText(locale === "de"
+      ? "KI kann Fehler machen. Prüfen Sie wichtige Informationen."
+      : "AI can make mistakes. Check important information.");
+    await expect(page.locator(".composer a")).toHaveCount(0);
+    await expect(page.getByText("fixture-model")).toHaveCount(0);
+  });
+
 test("saved answers show list markers, readable links and one row of actions", async ({ page }) => {
   await page.goto("/?conversation=saved-conversation");
   const answer = page.locator(".message.assistant");
@@ -135,7 +150,6 @@ test("saved answers show list markers, readable links and one row of actions", a
   const link = answer.getByRole("link", { name: "guide" });
   expect(await link.evaluate(anchor => getComputedStyle(anchor).textDecorationLine)).toContain("underline");
   await expect(answer.getByRole("button", { name: "Copy message" })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Live AI answers" })).toContainText("@cf/synthetic/fixture-model");
   expect(await accessibilityViolations(page)).toEqual([]);
 });
 
