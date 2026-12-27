@@ -5,7 +5,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import RequireSession from "../../../components/require-session";
 import FeatureShell from "../../../components/feature-shell";
-import { call, csrf } from "../../../lib/api";
+import { ConfirmSignInLink } from "../../../components/onesa-sign-in";
+import { call, csrf, needsConfirmation } from "../../../lib/api";
 import {
   security,
   eventExample,
@@ -57,6 +58,7 @@ function WorkspacePage() {
         : "live",
     ),
     [error, setError] = useState(""),
+    [unconfirmed, setUnconfirmed] = useState(false),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [loaded, setLoaded] = useState(false);
@@ -87,13 +89,18 @@ function WorkspacePage() {
     inspector = useRef<HTMLElement | null>(null);
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
-      const result = await security<Workspace>(
-        `/workspace?mode=${mode}`,
-        "GET",
-        undefined,
-        signal,
-      );
+      // Read together: a confirmation changes which evidence may be shown.
+      const [access, result] = await Promise.all([
+        security<Readiness>("/readiness", "GET", undefined, signal),
+        security<Workspace>(
+          `/workspace?mode=${mode}`,
+          "GET",
+          undefined,
+          signal,
+        ),
+      ]);
       if (!signal?.aborted) {
+        setReady(access);
         setData(result);
         setSelectedFinding((current) =>
           current && result.findings.some((item) => item.id === current.id)
@@ -171,11 +178,13 @@ function WorkspacePage() {
     pending.current = true;
     setBusy(true);
     setError("");
+    setUnconfirmed(false);
     setNotice("");
     try {
       await action();
     } catch (e) {
       setError((e as Error).message);
+      setUnconfirmed(needsConfirmation(e));
     } finally {
       pending.current = false;
       setBusy(false);
@@ -342,6 +351,13 @@ function WorkspacePage() {
         )}
       </div>
       {error && <p role="alert">{error}</p>}
+      {(unconfirmed || ready?.operator_confirmation_required) && (
+        <p className="confirm-sign-in">
+          {ready?.operator_confirmation_required &&
+            "Restricted security evidence is hidden. Confirm your sign-in with a new security code, then choose Refresh evidence. "}
+          <ConfirmSignInLink />
+        </p>
+      )}
       {notice && <p role="status">{notice}</p>}
       {!loaded && <p role="status">Loading authorized security evidence…</p>}
       {loaded && !data && (

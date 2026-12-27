@@ -410,6 +410,31 @@ def test_sensitive_reauthentication_preserves_the_same_user_and_owned_workspace(
     assert api.get("/api/v1/auth/me").json()["id"] == user["id"]
 
 
+def test_confirmation_asks_only_people_with_a_security_code_for_one(api, monkeypatch):
+    current = enable(api, monkeypatch)
+    assert finish(api, start(api)).status_code == 303
+    owner = api.get("/api/v1/auth/me").json()["id"]
+
+    def asked():
+        response = api.post("/api/v1/auth/onesa/start", json={"reauthenticate": True})
+        query = parse_qs(urlsplit(response.json()["authorize_url"]).query)
+        assert (query["prompt"], query["max_age"]) == (["login"], ["0"])
+        return query["state"][0], query.get("acr_values") == ["urn:onesa:mfa"]
+
+    state, code = asked()
+    assert code is False
+    assert finish(api, state).status_code == 303
+    # Listed operators need the code for their extra access.
+    api.app.state.settings = api.app.state.settings.model_copy(
+        update={"cybersecurity_operator_user_ids": [owner]}
+    )
+    state, code = asked()
+    assert code is True
+    assert finish(api, state).status_code == 403, "a password alone is not enough here"
+    current["identity"] = replace(current["identity"], amr=("pwd", "otp"))
+    assert finish(api, asked()[0]).status_code == 303
+
+
 def test_verified_existing_user_id_grants_remain_scoped_and_require_fresh_mfa(api, monkeypatch):
     native = signup(api, "shared@example.com")
     current = enable(api, monkeypatch)
@@ -462,8 +487,16 @@ def test_csrf_origin_and_fresh_auth_protect_sensitive_actions(api, monkeypatch):
 def test_shared_logout_revokes_all_central_sessions_and_clears_local_cookie(api, monkeypatch):
     current = enable(api, monkeypatch)
     assert finish(api, start(api)).status_code == 303
+    held, revoke = [], shared_identity.revoke_session
+
+    def revoke_and_look(*arguments, **options):
+        # The issuer may be slow; no request connection may wait for it.
+        held.append(api.app.state.engine.pool.checkedout())
+        return revoke(*arguments, **options)
+
+    monkeypatch.setattr(shared_identity, "revoke_session", revoke_and_look)
     assert api.post("/api/v1/auth/logout").status_code == 204
-    assert current["revoked"] == [True]
+    assert current["revoked"] == [True] and held == [0]
     assert "onesa_session" not in api.cookies
 
 
@@ -570,7 +603,8 @@ def test_session_refresh_keeps_live_central_profile_roles_and_original_authentic
     assert current["identity"].auth_time == auth_time
     assert api.cookies["onesa_session"] != old_cookie
     with Session(pg) as db:
-        assert db.scalar(select(func.count()).select_from(IdentitySession)) == 2
+        # The replaced session keeps no copy: its token would renew the same sign-in.
+        assert db.scalar(select(func.count()).select_from(IdentitySession)) == 1
         assert db.get(User, UUID(original["id"])).email == "shared@example.com"
 
 

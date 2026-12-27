@@ -43,20 +43,37 @@ def sha(value: Any) -> str:
     return hashlib.sha256(canonical(value)).hexdigest()
 
 
-def operator(request: Request, owner: UUID) -> bool:
-    if request.app.state.settings.identity_enabled:
-        from app.shared_identity import administrator, current_identity
+def may_operate(request: Request, owner: UUID) -> bool:
+    """Whether the account may open restricted records at all, confirmed or not."""
+    if str(owner) in request.app.state.settings.cybersecurity_operator_user_ids:
+        return True
+    if not request.app.state.settings.identity_enabled:
+        return False
+    from app.shared_identity import administrator
 
-        identity = current_identity(request, owner)
-        return bool(
-            identity
-            and identity.fresh(mfa=True)
-            and (
-                administrator(request, owner)
-                or str(owner) in request.app.state.settings.cybersecurity_operator_user_ids
-            )
-        )
-    return str(owner) in request.app.state.settings.cybersecurity_operator_user_ids
+    return administrator(request, owner)
+
+
+def operator(request: Request, owner: UUID) -> bool:
+    if not may_operate(request, owner):
+        return False
+    if not request.app.state.settings.identity_enabled:
+        return True
+    from app.shared_identity import current_identity
+
+    # A recent sign-in is not enough: a trusted browser signs in without a new code.
+    identity = current_identity(request, owner)
+    return bool(identity and identity.confirmed(mfa=True))
+
+
+def awaits_confirmation(request: Request, owner: UUID) -> bool:
+    """Whether restricted records stay hidden only until this person confirms with a code."""
+    if not may_operate(request, owner) or operator(request, owner):
+        return False
+    from app.shared_identity import code_required, current_identity
+
+    identity = current_identity(request, owner)
+    return bool(identity and code_required(request, identity, owner))
 
 
 def visible(request: Request, cls: type[T], owner: UUID) -> Any:

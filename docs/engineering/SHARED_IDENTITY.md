@@ -26,10 +26,12 @@ the code. Concurrent exchanges can issue only one session. The bearer hash is
 stored in a separate `native_sessions` row linked to a dedicated `auth_sessions`
 authority row whose cookie and CSRF preimages are never issued. The server copies
 the encrypted central binding only after validation; native clients receive no
-central token or browser cookie. Session expiry is capped by the approving
-browser, issuer and configured session lifetime. Managed issuer sessions retain
-the signed token pair's shorter expiry and historical account mapping; remote
-issuer validation keeps an unconsumed, unexpired code retryable during a temporary
+central token or browser cookie. A native session made from a renewable managed
+sign-in ends when the approving browser session does; both renew the same sign-in, see
+[How long a sign-in lasts](#how-long-a-sign-in-lasts). Any other native session is capped
+by the approving browser, the issuer's token and the configured session lifetime. Managed
+issuer sessions keep the historical account mapping; remote issuer validation keeps an
+unconsumed, unexpired code retryable during a temporary
 outage. Explicit rejection revokes the approving authority. An uncertain
 successful exchange requires a new sign-in.
 
@@ -46,7 +48,9 @@ evidence tools through an otherwise permitted route. Existing browser tool polic
 remains intact; native Knowledge remains available through its own reviewed APIs.
 
 `POST /api/v1/auth/native/logout` revokes only that native authority and remains
-available during an issuer outage. Existing browser session controls revoke its
+available during an issuer outage. The refresh token it shared with the browser is ended
+at the issuer only when no other session of that person still uses it. Existing browser
+session controls revoke its
 linked authority too. Native logout does not claim central sign-out or revoke a
 different device. Native feature activation, signing, physical-device acceptance
 and store distribution remain separate exact-source release gates.
@@ -61,7 +65,97 @@ place; this change provisions no paid identity service or extra application.
 
 `ONESA_IDENTITY_AUDIENCE` opts the existing web entry and API into managed Auth0 code/PKCE. Configure the exact issuer including trailing slash, client ID and secret, registered callback, account UI URL, and verified current/next public JWKS under `ONESA_IDENTITY_PUBLIC_JWKS`. Configure `ONESA_IDENTITY_MAPPING_ISSUER` as the exact historical Portal issuer namespace already holding this installation’s UUID mappings. This field is for database lookups only. The cryptographic issuer remains the managed IdP. The old account map, user IDs, per-user data, disabled-account checks and local credential proof for existing unlinked accounts stay in force.
 
-APIs validate the RS256 resource token for the AI API plus a same-provider, same-subject signed confidential-client ID token. The browser flow verifies the stored nonce once. Emails and names come from the signed verified profile. The stable Onesa UUID, explicit `ai` access and scoped role come from the resource token. Administrator operations require provider MFA. Credentials and the code verifier stay server-side. API restarts can validate still-live sessions using the provisioned JWKS without contacting Identity, through the shorter of token and application expiry. Tokens longer than five minutes are rejected. Rotate JWKS to include both keys before switching the issuer's signing key. Removing the local host session does not assert global Auth0 logout. Provider tenant setup, actual client enrollment, and release evidence remain environment-specific.
+APIs validate the RS256 resource token for the AI API plus a same-provider, same-subject signed confidential-client ID token. The resource token names the AI API alone, or the AI API and the provider's own UserInfo endpoint, which Auth0 adds to every token requested with `openid` and names after the tenant, also behind a custom domain. A token that names any other API is refused. Issue, code and sign-in times may be up to five seconds ahead of this server; an expiry has no tolerance. The browser flow verifies the stored nonce once. Emails and names come from the signed verified profile. The stable Onesa UUID, explicit `ai` access and scoped role come from the resource token. Administrator access requires a security code from the last eight hours, and sensitive actions a confirmation from the last five minutes. Credentials and the code verifier stay server-side. API restarts can validate still-live sessions using the provisioned JWKS without contacting Identity, until their access token ends. Access tokens longer than five minutes are rejected. Rotate JWKS to include both keys before switching the issuer's signing key. Removing the local host session does not assert global Auth0 logout. Provider tenant setup, actual client enrollment, and release evidence remain environment-specific.
+
+### How long a sign-in lasts
+
+Access tokens last five minutes. The authorization request includes `offline_access`, so
+Auth0 may return a rotating refresh token with them. If it does, the server renews the
+sign-in by itself; if it does not, the session ends with its first access token, as before.
+
+| Sign-in | Ends |
+| --- | --- |
+| With a refresh token | `ONESA_IDENTITY_SESSION_DAYS` after sign-in, 30 days by default |
+| Administrator, with a refresh token | The same, but at most eight hours after the security code. After about four minutes if Identity does not remember the code, see [before a release](#before-a-release) |
+| Without a refresh token | With the access token, and at most after `ONESA_SESSION_HOURS` |
+
+The end is fixed at sign-in. Neither a renewal, a new session cookie from
+`/api/v1/auth/refresh` nor a phone session moves it. Cookies end at the same time.
+
+`app/identity_renewal.py` renews inside the normal session check once 60 seconds or less of
+the access token are left. Auth0 runs Onesa's sign-in rules again each time, and those ask
+Onesa Identity. A removed grant or a blocked account ends the session at the next renewal.
+
+- **Refused:** 401 or 403 with an OAuth error, `invalid_grant`, `access_denied`, a missing or
+  unchanged successor, or tokens for another person. Every session of that sign-in ends.
+- **Temporary:** a timeout, 429, 5xx, a malformed answer, or a fault in our own client
+  registration. The current token is used while it lasts. After that requests answer 503
+  `identity_unavailable`, the session stays, and a later request tries again.
+
+An outage of Auth0 or of the network is therefore temporary. An outage of **Onesa Identity**
+is not: the sign-in rules then answer `access_denied`, exactly as for a person without
+access, and this application cannot tell the two apart. People whose sign-in needs a renewal
+in that time are signed out and sign in again afterwards. Keeping them needs a separate
+answer from the sign-in rules in the Identity repository. Never treat `access_denied` as
+temporary here: it is also how removed access arrives.
+
+Auth0 ends a whole sign-in when a used refresh token is presented again. All sessions of a
+person that hold the same refresh token, such as a browser and the phone it approved, are
+therefore one family. One renewal runs at a time for each person: requests in a process take
+turns, and a PostgreSQL advisory lock covers other processes. After the lock the row is read
+again, and the new tokens are written to the whole family and committed at once. Renewals use
+their own pool of five connections in each API process, because a waiting request may hold a
+connection or a row lock. Take user and session row locks before the family lock, never after.
+If the provider's answer to a renewal is lost, that sign-in may end at the next attempt.
+
+A renewal that fails is logged as `identity_renewal` with one fixed `outcome` and no personal
+data. `renewals_busy` means that more people renewed at once than there are connections; it
+is a temporary problem like the others.
+
+A session check may wait for a renewal, so never call it on the event loop. In an `async`
+endpoint use `run_in_threadpool`, and do not keep a row lock while awaiting it.
+
+The refresh token is stored only inside the encrypted `identity_sessions` value. It never
+reaches a browser, the app, an error or a log. Sign-out, signing out other sessions, account
+deletion and a refused session first end the local session, then delete the stored value, then
+end the refresh token at Auth0 if no live session of that person still holds it. The last
+step is best effort: an outage never blocks a local sign-out. No database connection or lock
+is held while Auth0 is asked. Sign-out does not wait for a running renewal; if that renewal
+then finds no session left, it ends its own new token.
+
+A new sign-in or confirmation does the same for the session it replaces and for that person's
+ended sessions. A sign-in that waits for an older account to be connected, and never is, ends
+when anyone next starts a sign-in after its five minutes.
+
+### Before a release
+
+The order matters. Until step 1 is live, step 2 signs administrators out about four minutes
+after they sign in, because their first renewal is refused.
+
+1. In Onesa Identity, set `"factorSession": true` for this product in `RESOURCE_CLIENTS_JSON`.
+   Identity then keeps an administrator's security code for eight hours in the same Auth0
+   session. Do not set `platformAdmin` on this entry: Identity never keeps the code of a
+   person it admits through that setting, so their session here would end after about four
+   minutes. Without it, a platform administrator is admitted through their Onesa AI role like
+   everyone else.
+2. At Auth0, allow offline access for the AI API. Until then every sign-in ends with its first
+   access token, as before. Check that refresh tokens rotate, and that the tenant setting
+   **Refresh Token Revocation Deletes Grant** is off. If it is on, ending one refresh token
+   ends all of that person's: signing out on one device ends the others, and signing in again
+   or confirming in the same browser ends the new session about four minutes later.
+3. On staging, sign in as an administrator, wait more than five minutes, and use the page
+   again. You must still be signed in, and the Auth0 log must show
+   `onesa refresh: session named, factor kept`. `session absent` or `factor missing` means that
+   administrators will be signed out at every first renewal. Then confirm the sign-in in the
+   same browser, wait more than five minutes again, and check that you are still signed in.
+4. Do the same as an ordinary user. Then remove that person's access and check that the
+   session ends within five minutes.
+
+### Rollback
+
+The stored data stays compatible, but the previous release cannot accept the provider's
+current tokens. After a rollback nobody can sign in with a Onesa account until the
+application is rolled forward. Prefer a forward fix.
 
 ## Account and administration experience
 
@@ -92,8 +186,9 @@ unfinished draft in the original window's memory. It polls the local authenticat
 identity, without sharing cookies or tokens with window messaging. A different
 account clears the old private workspace. Sensitive reauthentication is distinct:
 it binds the pending flow to the existing local session and immutable central
-subject, requires fresh password/MFA, and rejects account switching or a local
-session revoked while confirmation was open.
+subject, requires a password or, for administrators, a security code entered after the
+confirmation was started, and rejects account switching or a local session revoked while
+confirmation was open.
 
 ## Identity and permission boundary
 
@@ -139,10 +234,39 @@ five minutes. Central revocation still denies all application access, including
 an otherwise allowlisted local user. Existing central and product rights do not
 remove per-record ownership filters.
 
-Personal sensitive controls require actual central authentication within five
-minutes. The explicit confirmation flow requests `prompt=login`, `max_age=0` and
-`acr_values=urn:onesa:mfa`, and the callback verifies the returned fresh MFA state.
-A successful token refresh or assertion does not reset `auth_time`.
+Sensitive actions require the explicit confirmation flow within the last five minutes, for an
+administrator with a security code. That flow requests `prompt=login` and `max_age=0`. It asks for a security code (`acr_values`) only from administrators and,
+with the older issuer, from people on the operator lists, because an ordinary account has
+no code. The requirement and the start time are kept in the encrypted flow. The callback
+accepts only a password or code entered after that start, and never accepts an administrator
+without a code, even if the role changed in between.
+
+With managed Auth0 the callback records the confirmation inside the encrypted stored sign-in:
+when the password or code was entered, and which of the two it was. Only this record opens a
+sensitive action. A renewal and a new session cookie copy it unchanged. A newer `mfa_time`
+in a token is not enough, because Identity also reports one for a trusted browser in which
+nobody typed a code, and for a sign-in to another product. An ordinary sign-in is not a
+confirmation either. The older issuer keeps no such record; there the live `auth_time` of its
+own session decides, and a refresh does not move it.
+
+These routes ask for it, through `prove_password`, `require_confirmation` or `require_recent`:
+
+| Route | Why |
+| --- | --- |
+| `POST /account/export`, `POST /account/delete` | All personal data leaves or is deleted |
+| `POST /auth/sessions/revoke-others` | Ends other devices |
+| `POST /admin/invitations`, `/admin/invitations/{id}/revoke`, `/admin/access/{id}/revoke` | Access of other people; always with a code |
+| `GET /cybersecurity/export` | Security records leave |
+| `POST /cybersecurity/sources`, `/sources/{id}/revoke` | Issues or ends a collector credential |
+| `POST /cybersecurity/sources/{id}/mappings`, `/policies`, `/baselines` | Changes what is reported as a problem |
+| `POST /twins/assets/{id}/sources`, `DELETE /twins/sources/{id}` | Issues or ends a measurement credential |
+
+Operator access to restricted security records needs a confirmation with a code as well. All
+other routes work on the person's own content and need only a live session. Until this release
+the short session itself was the only protection of the security and equipment routes, so a new
+route that hands out credentials, exports records or changes a security setting must be added
+here and to `test_security_records_and_credentials_need_a_confirmation`. With AI passwords
+instead of Onesa sign-in, the security and equipment routes keep their earlier rules.
 
 ## Existing account migration
 
@@ -177,6 +301,7 @@ All keys below are server-only. Public browser configuration contains only
 | `ONESA_IDENTITY_CLIENT_SECRET` | Empty; private client secret, never browser configuration |
 | `ONESA_IDENTITY_CALLBACK_URL` | Empty; exact `ONESA_PUBLIC_ORIGIN` plus `/api/v1/auth/onesa/callback` |
 | `ONESA_IDENTITY_ENCRYPTION_KEY` | Empty; private Fernet key generated and retained by the owner |
+| `ONESA_IDENTITY_SESSION_DAYS` | `30`; 1 to 30. How long a managed sign-in can be renewed; it has no effect without a refresh token |
 
 HTTP issuer/callback URLs are accepted only for explicitly configured loopback
 local development/test. Hosted secure-cookie requirements remain unchanged.
@@ -185,8 +310,9 @@ Client secrets and encryption keys are excluded from settings representations.
 `identity_transactions` stores hashed state/browser proof and encrypted PKCE/link
 payloads with expiry. A callback consumes its state before exchanging a code; an
 ambiguous network failure cannot retry that code. `identity_sessions` stores the
-opaque central token encrypted with Fernet and attaches it to the existing local
-session. Cookies hold only native opaque session/CSRF values and a separate
+opaque central token, or the managed token pair with its optional refresh token, encrypted
+with Fernet and attaches it to the existing local session. Cookies hold only native
+opaque session/CSRF values and a separate
 HttpOnly flow binding, with host-only scope. No access token enters browser
 storage, redirects, application responses or logs.
 
@@ -251,6 +377,11 @@ Python 3.11.17; the normal Python/Node native CI remains mandatory.
 browser binding, linking/ownership, one-use races, central/local revocation,
 same-account reauthentication, explicit grants, CSRF and partial sign-out. The
 usual migration and standalone observer tests cover the additive revision.
+`tests/test_managed_oidc.py` covers the managed tokens. `tests/test_session_renewal.py` runs
+sign-in, renewal, sign-out, confirmation and the routes above against the disposable database and
+`tests/auth0.py`, a local stand-in with Auth0's token shape, rotation and reuse detection. It
+includes two application instances renewing at once. The real Auth0 tenant is not part of
+these tests.
 `tests/shared-identity.spec.ts` covers localized mobile/keyboard entry, code-flow
 start, failure retry, explicit account linking, administration/settings and
 in-memory draft recovery. Synthetic local browser results and native hosted

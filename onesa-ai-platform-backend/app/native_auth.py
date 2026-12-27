@@ -25,9 +25,11 @@ from app.auth import (
     origin,
     safe_user,
     throttle,
+    untouched,
     validate_authority,
 )
 from app.errors import fail
+from app.managed_oidc import refresh_token
 from app.models import AuthSession, IdentitySession, NativeAuthRequest, NativeSession, User, now
 from app.schemas import SafeUser, Strict
 
@@ -147,6 +149,7 @@ def bearer(
 
 
 def authenticate_native(request: Request, db: Session) -> tuple[User, AuthSession]:
+    reads_only = untouched(db)
     token = bearer(request)
     if not allowed_route(request.method, request.url.path):
         fail(403, "native_route_rejected", "This route is not available in the native app")
@@ -162,7 +165,7 @@ def authenticate_native(request: Request, db: Session) -> tuple[User, AuthSessio
     user = db.get(User, row.user_id) if row else None
     if row is None or user is None or user.status != "active":
         fail(401, "unauthorized", "Sign in to continue")
-    validate_authority(request, db, user, row)
+    validate_authority(request, db, user, row, reads_only=reads_only)
     request.state.native_session_id = str(row.id)
     return user, row
 
@@ -309,7 +312,8 @@ def exchange(body: Exchange, request: Request, db: DB) -> NativeToken:
         fail(401, "invalid_native_grant", "Start sign-in again in the app")
     # Live issuer validation occurs before locking. Explicit rejection revokes
     # the approving browser authority; a temporary outage leaves the grant retryable.
-    validate_authority(request, db, user, session)
+    # Nothing is locked or changed since the throttle committed.
+    validate_authority(request, db, user, session, reads_only=True)
     lock_account(db, (user, session))
     row = current_request(db, identifier, lock=True)
     owner(row, (user, session))
@@ -317,41 +321,48 @@ def exchange(body: Exchange, request: Request, db: DB) -> NativeToken:
         fail(401, "invalid_native_grant", "Start sign-in again in the app")
     eligible(request, db, user)
     native_token = "nai_" + secrets.token_urlsafe(32)
+    expires_at = min(
+        session.expires_at, now() + timedelta(hours=request.app.state.settings.session_hours)
+    )
+    stored = None
+    if request.app.state.settings.identity_enabled:
+        from app.shared_identity import current_identity, decrypt, hold_family
+
+        identity = current_identity(request, user.id)
+        # A renewal must not replace the token between reading and copying it.
+        hold_family(db, user.id)
+        binding = db.get(IdentitySession, session.id, populate_existing=True)
+        if (
+            identity is None
+            or binding is None
+            or binding.issuer != identity.issuer
+            or binding.subject != identity.subject
+        ):
+            fail(401, "invalid_native_grant", "Start sign-in again in the app")
+        stored = (binding.issuer, binding.subject, binding.encrypted_token)
+        if refresh_token(decrypt(request, binding.encrypted_token)) is not None:
+            # Both devices renew the same sign-in, so both end when it does.
+            expires_at = session.expires_at
+        else:
+            expires_at = min(expires_at, datetime.fromtimestamp(identity.expires_at, UTC))
+    if expires_at <= now():
+        fail(401, "invalid_native_grant", "Start sign-in again in the app")
     native = AuthSession(
         user_id=user.id,
         # These independent preimages are never issued to any client.
         token_hash=digest(secrets.token_urlsafe(32)),
         csrf_hash=digest(secrets.token_urlsafe(32)),
-        expires_at=min(
-            session.expires_at, now() + timedelta(hours=request.app.state.settings.session_hours)
-        ),
+        expires_at=expires_at,
     )
-    identity = None
-    if request.app.state.settings.identity_enabled:
-        from app.shared_identity import current_identity
-
-        identity = current_identity(request, user.id)
-        if identity is None:
-            fail(401, "invalid_native_grant", "Start sign-in again in the app")
-        native.expires_at = min(native.expires_at, datetime.fromtimestamp(identity.expires_at, UTC))
-    if native.expires_at <= now():
-        fail(401, "invalid_native_grant", "Start sign-in again in the app")
     db.add(native)
     db.flush()
-    if identity is not None:
-        binding = db.get(IdentitySession, session.id, populate_existing=True)
-        if (
-            binding is None
-            or binding.issuer != identity.issuer
-            or binding.subject != identity.subject
-        ):
-            fail(401, "invalid_native_grant", "Start sign-in again in the app")
+    if stored is not None:
         db.add(
             IdentitySession(
                 session_id=native.id,
-                issuer=binding.issuer,
-                subject=binding.subject,
-                encrypted_token=binding.encrypted_token,
+                issuer=stored[0],
+                subject=stored[1],
+                encrypted_token=stored[2],
             )
         )
     db.add(
@@ -366,7 +377,7 @@ def exchange(body: Exchange, request: Request, db: DB) -> NativeToken:
 
 
 @router.post("/logout", status_code=204)
-def logout(db: DB, token: NativeBearer) -> Response:
+def logout(request: Request, db: DB, token: NativeBearer) -> Response:
     row = db.scalar(
         select(AuthSession)
         .join(NativeSession, NativeSession.session_id == AuthSession.id)
@@ -376,6 +387,12 @@ def logout(db: DB, token: NativeBearer) -> Response:
     if row is not None:
         if row.revoked_at is None:
             row.revoked_at = now()
-        db.execute(delete(IdentitySession).where(IdentitySession.session_id == row.id))
-        db.commit()
+        if request.app.state.settings.identity_enabled:
+            from app.shared_identity import release_sessions
+
+            db.commit()
+            release_sessions(request, db, row.user_id, [row.id])
+        else:
+            db.execute(delete(IdentitySession).where(IdentitySession.session_id == row.id))
+            db.commit()
     return Response(status_code=204)

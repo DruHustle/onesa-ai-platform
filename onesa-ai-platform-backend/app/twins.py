@@ -19,7 +19,15 @@ from starlette.datastructures import Headers
 
 from app import capacity, knowledge
 from app.agent_runtime import Tool, ToolCall, ToolRegistry
-from app.auth import DB, Auth, authenticated, digest, eligible, lock_account
+from app.auth import (
+    DB,
+    Auth,
+    authenticated,
+    digest,
+    eligible,
+    lock_account,
+    require_confirmation,
+)
 from app.errors import fail
 from app.inference import ModelMessage
 from app.models import Document, User, now
@@ -798,6 +806,7 @@ def create_source(
     identifier: UUID, body: SourceCreate, request: Request, db: DB, auth: Auth
 ) -> dict[str, Any]:
     enabled(request)
+    require_confirmation(request)
     row = asset(db, auth, identifier, lock=True)
     if (
         db.scalar(select(func.count()).select_from(TwinSource).where(TwinSource.asset_id == row.id))
@@ -828,6 +837,7 @@ def create_source(
 @router.delete("/sources/{identifier}", status_code=204)
 def revoke_source(identifier: UUID, request: Request, db: DB, auth: Auth) -> None:
     enabled(request)
+    require_confirmation(request)
     row = owned(db, TwinSource, identifier, auth[0].id, lock=True)
     row.revoked_at = now()
     db.commit()
@@ -1220,8 +1230,11 @@ def equipment_registry(identifier: UUID, request: Request, db: DB, auth: Auth) -
     registry = ToolRegistry()
 
     async def retrieve(arguments: BaseModel) -> dict[str, Any]:
-        # Recheck current session/grant and owner on every registered tool call.
-        current = authenticated(request, db, request.cookies.get("onesa_session"))
+        # Recheck current session/grant and owner on every registered tool call. The check
+        # may wait for a sign-in renewal, so it must not hold the event loop.
+        current = await run_in_threadpool(
+            authenticated, request, db, request.cookies.get("onesa_session")
+        )
         enabled(request)
         return evidence(
             identifier, ToolRequest.model_validate(arguments.model_dump()), request, db, current
@@ -1286,7 +1299,7 @@ async def answer(
             ),
         }
         return result
-    lease = capacity.begin(request)
+    lease = await run_in_threadpool(capacity.begin, request)
     try:
         if not any(s["freshness"] == "good" for s in result["facts"]) or not result["documents"]:
             result["assistant"] = {
@@ -1319,7 +1332,7 @@ async def answer(
         raw = ""
         async with asyncio.timeout(request.app.state.settings.generation_timeout):
             async for chunk in request.app.state.model_client.stream(messages):
-                if not capacity.active(request, lease):
+                if not await run_in_threadpool(capacity.active, request, lease):
                     raise ValueError("Session or generation lease expired")
                 raw += chunk
                 if len(raw) > 8000:
@@ -1363,7 +1376,7 @@ async def answer(
             ),
         }
     finally:
-        capacity.end(request, lease)
+        await run_in_threadpool(capacity.end, request, lease)
     return result
 
 

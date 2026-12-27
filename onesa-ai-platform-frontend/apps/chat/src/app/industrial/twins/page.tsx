@@ -24,6 +24,8 @@ import {
   type Model,
   type TwinAsset,
 } from "../../../lib/twins";
+import { ConfirmSignInLink } from "../../../components/onesa-sign-in";
+import { needsConfirmation } from "../../../lib/api";
 import styles from "./twins.module.css";
 
 const Viewer = dynamic(() => import("../../../components/twin-viewer"), {
@@ -52,6 +54,7 @@ function Workspace() {
     [tab, setTab] = useState("Model"),
     [mode, setMode] = useState("simulated");
   const [error, setError] = useState(""),
+    [unconfirmed, setUnconfirmed] = useState(false),
     [busy, setBusy] = useState(false),
     [loaded, setLoaded] = useState(false),
     [setup, setSetup] = useState(false),
@@ -107,8 +110,12 @@ function Workspace() {
     activeMutation.current = true;
     setBusy(true);
     setError("");
+    setUnconfirmed(false);
     action()
-      .catch((reason) => setError((reason as Error).message))
+      .catch((reason) => {
+        setError((reason as Error).message);
+        setUnconfirmed(needsConfirmation(reason));
+      })
       .finally(() => {
         activeMutation.current = false;
         setBusy(false);
@@ -260,6 +267,11 @@ function Workspace() {
         {error && (
           <p className="error" role="alert">
             {error}
+          </p>
+        )}
+        {unconfirmed && (
+          <p className="confirm-sign-in">
+            <ConfirmSignInLink />
           </p>
         )}
         {!loaded && <p role="status">Loading your equipment workspace…</p>}

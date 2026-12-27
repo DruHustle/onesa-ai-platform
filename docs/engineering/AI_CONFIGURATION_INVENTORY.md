@@ -18,6 +18,7 @@ sign-in requires private `ONESA_IDENTITY_ISSUER`, `ONESA_IDENTITY_CLIENT_ID`,
 `ONESA_IDENTITY_CLIENT_SECRET`, `ONESA_IDENTITY_CALLBACK_URL` and
 `ONESA_IDENTITY_ENCRYPTION_KEY`, the additive schema and the reviewed existing
 Portal client. No browser token/secret or separate paid service is introduced.
+`ONESA_IDENTITY_SESSION_DAYS=30` is the longest a managed sign-in can be renewed.
 See [shared identity](SHARED_IDENTITY.md#private-configuration-and-storage) for
 exact defaults, callback binding, encryption custody, linking and rollout limits.
 
@@ -412,6 +413,7 @@ concurrency fields to1 for bounded free staging as in `staging.env.example`.
 | `ONESA_MODEL_MODALITIES` | `list[Literal['text', 'vision', 'speech']]`; no additional field constraint | `['text']` | Advertised input modes, not proof of capability |
 | `ONESA_MODEL_TEMPERATURE` | `float`; ge=0; le=2 | `0.7` | model temperature; B field default/constraints |
 | `ONESA_SESSION_HOURS` | `int`; ge=1; le=168 | `24` | session hours; B field default/constraints |
+| `ONESA_IDENTITY_SESSION_DAYS` | `int`; ge=1; le=30 | `30` | identity session days; how long a managed Onesa sign-in can be renewed |
 | `ONESA_AUTH_RATE_LIMIT` | `int`; ge=1; le=1000 | `10` | auth rate limit; B field default/constraints |
 | `ONESA_AUTH_HASH_CONCURRENCY` | `int`; ge=1; le=16 | `4` | auth hash concurrency; B field default/constraints |
 | `ONESA_KNOWLEDGE_UPLOAD_CONCURRENCY` | `int`; ge=1; le=4 | `1` | knowledge upload concurrency; B field default/constraints |

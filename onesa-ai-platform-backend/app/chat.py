@@ -265,7 +265,7 @@ async def complete(body: ChatRequest, request: Request, db: DB, auth: Auth) -> A
                 ):
                     from app.shared_identity import authenticate_shared
 
-                    authenticate_shared(request, check, user, session)
+                    authenticate_shared(request, check, user, session, reads_only=True)
                     last_identity_check = time.monotonic()
                 eligible(request, check, user)
             except HTTPException as failure:
