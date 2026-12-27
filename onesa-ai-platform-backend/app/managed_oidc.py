@@ -29,8 +29,8 @@ ADMINISTRATOR_SECONDS = 8 * 3600
 # The provider's clock and ours may differ by this much. It never extends an expiry.
 CLOCK_SECONDS = 5
 REFRESH_TOKEN = re.compile(r"[A-Za-z0-9._~+/=-]{20,4096}")
-# The browser session an administrator's code belongs to, as the sign-in rules name it in the
-# ID token of a sign-in. It is not the ID token's `sid`, which nothing here relies on.
+# The random name the sign-in rules give an administrator's sign-in with a code, in its ID
+# token. Onesa Identity keeps the code under it. It is not the ID token's `sid`.
 SESSION_CLAIM = "https://onesa.eu/session"
 SESSION_NAME = re.compile(r"[!-~]{8,512}")
 # The longest stored sign-in that still fits its encrypted column.

@@ -129,13 +129,14 @@ when anyone next starts a sign-in after its five minutes.
 
 ### How administrators stay signed in
 
-An administrator's renewal needs a security code from the last eight hours, and Onesa
-Identity keeps that code under the browser session it was entered in. Auth0 names no session
-when it renews a refresh token, so this server names it:
+An administrator's renewal needs a security code from the last eight hours. Auth0 names no
+session when it renews a refresh token, so nothing would lead back to that code. This server
+therefore names the sign-in:
 
-1. At a sign-in with a code, the sign-in rules put the name of that session into the ID token
-   of this confidential client, as the claim `https://onesa.eu/session`. No other client gets
-   it. It is not Auth0's `sid`, which nothing here relies on.
+1. At each sign-in with a code, the sign-in rules make a random name for this one sign-in.
+   Onesa Identity keeps the code under it, and the rules put it into the ID token of this
+   confidential client, as the claim `https://onesa.eu/session`. No other client gets it. It is
+   not the name of the browser session and not Auth0's `sid`, which nothing here relies on.
 2. `managed_oidc.exchange` keeps it as `session` in the encrypted stored sign-in, only for an
    administrator with a refresh token. Every renewal carries it on unchanged; a confirmation is
    a new sign-in and brings its own. A phone that the browser approved gets it with the rest.
@@ -143,8 +144,11 @@ when it renews a refresh token, so this server names it:
 3. An administrator's renewal sends it as the form field `onesa_session` beside
    `onesa_product`. An ordinary person's renewal sends the same three fields as before.
 4. The rules hand it to Identity. Identity answers with the real time of the code if the same
-   person entered one in that session less than eight hours ago. Otherwise, or if the password
+   person entered it for this sign-in less than eight hours ago. Otherwise, or if the password
    was changed after the code, the renewal is refused and the person signs in again.
+
+No later code is ever kept under an earlier name. Once access was withdrawn, the old sign-in
+therefore stays out, even if the person enters a new code in the same browser.
 
 The name is only for finding the code. It gives no access without this client's secret, the
 refresh token and a code of the same person. It never reaches a browser, the app, an error or a
@@ -162,13 +166,12 @@ These limits remain:
   the code, or at the next renewal once access is withdrawn or **Sign out everywhere** was used
   in the Onesa account. Sign out of Onesa AI itself on a shared computer.
 - There is no limit for an unused session. A computer left open stays signed in until then.
-- Identity keeps one code for each browser session. If a second person enters a code in the
-  same browser, the first one is signed out at the next renewal, on the phone too. Use a
-  separate browser profile to check a second account.
+- Every sign-in has its own name, so a second person's sign-in in the same browser does not
+  end the first one's, nor its phone sign-in. Sign out of Onesa AI itself before somebody else
+  uses the computer, and use a separate browser profile to check a second account.
 - Whoever becomes an administrator while signed in signs in again.
-- On a trusted browser, someone who changes the address of a confirmation can pass its code
-  step without typing a code. The password is always needed, see
-  [sensitive actions](#identity-and-permission-boundary).
+- A confirmation always needs the password. On a trusted browser it does not prove that a
+  code was typed again, see [sensitive actions](#identity-and-permission-boundary).
 
 ### Order of the release
 
@@ -190,7 +193,9 @@ signed out about four minutes after they sign in. Steps 2 to 4 change nothing fo
 4. **Turn on the switch:** set `"factorSession": true` for this product in `RESOURCE_CLIENTS_JSON`
    of Onesa Identity and restart it with the same image. A renewal that falls into the restart
    is refused. Sign in as an administrator with a new code and use the page after 6 and after 12
-   minutes. The log must show `session sent, factor kept` both times.
+   minutes. The log must show `session sent, factor kept` both times. If it shows
+   `session named` for Onesa AI, undo the switch: Auth0 then names the browser session itself,
+   the rules prefer that name, and withdrawn access could come back with a later code.
 
 To undo it, go back in the opposite order. Each step can also be undone alone:
 

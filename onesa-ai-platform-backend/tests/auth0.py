@@ -74,7 +74,7 @@ class Family:
     current: str
     password_time: int
     code_time: int
-    # The browser session the code was entered in. Only the sign-in names it; a renewal finds
+    # The random name of this sign-in with a code. Only the sign-in brings it; a renewal finds
     # the code only if the application sends the same value back.
     session: str = field(default_factory=lambda: "s-" + secrets.token_urlsafe(24))
     used: set[str] = field(default_factory=set)
