@@ -747,8 +747,9 @@ async def generate(
         db.commit()
     # Long-running work must not return private state after expiry, revocation,
     # account disablement or grant removal. Keep the terminal record recoverable.
+    # The check may wait for a sign-in renewal, so it must not hold the event loop.
     db.expire_all()
-    authenticated(request, db, request.cookies.get("onesa_session"))
+    await run_in_threadpool(authenticated, request, db, request.cookies.get("onesa_session"))
     return output(row)
 
 

@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { api, call, ApiError } from "../lib/api";
-import { pageText, useLocale } from "../lib/i18n";
+import { api, call, ApiError, serviceUnavailable } from "../lib/api";
+import { useLocale } from "../lib/i18n";
 import FeatureShell from "./feature-shell";
-import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "./onesa-sign-in";
+import OnesaSignIn, { IdentityEntryStatus, ServiceUnreachable, useOnesaIdentity } from "./onesa-sign-in";
 type Identity = { id: string };
 /** The original task stays mounted during same-user reauthentication. */
 export default function RequireSession({
@@ -31,6 +31,8 @@ export default function RequireSession({
   const [identity, setIdentity] = useState<Identity | null>(null),
     [checking, setChecking] = useState(true),
     [expired, setExpired] = useState(false),
+    [unreachable, setUnreachable] = useState(false),
+    [attempt, setAttempt] = useState(0),
     [error, setError] = useState("");
   const [busy, setBusy] = useState(false),
     [loginEpoch, setLoginEpoch] = useState(0),
@@ -44,19 +46,27 @@ export default function RequireSession({
     ]);
     api("GET /auth/me", { signal })
       .then((user) => {
-        if (!signal.aborted) setIdentity(user);
+        if (controller.signal.aborted) return;
+        setUnreachable(false);
+        setIdentity(user);
+        // The retry button is gone now; move on to the page that opened.
+        if (attempt) setLoginEpoch((previous) => previous + 1);
       })
       .catch((reason) => {
         if (controller.signal.aborted) return;
+        const temporary = serviceUnavailable(reason);
+        setUnreachable(temporary);
+        if (temporary) return;
         setExpired(true);
-        if (!(reason instanceof ApiError && reason.status === 401))
-          setError(pageText("We could not verify your session. Please sign in again.", "Ihre Sitzung konnte nicht bestätigt werden. Bitte melden Sie sich erneut an."));
+        // Anything but an ended session, such as access that was removed, is named.
+        if (reason instanceof ApiError && reason.status !== 401) setError(reason.message);
       })
       .finally(() => {
         if (!controller.signal.aborted) setChecking(false);
       });
     const lost = () => {
       setError("");
+      setUnreachable(false);
       setExpired(true);
     };
     window.addEventListener("onesa-session-expired", lost);
@@ -64,7 +74,7 @@ export default function RequireSession({
       controller.abort();
       window.removeEventListener("onesa-session-expired", lost);
     };
-  }, []);
+  }, [attempt]);
   useEffect(() => {
     if (!loginEpoch || expired) return;
     const heading = workspace.current?.querySelector("h1");
@@ -114,7 +124,15 @@ export default function RequireSession({
     <>
       {blocked && (
         <FeatureShell title={title}>
-          {checking ? (
+          {unreachable ? (
+            <ServiceUnreachable
+              checking={checking}
+              onRetry={() => {
+                setChecking(true);
+                setAttempt((previous) => previous + 1);
+              }}
+            />
+          ) : checking ? (
             <p role="status">
               {de ? "Sitzung wird geprüft…" : "Checking your session…"}
             </p>

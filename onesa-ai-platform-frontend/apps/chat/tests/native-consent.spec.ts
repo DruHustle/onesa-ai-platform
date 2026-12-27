@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Route } from '@playwright/test';
 
 const id = '765fd0f2-9f1b-48a6-bf1e-b5887b871458';
 const user = { id, email: 'native@example.invalid', display_name: 'Native fixture' };
@@ -46,4 +46,35 @@ test('invalid or expired requests never offer approval', async ({ page }) => {
   await page.goto(`/auth/native?request=${id}`);
   await expect(page.getByRole('main').getByRole('alert')).toContainText('unavailable or expired');
   await expect(page.getByRole('button', { name: 'Approve and return to app' })).toHaveCount(0);
+});
+
+for (const [cause, answer] of Object.entries({
+  'a sign-in problem at Onesa': (route: Route) => route.fulfill({ status: 503, json: { error: { code: 'identity_unavailable', message: 'Onesa sign-in is temporarily unavailable' } } }),
+  'too many requests': (route: Route) => route.fulfill({ status: 429, json: { error: { code: 'rate_limited', message: 'Too many requests' } } }),
+  'an answer from something in between': (route: Route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html>Please wait</html>' }),
+  'no connection': (route: Route) => route.abort('connectionfailed'),
+})) test(`${cause} checks the same request again`, async ({ page }) => {
+  let reply: (route: Route) => Promise<void> = answer, checks = 0;
+  await page.route(`**/api/v1/auth/native/requests/${id}`, route => { checks++; return reply(route); });
+  await page.goto(`/auth/native?request=${id}`);
+  const main = page.getByRole('main'), retry = main.getByRole('button', { name: 'Try again', exact: true });
+  await expect(main.getByRole('alert')).toHaveText('Onesa AI cannot be reached right now. Please try again in a moment.');
+  await expect(main.getByText('unavailable or expired')).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
+  const before = checks;
+  await retry.click();
+  await expect.poll(() => checks).toBeGreaterThan(before);
+  await expect(main.getByRole('alert')).toBeVisible();
+  reply = route => route.fulfill({ json: pending });
+  await retry.click();
+  await expect(page.getByRole('button', { name: 'Approve and return to app' })).toBeEnabled();
+  await expect(page.getByRole('heading', { name: 'Connect Onesa AI', exact: true })).toBeFocused();
+  await expect(retry).toHaveCount(0);
+});
+
+test('a missing sign-in still leads to the sign-in', async ({ page }) => {
+  await page.route(`**/api/v1/auth/native/requests/${id}`, route => route.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: 'Sign in to continue' } } }));
+  await page.goto(`/auth/native?request=${id}`);
+  await expect(page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
 });

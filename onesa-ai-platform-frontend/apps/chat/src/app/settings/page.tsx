@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import FeatureShell from "../../components/feature-shell";
 import { api, type Allowance, type SafeUser, type SessionList } from "../../lib/api";
 import { describeAllowance } from "../../lib/chat-failure";
-import { useOnesaIdentity } from "../../components/onesa-sign-in";
+import { ConfirmSignInLink, useOnesaIdentity } from "../../components/onesa-sign-in";
 import RequireSession from "../../components/require-session";
 import { dateLocale, useLocale, useText } from "../../lib/i18n";
 
@@ -166,8 +166,10 @@ function AccountSettings() {
             <h2>{t("Your account", "Ihr Konto")}</h2><p>{t("Signed in as", "Angemeldet als")} {user.email}</p>
             <p>{t("Manage your profile, password, MFA and application access in one place.", "Verwalten Sie Profil, Passwort, MFA und Anwendungszugriff an einem Ort.")}</p>
             {identityMethod?.account_url && <p><a href={identityMethod.account_url}>{t("Open account and access", "Konto und Zugriff öffnen")}</a></p>}
-            <p>{t("Before exporting or deleting data, confirm a recent sign-in. Your current workspace stays open.", "Bestätigen Sie vor dem Exportieren oder Löschen eine aktuelle Anmeldung. Ihr Arbeitsbereich bleibt geöffnet.")}</p>
-            <a href="/auth/continue?next=/auth/complete&reauthenticate=true" target="_blank" rel="noopener noreferrer">{t("Confirm sign-in in a new window", "Anmeldung in einem neuen Fenster bestätigen")}</a>
+            <p>{t("Confirm your sign-in before you export or delete data or sign out other sessions. This counts for five minutes in this browser; your workspace stays open here.",
+              "Bestätigen Sie Ihre Anmeldung, bevor Sie Daten exportieren oder löschen oder andere Sitzungen abmelden. Das gilt fünf Minuten lang in diesem Browser; Ihr Arbeitsbereich bleibt hier geöffnet.")}
+              {user.administrator && <> {t("Administrator accounts also need a new security code.", "Administratorkonten brauchen dafür auch einen neuen Sicherheitscode.")}</>}</p>
+            <ConfirmSignInLink />
           </section> : <>
           <form
             className="feature-card"

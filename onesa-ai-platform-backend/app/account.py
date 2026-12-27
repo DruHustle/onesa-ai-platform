@@ -256,8 +256,15 @@ def delete_account(
         storage.remove_owner(user.id)
     # The locked parent and FK cascades make live-data deletion atomic, including
     # messages, sessions, documents/chunks/vectors, inference records, agents and trips.
+    sign_ins: set[str] = set()
+    if request.app.state.settings.identity_enabled:
+        from app.shared_identity import drop_account_sign_ins, end_sign_ins
+
+        sign_ins = drop_account_sign_ins(db, request, user.id)
     db.delete(user)
     db.commit()
+    if sign_ins:  # Only with Onesa sign-in on.
+        end_sign_ins(request, sign_ins)
     response.delete_cookie("onesa_session", path="/")
     response.delete_cookie("onesa_csrf", path="/")
 

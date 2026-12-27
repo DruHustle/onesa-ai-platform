@@ -94,6 +94,7 @@ def active(request: Request, identifier: UUID) -> bool:
             lease = db.get(ModelLease, identifier)
             if lease is None or lease.expires_at <= now():
                 return False
+            db.rollback()  # Hold no connection while the sign-in may need a renewal.
             authenticated(request, db, request.cookies.get("onesa_session"))
             return True
     except Exception:

@@ -82,8 +82,10 @@ Never downgrade silently to plaintext or print the URL.
    cross-owner and runtime-role/DDL checks against the staging database.
 5. Application engines use **pool_size=5, max_overflow=0, pool_timeout=2s**,
    connection timeout 3s and statement timeout 5s, per process. Alembic uses
-   **NullPool**. Budget connections as five per API/worker process plus migration,
-   maintenance and operator reserve; start one API and one worker, monitor actual
+   **NullPool**. With Onesa sign-in on, each API process has a second pool of five
+   connections for renewing sign-ins. Budget connections as ten per API process and
+   five per worker process plus migration, maintenance and operator reserve; start one
+   API and one worker, monitor actual
    saturation before scaling. Schema-owner credentials must not enter the API.
 6. Paid Render PostgreSQL has PITR, but a working restore is an acceptance test.
    Restore a synthetic backup/PITR point to a separately approved isolated target;

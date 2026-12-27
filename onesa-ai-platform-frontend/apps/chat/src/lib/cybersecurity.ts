@@ -195,6 +195,8 @@ export type CaseDetail = {
 export type Readiness = {
   enabled: boolean;
   operator: boolean;
+  /** The account may open restricted records, after a confirmation. */
+  operator_confirmation_required?: boolean;
   native_capture_configured: boolean;
   ai_enabled: boolean;
   demo_enabled: boolean;
