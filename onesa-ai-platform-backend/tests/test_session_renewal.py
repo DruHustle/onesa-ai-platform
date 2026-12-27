@@ -6,7 +6,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import UUID, uuid4
 
 import httpx
@@ -264,6 +264,54 @@ def test_administrator_is_over_eight_hours_after_the_code(world, admin):
     assert browser.get(ME).json()["administrator"] is True
     world.pass_time(10 * MINUTE)
     assert browser.get(ME).status_code == 401
+
+
+def test_an_administrators_renewals_name_the_session_for_eight_hours(world, admin):
+    browser = world.sign_in(admin)
+    phone, _ = world.phone(browser)
+    first = world.auth0.family(admin).session
+    ends = world.session(browser).expires_at
+    for turn in range(1, 4):
+        world.pass_time(5 * MINUTE)
+        # Either of them may renew; the other takes over what was stored.
+        assert (phone if turn % 2 else browser).get(ME).status_code == 200
+        assert browser.get(ME).json()["administrator"] is True and phone.get(ME).status_code == 200
+        assert len(world.auth0.forms) == turn
+        assert world.auth0.forms[-1]["onesa_session"] == first
+        assert [pack["session"] for pack in world.stored()] == [first, first]
+    assert world.session(browser).expires_at == ends - timedelta(minutes=15), "never extended"
+    # Confirming is a new sign-in. The renewals after it name that one, the phone's the old one.
+    world.sign_in(admin, browser, confirm=True)
+    second = world.auth0.family(admin).session
+    assert second != first
+    world.pass_time(5 * MINUTE)
+    assert browser.get(ME).status_code == phone.get(ME).status_code == 200
+    assert [form["onesa_session"] for form in world.auth0.forms[-2:]] == [second, first]
+    world.pass_time(7 * HOUR + 40 * MINUTE)
+    assert phone.get(ME).status_code == 401, "eight hours after the first code"
+    assert browser.get(ME).status_code == 200
+    world.pass_time(20 * MINUTE)
+    assert browser.get(ME).status_code == 401
+
+
+def test_an_administrator_whose_session_was_not_named_signs_in_again(world, admin):
+    world.auth0.names_session = False
+    browser = world.sign_in(admin)
+    assert browser.get(ME).json()["administrator"] is True
+    world.pass_time(5 * MINUTE)
+    assert browser.get(ME).status_code == 401
+    assert "onesa_session" not in world.auth0.forms[-1] and world.stored() == []
+
+
+def test_an_ordinary_renewal_sends_what_it_always_sent(world, user):
+    browser = world.sign_in(user, code=True)
+    token = world.auth0.family(user).current
+    world.pass_time(5 * MINUTE)
+    assert browser.get(ME).status_code == 200
+    assert world.auth0.forms == [
+        {"grant_type": "refresh_token", "refresh_token": token, "onesa_product": "ai"}
+    ]
+    assert "session" not in world.stored()[0]
 
 
 def test_administrator_without_a_recent_code_cannot_sign_in(world, admin):
@@ -1004,6 +1052,17 @@ def test_sessions_of_the_previous_release_keep_working(world, user):
     assert world.auth0.renewals == 0
 
 
+def test_an_ordinary_sign_in_stored_before_the_session_was_kept_goes_on(world, user):
+    browser = world.sign_in(user)
+    phone, _ = world.phone(browser)
+    assert all(
+        list(pack) == ["access_token", "id_token", "refresh_token"] for pack in world.stored()
+    )
+    for _ in range(2):
+        world.pass_time(5 * MINUTE)
+        assert browser.get(ME).status_code == phone.get(ME).status_code == 200
+
+
 # Confirming a sign-in again.
 
 
@@ -1050,6 +1109,23 @@ def test_a_password_from_before_the_confirmation_does_not_count(world, user):
     assert browser.get(ME).status_code == 200
 
 
+@pytest.mark.parametrize("role", ["user", "administrator"])
+@pytest.mark.parametrize("removed", [("max_age",), ("prompt", "max_age", "acr_values")])
+def test_a_changed_sign_in_address_does_not_confirm(world, role, removed):
+    person = fake.Person("person@example.com", role)
+    browser = world.sign_in(person)
+    split = urlsplit(world.begin(browser, confirm=True))
+    query = {k: v[0] for k, v in parse_qs(split.query).items() if k not in removed}
+    # A trusted browser: nobody typed a password or a code, yet the code time is new.
+    changed = split._replace(query=urlencode(query)).geturl()
+    answer = world.auth0.approve(changed, person, code=True, password_age=HOUR)
+    refused = world.finish(browser, *answer)
+    assert refused.status_code == 403
+    assert refused.json()["error"]["code"] == "identity_reauthentication_required"
+    assert not world.auth0.family(person).alive, "the unused sign-in is ended"
+    assert browser.get(ME).status_code == 200 and export(browser) == 403
+
+
 def test_a_user_made_administrator_in_between_still_needs_a_code(world, user):
     browser = world.sign_in(user)
     url = world.begin(browser, confirm=True)
@@ -1059,8 +1135,10 @@ def test_a_user_made_administrator_in_between_still_needs_a_code(world, user):
     assert refused.status_code == 403
 
 
-def test_a_confirmation_started_by_the_previous_release_stays_strict(world, user):
-    browser = world.sign_in(user)
+@pytest.mark.parametrize("role", ["user", "administrator"])
+def test_a_confirmation_that_names_no_start_is_refused(world, role):
+    person = fake.Person("person@example.com", role)
+    browser = world.sign_in(person)
     url = world.begin(browser, confirm=True)
     with Session(world.pg) as db:
         row = db.scalar(select(IdentityTransaction))
@@ -1069,7 +1147,7 @@ def test_a_confirmation_started_by_the_previous_release_stays_strict(world, user
         del payload["mfa"], payload["started"]
         row.payload = cipher.encrypt(json.dumps(payload).encode()).decode()
         db.commit()
-    assert world.finish(browser, *world.auth0.approve(url, user)).status_code == 403
+    assert world.finish(browser, *world.auth0.approve(url, person)).status_code == 403
 
 
 @pytest.mark.parametrize("repeats", [False, True], ids=["left out", "repeated"])
@@ -1131,6 +1209,8 @@ def test_a_password_confirmation_does_not_count_for_a_new_administrator(world, u
     assert export(browser) == 200
     user.role = "administrator"
     world.auth0.family(user).code_time = int(time.time())
+    # The live rules refuse this themselves, for no session is named for a new administrator.
+    world.auth0.checks_codes = False
     world.pass_time(4 * MINUTE + 10)
     assert browser.get(ME).json()["administrator"] is True
     assert export(browser) == 403

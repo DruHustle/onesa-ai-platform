@@ -76,7 +76,7 @@ sign-in by itself; if it does not, the session ends with its first access token,
 | Sign-in | Ends |
 | --- | --- |
 | With a refresh token | `ONESA_IDENTITY_SESSION_DAYS` after sign-in, 30 days by default |
-| Administrator, with a refresh token | The same, but at most eight hours after the security code. After about four minutes if Identity does not remember the code, see [before a release](#before-a-release) |
+| Administrator, with a refresh token | The same, but at most eight hours after the security code. After about four minutes until every step of the [order of the release](#order-of-the-release) is done |
 | Without a refresh token | With the access token, and at most after `ONESA_SESSION_HOURS` |
 
 The end is fixed at sign-in. Neither a renewal, a new session cookie from
@@ -127,17 +127,93 @@ A new sign-in or confirmation does the same for the session it replaces and for 
 ended sessions. A sign-in that waits for an older account to be connected, and never is, ends
 when anyone next starts a sign-in after its five minutes.
 
+### How administrators stay signed in
+
+An administrator's renewal needs a security code from the last eight hours. Auth0 names no
+session when it renews a refresh token, so nothing would lead back to that code. This server
+therefore names the sign-in:
+
+1. At each sign-in with a code, the sign-in rules make a random name for this one sign-in.
+   Onesa Identity keeps the code under it, and the rules put it into the ID token of this
+   confidential client, as the claim `https://onesa.eu/session`. No other client gets it. It is
+   not the name of the browser session and not Auth0's `sid`, which nothing here relies on.
+2. `managed_oidc.exchange` keeps it as `session` in the encrypted stored sign-in, only for an
+   administrator with a refresh token. Every renewal carries it on unchanged; a confirmation is
+   a new sign-in and brings its own. A phone that the browser approved gets it with the rest.
+   Whoever stops being an administrator loses it.
+3. An administrator's renewal sends it as the form field `onesa_session` beside
+   `onesa_product`. An ordinary person's renewal sends the same three fields as before.
+4. The rules hand it to Identity. Identity answers with the real time of the code if the same
+   person entered it for this sign-in less than eight hours ago. Otherwise, or if the password
+   was changed after the code, the renewal is refused and the person signs in again.
+
+No later code is ever kept under an earlier name. Once access was withdrawn, the old sign-in
+therefore stays out, even if the person enters a new code in the same browser.
+
+The name is only for finding the code. It gives no access without this client's secret, the
+refresh token and a code of the same person. It never reaches a browser, the app, an error or a
+log. The rules log `onesa refresh: session sent, factor kept` or `missing`, never the value. A
+name that does not fit the 5900 bytes of a stored sign-in is left out: it never costs a
+sign-in or a confirmation, and that administrator signs in again after about four minutes.
+
+The eight hours always count from the moment the code was entered. Nothing extends them. The
+remembered code serves renewals only: a new sign-in goes through the code step again.
+
+These limits remain:
+
+- Signing out of another Onesa product or of the Onesa account page does not end an
+  administrator's session here. It ends when the person signs out of Onesa AI, eight hours after
+  the code, or at the next renewal once access is withdrawn or **Sign out everywhere** was used
+  in the Onesa account. Sign out of Onesa AI itself on a shared computer.
+- There is no limit for an unused session. A computer left open stays signed in until then.
+- Every sign-in has its own name, so a second person's sign-in in the same browser does not
+  end the first one's, nor its phone sign-in. Sign out of Onesa AI itself before somebody else
+  uses the computer, and use a separate browser profile to check a second account.
+- Whoever becomes an administrator while signed in signs in again.
+- A confirmation always needs the password. On a trusted browser it does not prove that a
+  code was typed again, see [sensitive actions](#identity-and-permission-boundary).
+
+### Order of the release
+
+Do one step at a time and check it before the next. Until the last step, administrators are
+signed out about four minutes after they sign in. Steps 2 to 4 change nothing for ordinary people.
+
+1. **Release commit `26790b3` alone**, with [offline access at Auth0](#before-a-release). Check a
+   sign-in and its renewal as an ordinary person. Keep its image on the server: it is the only
+   version the next step can go back to.
+2. **Release this server.** The older rules do not name a session and ignore the new field, so
+   nothing changes. The Auth0 log still shows `session absent, factor missing` for an
+   administrator.
+3. **Publish the sign-in rules** from the Onesa Identity repository, after the release of the
+   Identity service that belongs to them (`docs/admin-sessions.md` there). Every product uses them,
+   so check a renewal in another product too, not only sign-ins. Then sign in here as an
+   administrator and use the page after five minutes. The log must now show
+   `session sent, factor missing`: the name has come here and gone back, and access is still
+   refused. If it shows `session absent`, stop.
+4. **Turn on the switch:** set `"factorSession": true` for this product in `RESOURCE_CLIENTS_JSON`
+   of Onesa Identity and restart it with the same image. A renewal that falls into the restart
+   is refused. Sign in as an administrator with a new code and use the page after 6 and after 12
+   minutes. The log must show `session sent, factor kept` both times. If it shows
+   `session named` for Onesa AI, undo the switch: Auth0 then names the browser session itself,
+   the rules prefer that name, and withdrawn access could come back with a later code.
+
+To undo it, go back in the opposite order. Each step can also be undone alone:
+
+| Step | Undo | Effect |
+| --- | --- | --- |
+| Switch | Remove `factorSession` and restart Identity with the same image | The fastest way. Administrators are signed out after about four minutes again |
+| Sign-in rules | Publish the version saved before | The same |
+| This server | Start the image of `26790b3` again, never an older one | It reads the stored sign-ins and ignores the session name. Ordinary people stay signed in, administrators sign in again |
+
+No step changes the database of this application.
+
 ### Before a release
 
-The order matters. Until step 1 is live, step 2 signs administrators out about four minutes
-after they sign in, because their first renewal is refused.
-
-1. In Onesa Identity, set `"factorSession": true` for this product in `RESOURCE_CLIENTS_JSON`.
-   Identity then keeps an administrator's security code for eight hours in the same Auth0
-   session. Do not set `platformAdmin` on this entry: Identity never keeps the code of a
-   person it admits through that setting, so their session here would end after about four
-   minutes. Without it, a platform administrator is admitted through their Onesa AI role like
-   everyone else.
+1. In Onesa Identity, `factorSession` for this product is the switch of the
+   [order above](#order-of-the-release) and comes last. Never set `platformAdmin` on this
+   entry: Identity never keeps the code of a person it admits through that setting, so their
+   session here would end after about four minutes. Without it, a platform administrator is
+   admitted through their Onesa AI role like everyone else.
 2. At Auth0, allow offline access for the AI API. Until then every sign-in ends with its first
    access token, as before. Check that refresh tokens rotate, and that the tenant setting
    **Refresh Token Revocation Deletes Grant** is off. If it is on, ending one refresh token
@@ -145,7 +221,7 @@ after they sign in, because their first renewal is refused.
    or confirming in the same browser ends the new session about four minutes later.
 3. On staging, sign in as an administrator, wait more than five minutes, and use the page
    again. You must still be signed in, and the Auth0 log must show
-   `onesa refresh: session named, factor kept`. `session absent` or `factor missing` means that
+   `onesa refresh: session sent, factor kept`. `session absent` or `factor missing` means that
    administrators will be signed out at every first renewal. Then confirm the sign-in in the
    same browser, wait more than five minutes again, and check that you are still signed in.
 4. Do the same as an ordinary user. Then remove that person's access and check that the
@@ -153,9 +229,10 @@ after they sign in, because their first renewal is refused.
 
 ### Rollback
 
-The stored data stays compatible, but the previous release cannot accept the provider's
-current tokens. After a rollback nobody can sign in with a Onesa account until the
-application is rolled forward. Prefer a forward fix.
+Going back to commit `26790b3` is safe, see the [table above](#order-of-the-release). The stored
+data stays compatible with older releases too, but they cannot accept the provider's current
+tokens: nobody can sign in with a Onesa account until the application is rolled forward.
+Prefer a forward fix.
 
 ## Account and administration experience
 
@@ -239,7 +316,10 @@ administrator with a security code. That flow requests `prompt=login` and `max_a
 with the older issuer, from people on the operator lists, because an ordinary account has
 no code. The requirement and the start time are kept in the encrypted flow. The callback
 accepts only a password or code entered after that start, and never accepts an administrator
-without a code, even if the role changed in between.
+without a code, even if the role changed in between. With managed Auth0 the ID token of the
+confirmation must also name a password time (`auth_time`) from after the start. A person can take
+`prompt` and `max_age` out of the address in their own browser, and a trusted browser then gets a
+new code time although nobody typed anything; without that password time it does not count.
 
 With managed Auth0 the callback records the confirmation inside the encrypted stored sign-in:
 when the password or code was entered, and which of the two it was. Only this record opens a
@@ -310,9 +390,9 @@ Client secrets and encryption keys are excluded from settings representations.
 `identity_transactions` stores hashed state/browser proof and encrypted PKCE/link
 payloads with expiry. A callback consumes its state before exchanging a code; an
 ambiguous network failure cannot retry that code. `identity_sessions` stores the
-opaque central token, or the managed token pair with its optional refresh token, encrypted
-with Fernet and attaches it to the existing local session. Cookies hold only native
-opaque session/CSRF values and a separate
+opaque central token, or the managed token pair with its optional refresh token and, for an
+administrator, the session name, encrypted with Fernet and attaches it to the existing local
+session. Cookies hold only native opaque session/CSRF values and a separate
 HttpOnly flow binding, with host-only scope. No access token enters browser
 storage, redirects, application responses or logs.
 

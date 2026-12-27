@@ -68,6 +68,10 @@ services:
       ONESA_API_URL: ${ONESA_API_URL:-http://api:8000}
       ONESA_UI_LOCALE: ${ONESA_UI_LOCALE:-en}
       ONESA_GUEST_PROOF_KEY: ${ONESA_GUEST_PROOF_KEY:-}
+      # Milliseconds. By default the server closes a connection after six idle seconds
+      # (five plus Node's margin of one), and a browser check that sends its next
+      # request at that moment fails with ECONNRESET.
+      KEEP_ALIVE_TIMEOUT: "65000"
     build:
       context: ./onesa-ai-platform-frontend
       dockerfile: Dockerfile

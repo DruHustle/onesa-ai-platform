@@ -323,16 +323,25 @@ def code_required(request: Request, identity: Identity, user_id: UUID) -> bool:
 
 
 def confirmation(identity: Identity, payload: dict[str, Any]) -> tuple[int, bool] | None:
-    """Return when this sign-in answered the confirmation it was started for, and if by code."""
+    """Return when this sign-in answered the confirmation it was started for, and if by code.
+
+    A person can change the sign-in address in their own browser, and a trusted browser gets a
+    new code time although nobody typed a code. So the password step must have happened as
+    well: the ID token itself has to name a time that is not before the start.
+    """
     started = payload.get("started")
+    if type(started) is not int:
+        return None
     # An administrator never confirms without a code, whatever the role was at the start.
-    # A confirmation started by the previous release names no requirement: keep it strict.
     code = payload.get("mfa") is not False or administrator_role(identity)
     if not identity.fresh(mfa=code):
         return None
-    proved = identity.code_time if code else identity.auth_time
-    answers = code if type(started) is not int else proved >= started - managed_oidc.CLOCK_SECONDS
-    return (proved, code) if answers else None
+    # The older issuer has no ID token; it reports one time for both.
+    password = identity.auth_time if identity.password_time is None else identity.password_time
+    proved = identity.code_time if code else password
+    if min(proved, password) < started - managed_oidc.CLOCK_SECONDS:
+        return None
+    return proved, code
 
 
 def require_recent(request: Request, *, mfa: bool = False) -> None:

@@ -1,4 +1,17 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+// In one CI run WebKit left the focused box empty after text was entered within
+// milliseconds of the box appearing. About 8,800 further tries did not repeat it and
+// the cause is unknown, so enter the text again but say so in the log.
+async function writeMessage(page: Page, text: string) {
+  const box = page.getByLabel("Message Onesa AI");
+  let tries = 0;
+  await expect(async () => {
+    tries++;
+    await box.fill(text);
+    await expect(box).toHaveValue(text, { timeout: 500 });
+  }).toPass({ timeout: 5000 });
+  if (tries > 1) console.warn(`The message box lost its text; entered ${tries} times.`);
+}
 test("register, stream, reopen, rename, delete, sign in", async ({ page }) => {
   const email = `browser-${Date.now()}@example.com`;
   await page.goto("/");
@@ -16,7 +29,7 @@ test("register, stream, reopen, rename, delete, sign in", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "＋ New conversation" }),
   ).toBeVisible();
-  await page.getByLabel("Message Onesa AI").fill("Hello from browser");
+  await writeMessage(page, "Hello from browser");
   await page.getByLabel("Send message").click();
   // A streamed content_delta is intentionally not a durable assistant reply.
   // The backend commits only after the provider stream completes and emits
@@ -149,7 +162,7 @@ test("mobile keyboard chat", async ({ page }) => {
   await page
     .getByRole("button", { name: "Create account", exact: true })
     .click();
-  await page.getByLabel("Message Onesa AI").fill("Hello mobile");
+  await writeMessage(page, "Hello mobile");
   await page.getByLabel("Message Onesa AI").press("Enter");
   await expect(
     page.getByText("[Mock response — no AI inference] Hello mobile"),

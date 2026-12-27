@@ -112,6 +112,9 @@ class Identity:
     memberships: tuple[dict[str, str], ...]
     # When the security code was entered; None where the issuer reports one time for both.
     mfa_time: int | None = None
+    # When the password was entered, as the ID token says; zero when it does not. None where
+    # the issuer reports one time for both.
+    password_time: int | None = None
     # When and how this session was last confirmed on purpose; zero when it never was. None
     # where the issuer reports the live times of each session itself.
     confirmed_at: int | None = None

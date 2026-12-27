@@ -29,6 +29,12 @@ ADMINISTRATOR_SECONDS = 8 * 3600
 # The provider's clock and ours may differ by this much. It never extends an expiry.
 CLOCK_SECONDS = 5
 REFRESH_TOKEN = re.compile(r"[A-Za-z0-9._~+/=-]{20,4096}")
+# The random name the sign-in rules give an administrator's sign-in with a code, in its ID
+# token. Onesa Identity keeps the code under it. It is not the ID token's `sid`.
+SESSION_CLAIM = "https://onesa.eu/session"
+SESSION_NAME = re.compile(r"[!-~]{8,512}")
+# The longest stored sign-in that still fits its encrypted column.
+PACK_BYTES = 5900
 # Auth0 names its UserInfo endpoint after the tenant, also behind a custom domain.
 TENANT_USERINFO = re.compile(r"https://[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)?\.auth0\.com/userinfo")
 
@@ -213,6 +219,7 @@ def validate(config: IdentityConfig, packed: str, nonce: str | None = None) -> I
             {config.product: roles[0]},
             (),
             mfa_time=factor,
+            password_time=authenticated,
             confirmed_at=confirmed_at,
             confirmed_by_code=by_code,
         )
@@ -244,6 +251,24 @@ def refresh_token(packed: str) -> str | None:
     return value if isinstance(value, str) and REFRESH_TOKEN.fullmatch(value) else None
 
 
+def session_name(packed: str) -> str | None:
+    """Return the session name kept with an administrator's sign-in, if there is one."""
+    value = _stored(packed).get("session")
+    return value if isinstance(value, str) and SESSION_NAME.fullmatch(value) else None
+
+
+def _with_session_name(packed: str, name: Any) -> str:
+    """Keep the session name of an administrator's sign-in; without a usable one change nothing.
+
+    Onesa Identity finds the security code by it. It proves nothing here and never ends a
+    sign-in: if it does not fit, the administrator only has to sign in again sooner.
+    """
+    if not isinstance(name, str) or not SESSION_NAME.fullmatch(name):
+        return packed
+    value = json.dumps({**_stored(packed), "session": name}, separators=(",", ":"))
+    return value if len(value.encode()) <= PACK_BYTES else packed
+
+
 def confirmation(packed: str) -> tuple[int, bool]:
     """When the person confirmed this sign-in, zero if never, and whether with a code."""
     kept = _stored(packed).get("confirmed")
@@ -255,7 +280,9 @@ def confirmation(packed: str) -> tuple[int, bool]:
 def with_confirmation(packed: str, at: int, by_code: bool) -> str:
     """Record a confirmation in the sign-in that proved it; only the callback does this."""
     value = {**_stored(packed), "confirmed": {"at": at, "code": by_code}}
-    return _bounded(json.dumps(value, separators=(",", ":")))
+    value.pop("session", None)  # Added again below, so that it never stands in the way.
+    confirmed = _bounded(json.dumps(value, separators=(",", ":")))
+    return _with_session_name(confirmed, session_name(packed))
 
 
 def seconds_left(packed: str) -> float:
@@ -285,7 +312,7 @@ def _pack(data: dict[str, Any], successor: str | None, confirmed: Any = None) ->
 
 def _bounded(packed: str) -> str:
     # Preserve the existing encrypted-token column bound; fail before writing any session.
-    if len(packed.encode()) > 5900:
+    if len(packed.encode()) > PACK_BYTES:
         raise rejected()
     return packed
 
@@ -311,12 +338,15 @@ def exchange(
         raise rejected()
     try:
         packed = _bounded(_pack(data, granted))
-        validate(config, packed, nonce)
+        identity = validate(config, packed, nonce)
     except IdentityError:
         if granted is not None:
             revoke_refresh(config, granted, client)
         raise
-    return packed
+    # Only a sign-in names the session, so an administrator's renewals carry the name on.
+    if granted is None or identity.product_roles[config.product] not in ADMINISTRATORS:
+        return packed
+    return _with_session_name(packed, _unverified(data["id_token"]).get(SESSION_CLAIM))
 
 
 def _refused(error: IdentityError) -> bool:
@@ -344,22 +374,29 @@ def refresh(
     must hold the family lock and store the result at once: the old token is spent.
 
     A recorded confirmation is carried over as it is. The new tokens cannot renew it.
+
+    Auth0 names no session at a renewal. An administrator's renewal therefore sends the name
+    kept from the sign-in, so that Onesa Identity finds the security code and its real time.
     """
     token = refresh_token(packed)
     if token is None:
         raise rejected()
     stored = _stored(packed)
     before = _unverified(stored.get("access_token"))
+    form = {
+        "grant_type": "refresh_token",
+        "refresh_token": token,
+        # Identity checks this product's grant again for every renewal.
+        "onesa_product": config.product,
+    }
+    name = session_name(packed)
+    if name is not None and before.get(NS + "roles") in [[role] for role in ADMINISTRATORS]:
+        form["onesa_session"] = name
     try:
         data = _request(
             config,
             "oauth/token",
-            data={
-                "grant_type": "refresh_token",
-                "refresh_token": token,
-                # Identity checks this product's grant again for every renewal.
-                "onesa_product": config.product,
-            },
+            data=form,
             client=client,
             patience=patience,
         )
@@ -380,7 +417,9 @@ def refresh(
     except IdentityError:
         revoke_refresh(config, str(successor), client)
         raise
-    return renewed
+    if identity.product_roles[config.product] not in ADMINISTRATORS:
+        return renewed
+    return _with_session_name(renewed, name)
 
 
 def revoke_refresh(
