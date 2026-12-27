@@ -336,6 +336,34 @@ def test_callback_binding_expiry_and_replay_fail_before_exchange(api, monkeypatc
     assert current["exchanges"] == 1
 
 
+@pytest.mark.parametrize(
+    ("error", "description", "shown"),
+    [
+        ("access_denied", "Onesa email verification is required.", "email_unconfirmed"),
+        ("access_denied", "Onesa email verification request accepted.", "email_unconfirmed"),
+        ("access_denied", "Onesa access is unavailable for this application.", "not_open"),
+        ("access_denied", "User did not authorize the request", "cancelled"),
+        ("access_denied", "", "cancelled"),
+        ("server_error", "Onesa access is unavailable for this application.", "cancelled"),
+        ("access_denied", "https://attacker.example/ Onesa access is unavailable ", "cancelled"),
+    ],
+)
+def test_a_refused_sign_in_names_the_step_that_is_missing(
+    api, monkeypatch, error, description, shown
+):
+    current = enable(api, monkeypatch)
+    response = api.get(
+        "/api/v1/auth/onesa/callback",
+        params={"state": start(api), "error": error, "error_description": description},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/?identity=" + shown
+    assert current["exchanges"] == 0
+    assert "onesa_identity_flow" not in api.cookies
+    assert api.get("/api/v1/auth/me").status_code == 401
+
+
 def test_concurrent_callback_has_one_code_exchange(api, monkeypatch):
     current = enable(api, monkeypatch)
     state = start(api)
