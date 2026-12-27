@@ -91,6 +91,152 @@ test("product administrator sees personal account settings and explicit step-up"
   await expect(page.getByRole("heading", { name: "Delete AI workspace data" })).toBeVisible();
 });
 
+for (const administrator of [false, true]) {
+  test(`${administrator ? "an administrator" : "an ordinary user"} reads what confirming a sign-in needs`, async ({ page }) => {
+    await page.route("**/api/v1/auth/me", route => json(route, { ...user, administrator }));
+    await page.route("**/api/v1/auth/sessions", route => json(route, { items: [], total: 0, limit: 100 }));
+    await page.goto("/settings");
+    const card = page.locator(".feature-card").filter({ has: page.getByRole("heading", { name: "Your account" }) });
+    await expect(card).toContainText("Confirm your sign-in before you export or delete data or sign out other sessions. This counts for five minutes");
+    await expect(card.getByText("also need a new security code")).toHaveCount(administrator ? 1 : 0);
+  });
+}
+
+const unconfirmed = (route: Route) => json(route, { error: { code: "identity_reauthentication_required", message: "Confirm your Onesa sign-in to continue" } }, 403);
+
+async function offersConfirmation(page: Page, action: string) {
+  const main = page.getByRole("main"), confirm = main.getByRole("link", { name: "Confirm sign-in in a new window" });
+  await expect(main.getByRole("button", { name: action, exact: true })).toBeEnabled();
+  await expect(confirm).toHaveCount(0);
+  await main.getByRole("button", { name: action, exact: true }).click();
+  await expect(main.getByRole("alert")).toHaveText("Confirm your Onesa sign-in to continue");
+  await expect(confirm).toHaveAttribute("href", "/auth/continue?next=/auth/complete&reauthenticate=true");
+  await expect(confirm).toHaveAttribute("target", "_blank");
+  await expect(confirm, "it looks like a link").toHaveCSS("text-decoration-line", "underline");
+}
+
+async function stubSecurity(page: Page, access: () => object) {
+  await page.route("**/api/v1/auth/me", route => json(route, user));
+  await page.route("**/api/v1/cybersecurity/readiness", route => json(route, { enabled: true, native_capture_configured: false, ai_enabled: false, demo_enabled: false, scope: "owner", ...access() }));
+  await page.route("**/api/v1/cybersecurity/workspace?*", route => json(route, {
+    assets: [], sources: [], events: [], findings: [], investigations: [], source_health: [], policies: [], baselines: [], mappings: [],
+    coverage: { assets: 0, assessed: 0, stale: 0, unknown: 0, definition: "Synthetic", window: "Synthetic" },
+    control_coverage: { assessed: 0, unknown: 0, stale: 0, denominator: 0, definition: "Synthetic", mode: "live", evaluated_at: "2026-12-27T00:00:00Z", by_asset: [] },
+    counts: { findings: 0, affected_assets: 0, open_investigations: 0 }, bounded: { events: 0, findings: 0, investigations: 0 },
+  }));
+}
+
+test("the security page says when evidence is hidden and shows it after a confirmation", async ({ page }) => {
+  let confirmed = false;
+  await stubSecurity(page, () => ({ operator: confirmed, operator_confirmation_required: !confirmed }));
+  await page.goto("/industrial/cybersecurity");
+  const main = page.getByRole("main"), hidden = main.getByText("Restricted security evidence is hidden.");
+  await expect(hidden).toBeVisible();
+  await expect(main.getByRole("link", { name: "Confirm sign-in in a new window" })).toBeVisible();
+  await expect(main.getByText("Owned workspace", { exact: true })).toBeVisible();
+  confirmed = true;
+  await main.getByRole("button", { name: "Refresh evidence", exact: true }).click();
+  await expect(main.getByText("Configured operator access", { exact: true })).toBeVisible();
+  await expect(hidden).toHaveCount(0);
+});
+
+test("the security page offers the confirmation its export asks for", async ({ page }) => {
+  await stubSecurity(page, () => ({ operator: false }));
+  await page.route("**/api/v1/cybersecurity/export?*", unconfirmed);
+  await page.goto("/industrial/cybersecurity?view=Sources");
+  await offersConfirmation(page, "Export JSON page");
+});
+
+test("the equipment page offers the confirmation its credentials ask for", async ({ page }) => {
+  const asset = {
+    id: "synthetic-asset", name: "Synthetic pump", serial: "SYN-1", template_id: "synthetic", active_model_id: null, revision: 1,
+    definition: { components: [{ id: "synthetic-part", template_component_id: "part", name: "Synthetic part", parent_id: null, external_id: "part-1" }], relationships: [], stage: "configured" },
+  };
+  await page.route("**/api/v1/auth/me", route => json(route, user));
+  await page.route("**/api/v1/twins/catalog", route => json(route, { templates: [], assets: [asset] }));
+  await page.route("**/api/v1/twins/readiness", route => json(route, { ready: true, storage: "synthetic", model_backend: "synthetic", simulation_enabled: false }));
+  await page.route("**/api/v1/twins/assets/synthetic-asset?*", route => json(route, {
+    asset, models: [], state: [], documents: [], files: [], notes: [], mode: "live", sources: [{ id: "synthetic-source", name: "Synthetic source", revoked: false }],
+  }));
+  await page.route("**/api/v1/twins/sources/synthetic-source", unconfirmed);
+  await page.goto("/industrial/twins");
+  await page.getByText("Connect read-only measurements", { exact: true }).click();
+  await offersConfirmation(page, "Revoke source");
+});
+
+const trouble = {
+  "identity_unavailable": (route: Route) => json(route, { error: { code: "identity_unavailable", message: "Onesa sign-in is temporarily unavailable" } }, 503),
+  "too many requests": (route: Route) => json(route, { error: { code: "rate_limited", message: "Too many requests" } }, 429),
+  "no connection": (route: Route) => route.abort("connectionfailed"),
+};
+const ended = (route: Route) => json(route, { error: { code: "unauthorized", message: "Sign in to continue" } }, 401);
+
+for (const [cause, fail] of Object.entries(trouble)) for (const path of ["/", "/settings"]) {
+  test(`${path}: ${cause} offers the check again and never a sign-in`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "onesa_session", value: "synthetic", url: baseURL || "http://localhost:3100" }]);
+    await stubChatWorkspace(page);
+    await page.route("**/api/v1/auth/sessions", route => json(route, { items: [], total: 0, limit: 100 }));
+    let answer: (route: Route) => Promise<void> = fail, checks = 0;
+    await page.route("**/api/v1/auth/me", route => { checks += 1; return answer(route); });
+    await page.goto(path);
+    const main = page.locator("main"), retry = main.getByRole("button", { name: "Try again", exact: true });
+    await expect(main.getByRole("alert")).toHaveText("Onesa AI cannot be reached right now. Please try again in a moment.");
+    await expect(main.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
+    // A second failure keeps the same place on the page.
+    const before = checks;
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => checks).toBe(before + 1);
+    await expect(main.getByRole("alert")).toBeVisible();
+    await expect(retry).toBeFocused();
+    answer = route => json(route, user);
+    await retry.click();
+    if (path === "/") await expect(page.getByLabel("Message Onesa AI")).toBeEnabled();
+    else {
+      await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Account settings", exact: true })).toBeFocused();
+    }
+    await expect(retry).toHaveCount(0);
+  });
+}
+
+for (const path of ["/", "/settings"]) {
+  test(`${path}: a session that has really ended asks for a sign-in after the retry`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "onesa_ui_locale", value: "de", url: baseURL || "http://localhost:3100" }]);
+    let answer = trouble.identity_unavailable;
+    await page.route("**/api/v1/auth/me", route => answer(route));
+    await page.goto(path);
+    const main = page.locator("main");
+    await expect(main.getByRole("alert")).toHaveText("Onesa AI ist gerade nicht erreichbar. Bitte versuchen Sie es gleich erneut.");
+    await expect(main.getByRole("button", { name: "Anmelden", exact: true })).toHaveCount(0);
+    answer = ended;
+    await main.getByRole("button", { name: "Erneut versuchen", exact: true }).click();
+    await expect(main.getByRole("button", { name: "Anmelden", exact: true })).toBeEnabled();
+    await expect(main.getByRole("alert")).toHaveCount(0);
+  });
+
+  test(`${path}: access that was removed is named beside the sign-in`, async ({ page }) => {
+    await page.route("**/api/v1/auth/me", route => json(route, { error: { code: "application_access_required", message: "Onesa product access required" } }, 403));
+    await page.goto(path);
+    const main = page.locator("main");
+    await expect(main.getByRole("alert")).toHaveText("Onesa product access required");
+    await expect(main.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+    await expect(main.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
+  });
+}
+
+test("a temporary problem inside an open workspace keeps the work on screen", async ({ page }) => {
+  await stubChatWorkspace(page);
+  await page.route("**/api/v1/knowledge/search", trouble.identity_unavailable);
+  await page.goto("/knowledge");
+  const query = page.getByLabel("Search your documents", { exact: true });
+  await query.fill("quarterly plan");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "temporarily unavailable" })).toBeVisible();
+  await expect(query).toHaveValue("quarterly plan");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
+});
+
 test("reauthentication preserves an existing chat draft in its original window", async ({ page, context }) => {
   let active = true;
   await context.route("**/api/v1/auth/me", route => active ? json(route, user) : json(route, { error: { code: "unauthorized", message: "Sign in" } }, 401));

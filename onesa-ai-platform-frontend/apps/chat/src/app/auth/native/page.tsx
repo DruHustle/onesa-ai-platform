@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { ApiError, call } from "../../../lib/api";
-import OnesaSignIn, { IdentityEntryStatus, useOnesaIdentity } from "../../../components/onesa-sign-in";
+import { ApiError, call, serviceUnavailable } from "../../../lib/api";
+import OnesaSignIn, { IdentityEntryStatus, ServiceUnreachable, useOnesaIdentity } from "../../../components/onesa-sign-in";
 import { AuthShell } from "../../../components/opening";
 import { useText } from "../../../lib/i18n";
 
@@ -29,25 +29,35 @@ export default function NativeConsent() {
   const [details, setDetails] = useState<z.infer<typeof requestSchema> | null>(null), [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(true), [error, setError] = useState(""), [returnURL, setReturnURL] = useState("");
   const [attempted, setAttempted] = useState(false);
-  const submitting = useRef(false);
+  const [unreachable, setUnreachable] = useState(false), [checks, setChecks] = useState(0);
+  const submitting = useRef(false), heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const query = new URLSearchParams(window.location.search), id = query.get("request") || "";
     if (query.getAll("request").length !== 1 || !z.string().uuid().safeParse(id).success) {
       Promise.resolve().then(() => { setError(document.documentElement.lang === "de" ? "Öffnen Sie die Anmeldung aus der installierten Onesa AI App." : "Open sign-in from the installed Onesa AI app."); setBusy(false); }); return;
     }
     const controller = new AbortController();
+    const over = document.documentElement.lang === "de" ? "Diese Anmeldeanfrage ist nicht verfügbar oder abgelaufen. Kehren Sie zur App zurück und beginnen Sie erneut." : "This sign-in request is unavailable or expired. Return to the app and start again.";
     void call(`/auth/native/requests/${id}`, "GET", undefined, AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]))
       .then(response => response.json()).then(value => {
-        const next = requestSchema.parse(value);
-        if (next.request_id !== id || Date.parse(next.expires_at) <= Date.now()) throw new Error("Expired request");
-        if (!controller.signal.aborted) { setRequestId(id); setDetails(next); }
+        if (controller.signal.aborted) return;
+        const next = requestSchema.safeParse(value);
+        setUnreachable(false);
+        if (!next.success || next.data.request_id !== id || Date.parse(next.data.expires_at) <= Date.now()) { setError(over); return; }
+        setRequestId(id); setDetails(next.data);
+        // The retry button is gone now; move on to the request that opened.
+        if (checks) heading.current?.focus();
       }).catch(reason => {
         if (controller.signal.aborted) return;
+        // Nothing is known about the request yet, so the same one is checked again.
+        const temporary = serviceUnavailable(reason);
+        setUnreachable(temporary);
+        if (temporary) return;
         if (reason instanceof ApiError && reason.status === 401) { setRequestId(id); setSignedOut(true); }
-        else setError(document.documentElement.lang === "de" ? "Diese Anmeldeanfrage ist nicht verfügbar oder abgelaufen. Kehren Sie zur App zurück und beginnen Sie erneut." : "This sign-in request is unavailable or expired. Return to the app and start again.");
+        else setError(over);
       }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, []);
+  }, [checks]);
 
   async function approve() {
     if (submitting.current || !details || details.status !== "pending" || Date.parse(details.expires_at) <= Date.now()) return;
@@ -66,8 +76,9 @@ export default function NativeConsent() {
   }
 
   return <AuthShell>
-    <h1>{t("Connect Onesa AI", "Onesa AI verbinden")}</h1>
-    {busy && <p role="status">{t("Checking your sign-in request…", "Ihre Anmeldeanfrage wird geprüft…")}</p>}
+    <h1 ref={heading} tabIndex={-1}>{t("Connect Onesa AI", "Onesa AI verbinden")}</h1>
+    {unreachable ? <ServiceUnreachable checking={busy} onRetry={() => { setBusy(true); setChecks(previous => previous + 1); }} />
+      : busy && <p role="status">{t("Checking your sign-in request…", "Ihre Anmeldeanfrage wird geprüft…")}</p>}
     {error && <p role="alert">{error}</p>}
     {signedOut && requestId && (method?.enabled && !method.unavailable ? <OnesaSignIn method={method} next={`/auth/native?request=${requestId}`} /> : <IdentityEntryStatus method={method} />)}
     {details && !returnURL && <>

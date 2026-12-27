@@ -2,7 +2,7 @@
 
 import hashlib
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated
 from urllib.parse import urlencode
 
@@ -81,6 +81,11 @@ def throttle(request: Request, db: Session, identity: str) -> None:
         fail(429, "rate_limited", "Too many authentication attempts; retry later")
 
 
+def untouched(db: Session) -> bool:
+    """Whether the caller has no transaction or unsaved work a renewal would have to keep."""
+    return not (db.in_transaction() or db.new or db.dirty or db.deleted)
+
+
 cookie_scheme = APIKeyCookie(name="onesa_session", auto_error=False)
 
 
@@ -95,6 +100,7 @@ def authenticated(
         from app.native_auth import authenticate_native
 
         return authenticate_native(request, db)
+    reads_only = untouched(db)
     token = token or ""
     row = db.scalar(
         select(AuthSession).where(
@@ -108,7 +114,7 @@ def authenticated(
         fail(401, "unauthorized", "Sign in to continue")
     if request.app.state.settings.native_client_enabled and db.get(NativeSession, row.id):
         fail(401, "unauthorized", "Sign in to continue")
-    validate_authority(request, db, user, row)
+    validate_authority(request, db, user, row, reads_only=reads_only)
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         origin(request)
         csrf = request.headers.get("X-CSRF-Token", "")
@@ -117,12 +123,14 @@ def authenticated(
     return user, row
 
 
-def validate_authority(request: Request, db: Session, user: User, row: AuthSession) -> None:
+def validate_authority(
+    request: Request, db: Session, user: User, row: AuthSession, *, reads_only: bool = False
+) -> None:
     """Both transports retain the same live central and local eligibility checks."""
     if request.app.state.settings.identity_enabled:
         from app.shared_identity import authenticate_shared
 
-        authenticate_shared(request, db, user, row)
+        authenticate_shared(request, db, user, row, reads_only=reads_only)
     elif not request.app.state.settings.local_credentials_allowed:
         fail(503, "identity_unavailable", "Onesa sign-in is temporarily unavailable")
     elif (
@@ -162,17 +170,23 @@ def issue(
     user: User,
     *,
     shared: tuple[Identity, str] | None = None,
+    fixed_end: datetime | None = None,
 ) -> str:
+    """Open a session in this browser. A rotation passes the end its sign-in already has."""
     eligible(request, db, user)
     config = request.app.state.settings
     old_token = request.cookies.get("onesa_session")
+    replaced = None
+    unused: set[str] = set()
     if old_token:
         previous = update(AuthSession).where(AuthSession.token_hash == digest(old_token))
         if shared is None:
             previous = previous.where(AuthSession.user_id == user.id)
         # A shared-account switch replaces this browser's prior authority even
         # when the new immutable account owns a different native user record.
-        db.execute(previous.values(revoked_at=now()))
+        replaced = db.execute(
+            previous.values(revoked_at=now()).returning(AuthSession.id, AuthSession.user_id)
+        ).one_or_none()
     token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     row = AuthSession(
         user_id=user.id,
@@ -182,10 +196,15 @@ def issue(
     )
     db.add(row)
     if shared is not None:
-        from app.shared_identity import attach
+        from app.shared_identity import attach, end_sign_ins, forget_ended, release_sessions
 
-        attach(request, db, row, shared[0], shared[1])
-    db.commit()
+        attach(request, db, row, shared[0], shared[1], fixed_end)
+        # The new session holds this person's sign-in now. What only the replaced session or
+        # an ended one held is ended below; a sign-in that another device shares goes on.
+        unused = forget_ended(db, request, user.id)
+        db.commit()
+    else:
+        db.commit()
     cookie_seconds = (
         config.session_hours * 3600
         if shared is None
@@ -209,6 +228,10 @@ def issue(
         max_age=cookie_seconds,
         path="/",
     )
+    if shared is not None:
+        if replaced is not None and replaced.user_id != user.id:
+            release_sessions(request, db, replaced.user_id, [replaced.id])
+        end_sign_ins(request, unused)
     return csrf
 
 
@@ -303,14 +326,15 @@ def refresh(request: Request, response: Response, db: DB, auth: Auth) -> SafeUse
     old.revoked_at = now()
     shared = None
     if request.app.state.settings.identity_enabled:
-        from app.shared_identity import current_identity, decrypt
+        from app.shared_identity import current_identity, decrypt, hold_family
 
-        record = db.get(IdentitySession, old.id)
+        hold_family(db, auth[0].id)
+        record = db.get(IdentitySession, old.id, populate_existing=True)
         identity = current_identity(request, auth[0].id)
         if record is None or identity is None:
             fail(401, "shared_sign_in_required", "Continue with your Onesa account")
         shared = (identity, decrypt(request, record.encrypted_token))
-    issue(request, response, db, auth[0], shared=shared)
+    issue(request, response, db, auth[0], shared=shared, fixed_end=old.expires_at)
     return safe_user(request, auth[0])
 
 
@@ -346,7 +370,7 @@ def logout(
         session.revoked_at = now()
         db.commit()
         if settings.identity_enabled:
-            from app.shared_identity import sign_out
+            from app.shared_identity import release_sessions, sign_out
 
             binding = (
                 db.get(IdentitySession, session.id)
@@ -361,6 +385,7 @@ def logout(
                     }
                 )
                 browser_logout_url = settings.identity_issuer + "oidc/logout?" + query
+                release_sessions(request, db, session.user_id, [session.id])
             else:
                 central_signed_out = sign_out(request, db, session)
     if browser_logout_url:
@@ -427,6 +452,17 @@ def prove_password(
     return user
 
 
+def require_confirmation(request: Request) -> None:
+    """Before records leave or security settings change, a Onesa sign-in is confirmed again.
+
+    Accounts with an AI password keep the rules these actions had before.
+    """
+    if request.app.state.settings.identity_enabled:
+        from app.shared_identity import require_recent
+
+        require_recent(request)
+
+
 @router.patch("/profile", response_model=SafeUser)
 def profile(body: ProfileUpdate, request: Request, db: DB, auth: Auth) -> User:
     local_credentials(request)
@@ -468,7 +504,7 @@ def sessions(db: DB, auth: Auth) -> SessionList:
 @router.post("/sessions/revoke-others", status_code=204)
 def revoke_others(body: PasswordProof, request: Request, db: DB, auth: Auth) -> None:
     user = prove_password(request, db, auth, body)
-    db.execute(
+    ended = db.scalars(
         update(AuthSession)
         .where(
             AuthSession.user_id == user.id,
@@ -476,8 +512,13 @@ def revoke_others(body: PasswordProof, request: Request, db: DB, auth: Auth) -> 
             AuthSession.revoked_at.is_(None),
         )
         .values(revoked_at=now())
-    )
+        .returning(AuthSession.id)
+    ).all()
     db.commit()
+    if request.app.state.settings.identity_enabled:
+        from app.shared_identity import release_sessions
+
+        release_sessions(request, db, user.id, ended)
 
 
 @router.post("/password", response_model=SafeUser)

@@ -8,7 +8,7 @@ import IndustrialNav from "../components/industrial-nav";
 import DocumentationHelp from "../components/documentation-help";
 import {documentationUrls} from "../lib/documentation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import OnesaSignIn, { GuestChatLink, IdentityEntryStatus, useOnesaIdentity, useReturningVisitor } from "../components/onesa-sign-in";
+import OnesaSignIn, { GuestChatLink, IdentityEntryStatus, ServiceUnreachable, useOnesaIdentity, useReturningVisitor } from "../components/onesa-sign-in";
 import { parseBrowserLogout } from "../lib/identity-method";
 import { describeAllowance, describeChatFailure, draftRestoredNote } from "../lib/chat-failure";
 
@@ -22,7 +22,7 @@ type Message = {
   content: { text: string; sources?: { document_id: string; title: string }[] };
 };
 import { chatEvents } from "../../../../packages/api-client/sse";
-import { call, csrf, api, ApiError, type Allowance } from "../lib/api";
+import { call, csrf, api, ApiError, serviceUnavailable, type Allowance } from "../lib/api";
 import Link from "next/link";
 import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
@@ -118,12 +118,16 @@ export default function Chat() {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
     api("GET /auth/me", {signal})
       .then((u) => {
-        if (active) acceptUser(u);
+        if (!active) return;
+        setUnavailable(false);
+        acceptUser(u);
       })
       .catch((failure: unknown) => {
         if (!active) return;
-        if (failure instanceof ApiError && failure.status === 403 && failure.code === "invitation_required") setError(failure.message);
-        else if (!(failure instanceof ApiError && failure.status === 401)) setUnavailable(true);
+        const temporary = serviceUnavailable(failure);
+        setUnavailable(temporary);
+        // Anything but an ended session, such as access that was removed, is named.
+        if (!temporary && failure instanceof ApiError && failure.status !== 401) setError(failure.message);
       })
       .finally(() => {
         if (active) setChecking(false);
@@ -441,14 +445,15 @@ export default function Chat() {
       <IdentityEntryStatus method={identityMethod}/><LanguageSelect/>
     </AuthShell>;
   // Someone with a session waits for their workspace, not in front of the sign-in artwork.
-  if (!user && identityMethod?.enabled && checking && returning)
+  if (!user && identityMethod?.enabled && checking && returning && !unavailable)
     return <main className="loading"><span className="brand"><OnesaLockup/></span><p role="status">{copy.opening}</p></main>;
   if (!user && identityMethod?.enabled)
     return <AuthShell title={locale === "de" ? "Gemeinsam weiterdenken." : "Think it through, together."}
       lead={locale === "de" ? "Chat, Dokumente und Aufgaben an einem geschützten Ort." : "Chat, documents and tasks in one private place."}>
       <h2>{locale === "de" ? "Arbeitsbereich öffnen" : "Open your workspace"}</h2>
       {error && <p className="error" role="alert">{error}</p>}
-      <OnesaSignIn method={identityMethod} preserveDraft={hasWorkspace} onAuthenticated={acceptUser}/>
+      {unavailable ? <ServiceUnreachable checking={checking} onRetry={() => { setChecking(true); setSessionAttempt(previous => previous + 1); }}/>
+        : <OnesaSignIn method={identityMethod} preserveDraft={hasWorkspace} onAuthenticated={acceptUser}/>}
       {!hasWorkspace && <GuestChatLink/>}
       <LanguageSelect/>
     </AuthShell>;

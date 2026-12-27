@@ -13,6 +13,8 @@ from pydantic import ValidationError
 from sqlalchemy import event, func, select, text
 from sqlalchemy.orm import Session
 
+from app import industrial
+from app.auth import authenticated
 from app.industrial import Explanation, validate_explanation
 from app.industrial_evidence import Evidence, Signal, Window, calculate, coverage, fixture
 from app.models import AccessGrant, AuthSession, IndustrialInvestigation, ModelLease, User
@@ -479,6 +481,28 @@ def test_provider_failures_preserve_facts_and_never_complete(api, mode):
     assert attempt["real_model_response"] is False and attempt["latency_ms"] >= 0
     assert attempt["cost"] is None and attempt["cost_status"] == "not_observed"
     assert provider.closed
+
+
+def test_generation_checks_the_session_outside_the_event_loop(api, monkeypatch):
+    # The check may wait for a sign-in renewal; on the event loop that would stop everyone.
+    enable(api)
+    api.app.state.model_client = Provider("quota")
+    api.app.state.settings.model_backend = "vllm"
+    row = new(api)
+    checks = []
+
+    def check(*arguments):
+        with pytest.raises(RuntimeError, match="no running event loop"):
+            asyncio.get_running_loop()
+        checks.append(True)
+        return authenticated(*arguments)
+
+    monkeypatch.setattr(industrial, "authenticated", check)
+    response = api.post(
+        f"/api/v1/industrial/investigations/{row['id']}/generate", json={"expected_revision": 1}
+    )
+    assert response.status_code == 200, response.text
+    assert checks == [True]
 
 
 def test_fresh_detail_reads_do_not_wait_for_a_concurrent_writer(api, pg):

@@ -31,9 +31,18 @@ MAX_RESPONSE_BYTES = 65536
 class IdentityError(Exception):
     """Safe fixed error; never include tokens, credentials or upstream response text."""
 
-    def __init__(self, code: str, message: str, status: int = 401) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status: int = 401,
+        *,
+        answer: tuple[int, str] = (0, ""),
+    ) -> None:
         super().__init__(message)
         self.code, self.message, self.status = code, message, status
+        # The provider's HTTP status and its OAuth error name, for our own decisions only.
+        self.answer = answer
 
 
 @dataclass(frozen=True)
@@ -101,18 +110,41 @@ class Identity:
     applications: tuple[str, ...]
     product_roles: dict[str, str]
     memberships: tuple[dict[str, str], ...]
+    # When the security code was entered; None where the issuer reports one time for both.
+    mfa_time: int | None = None
+    # When and how this session was last confirmed on purpose; zero when it never was. None
+    # where the issuer reports the live times of each session itself.
+    confirmed_at: int | None = None
+    confirmed_by_code: bool = False
+
+    @property
+    def code_time(self) -> int:
+        return self.auth_time if self.mfa_time is None else self.mfa_time
 
     @property
     def global_admin(self) -> bool:
         return "global_admin" in self.roles and bool({"otp", "mfa"}.intersection(self.amr))
 
     def fresh(self, *, mfa: bool = False, max_age: int = 300) -> bool:
-        instant = int(time.time())
-        return (
-            0 <= instant - self.auth_time <= max_age
-            and self.expires_at > instant
-            and (not mfa or bool({"otp", "mfa"}.intersection(self.amr)))
+        """Whether the issuer reports a password, or a security code, from the last minutes."""
+        proved = self.code_time if mfa else self.auth_time
+        return self._recent(proved, max_age) and (
+            not mfa or bool({"otp", "mfa"}.intersection(self.amr))
         )
+
+    def confirmed(self, *, mfa: bool = False, max_age: int = 300) -> bool:
+        """Whether the person confirmed this session in the last minutes.
+
+        A new time from the issuer proves less than that. Identity reports one for a trusted
+        browser where nobody typed a code, and a renewal passes it on.
+        """
+        if self.confirmed_at is None:
+            return self.fresh(mfa=mfa, max_age=max_age)
+        return self._recent(self.confirmed_at, max_age) and (self.confirmed_by_code or not mfa)
+
+    def _recent(self, proved: int, max_age: int) -> bool:
+        instant = int(time.time())
+        return 0 <= instant - proved <= max_age and self.expires_at > instant
 
 
 def new_transaction() -> tuple[str, str, str]:
@@ -134,8 +166,10 @@ def authorization_url(
     verifier: str | None,
     *,
     reauthenticate: bool = False,
+    mfa: bool = True,
     code_challenge: str | None = None,
 ) -> str:
+    """Build the sign-in address. Confirming again asks for a security code unless mfa is off."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{40,128}", state) or not re.fullmatch(
         r"[A-Za-z0-9_-]{40,128}", nonce
     ):
@@ -159,12 +193,43 @@ def authorization_url(
         "code_challenge_method": "S256",
     }
     if reauthenticate:
-        params.update(prompt="login", max_age="0", acr_values="urn:onesa:mfa")
+        params.update(prompt="login", max_age="0")
+        if mfa:
+            params["acr_values"] = "urn:onesa:mfa"
     if config.audience:
         from app.managed_oidc import authorize
 
-        return authorize(config, params, reauthenticate)
+        return authorize(config, params, reauthenticate and mfa)
     return config.issuer + "/auth?" + urlencode(params)
+
+
+def http_client(patience: float = 5.0) -> httpx.Client:
+    return httpx.Client(timeout=httpx.Timeout(patience), follow_redirects=False, trust_env=False)
+
+
+def client_credentials(config: IdentityConfig) -> httpx.BasicAuth:
+    return httpx.BasicAuth(
+        quote_plus(config.client_id, safe=""), quote_plus(config.client_secret, safe="")
+    )
+
+
+def _read(response: httpx.Response, deadline: float) -> bytes:
+    """Read a small answer; neither its size nor a slow trickle may hold the request."""
+    body = bytearray()
+    for block in response.iter_bytes():
+        body.extend(block)
+        if len(body) > MAX_RESPONSE_BYTES or time.monotonic() > deadline:
+            raise ValueError("Invalid response")
+    return bytes(body)
+
+
+def _refusal(response: httpx.Response, deadline: float) -> str:
+    """Return the provider's OAuth error name, or nothing; its free text is never kept."""
+    try:
+        name = json.loads(_read(response, deadline))["error"]
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, RecursionError):
+        return ""
+    return name if isinstance(name, str) and re.fullmatch(r"[a-z_]{1,40}", name) else ""
 
 
 def _request(
@@ -174,38 +239,33 @@ def _request(
     data: dict[str, str] | None = None,
     body: dict[str, Any] | None = None,
     client: httpx.Client | None = None,
+    patience: float = 5.0,
 ) -> dict[str, Any]:
     own_client = client is None
-    connection = client or httpx.Client(
-        timeout=httpx.Timeout(5.0), follow_redirects=False, trust_env=False
-    )
+    connection = client or http_client(patience)
+    deadline = time.monotonic() + 2 * patience
     try:
         with connection.stream(
             "POST",
             config.issuer + endpoint,
-            auth=httpx.BasicAuth(
-                quote_plus(config.client_id, safe=""), quote_plus(config.client_secret, safe="")
-            ),
+            auth=client_credentials(config),
             data=data,
             json=body,
             headers={"Accept": "application/json"},
             follow_redirects=False,
-            timeout=5.0,
+            timeout=httpx.Timeout(patience, connect=min(patience, 3.0)),
         ) as response:
             if response.status_code in {400, 401, 403}:
-                raise IdentityError("identity_rejected", "Your Onesa session is no longer valid")
+                raise IdentityError(
+                    "identity_rejected",
+                    "Your Onesa session is no longer valid",
+                    answer=(response.status_code, _refusal(response, deadline)),
+                )
             if response.status_code != 200:
                 raise IdentityError(
                     "identity_unavailable", "Onesa sign-in is temporarily unavailable", 503
                 )
-            result = bytearray()
-            for block in response.iter_bytes():
-                result.extend(block)
-                if len(result) > MAX_RESPONSE_BYTES:
-                    raise IdentityError(
-                        "identity_unavailable", "Onesa sign-in response is invalid", 503
-                    )
-            value = json.loads(result)
+            value = json.loads(_read(response, deadline))
             if not isinstance(value, dict):
                 raise ValueError("Invalid response")
             return value

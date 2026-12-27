@@ -3,7 +3,10 @@
 import json
 import re
 import secrets
+import time
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
@@ -12,12 +15,14 @@ from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import Field
-from sqlalchemy import delete, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import delete, or_, select, true, update
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app import managed_oidc
 from app.auth import DB, authenticated, digest, hasher, origin, throttle
 from app.errors import fail
+from app.identity_renewal import Renewals, forget, lock_family, opened
 from app.models import (
     AuthSession,
     IdentityAudit,
@@ -131,12 +136,74 @@ def live_identity(request: Request, token: str) -> Identity:
     return identity
 
 
-def authenticate_shared(
-    request: Request, db: Session, user: User, session: AuthSession
-) -> Identity:
-    session_id = session.id
+def renewals(request: Request) -> Renewals:
+    result: Renewals = request.app.state.identity_renewals
+    return result
+
+
+def release_sessions(
+    request: Request, db: Session, user_id: UUID, session_ids: Sequence[UUID]
+) -> None:
+    """Drop the stored sign-in of sessions that have ended. Commit their end first."""
+    renewals(request).release(db, configuration(request), cipher(request), user_id, session_ids)
+
+
+def end_sign_ins(request: Request, tokens: set[str]) -> None:
+    """End refresh tokens that no session here holds. Best effort and bounded.
+
+    The provider may be slow: commit or roll back first, so no lock or connection waits for it.
+    """
+    if tokens:
+        renewals(request).revoke(configuration(request), tokens)
+
+
+def drop_account_sign_ins(db: Session, request: Request, user_id: UUID) -> set[str]:
+    """Remove every stored sign-in of an account about to be deleted, in its transaction.
+
+    A renewal that is still running then finds no session and ends its own new token.
+    """
+    return forget(db, cipher(request), user_id, true())
+
+
+def forget_ended(db: Session, request: Request, user_id: UUID) -> set[str]:
+    """Keep no token of a session that has ended or was replaced; part of a new sign-in.
+
+    Returns the tokens to end after the commit. One that another device still uses is left out.
+    """
+    ended = or_(AuthSession.revoked_at.is_not(None), AuthSession.expires_at <= now())
+    return forget(db, cipher(request), user_id, ended)
+
+
+def abandoned_tokens(request: Request, payloads: Sequence[str]) -> set[str]:
+    """Return the refresh tokens of sign-ins that never got past connecting an old account."""
+    found = set()
+    for encrypted in payloads:
+        payload = json.loads(opened(cipher(request), encrypted) or "{}")
+        if payload.get("pending_link") is True:
+            found.add(managed_oidc.refresh_token(payload["token"]))
+    return {token for token in found if token is not None}
+
+
+def hold_family(db: Session, user_id: UUID) -> None:
+    """Wait for a running renewal before copying its token. User and session rows come first."""
     try:
-        return _authenticate_shared(request, db, user, session)
+        lock_family(db, user_id)
+    except SQLAlchemyError:
+        db.rollback()
+        fail(503, "identity_unavailable", "Onesa sign-in is temporarily unavailable")
+
+
+def authenticate_shared(
+    request: Request, db: Session, user: User, session: AuthSession, *, reads_only: bool = False
+) -> Identity:
+    """Check the central sign-in, renewing it first when needed.
+
+    reads_only says the caller holds no lock and no unsaved work, so its connection can go
+    back to the pool while a renewal runs.
+    """
+    user_id, session_id = user.id, session.id
+    try:
+        return _authenticate_shared(request, db, user_id, session_id, reads_only)
     except HTTPException as error:
         if error.status_code in {401, 403}:
             # Explicitly rejected authority must never revive when access is
@@ -148,8 +215,8 @@ def authenticate_shared(
                 .where(AuthSession.id == session_id, AuthSession.revoked_at.is_(None))
                 .values(revoked_at=now())
             )
-            db.execute(delete(IdentitySession).where(IdentitySession.session_id == session_id))
             db.commit()
+            release_sessions(request, db, user_id, [session_id])
             request.state.onesa_identity = None
             request.state.onesa_user_id = None
         # Temporary issuer failures remain retryable on the same valid session.
@@ -157,22 +224,34 @@ def authenticate_shared(
 
 
 def _authenticate_shared(
-    request: Request, db: Session, user: User, session: AuthSession
+    request: Request, db: Session, user_id: UUID, session_id: UUID, reads_only: bool
 ) -> Identity:
-    record = db.get(IdentitySession, session.id)
+    record = db.get(IdentitySession, session_id, populate_existing=True)
     if record is None or record.issuer != request.app.state.settings.identity_issuer:
         fail(401, "shared_sign_in_required", "Continue with your Onesa account")
-    identity = live_identity(request, decrypt(request, record.encrypted_token))
-    if identity.subject != record.subject:
+    subject, token = record.subject, decrypt(request, record.encrypted_token)
+    if Renewals.due(token):
+        if reads_only:
+            db.commit()
+        try:
+            token = renewals(request).renew(
+                configuration(request), cipher(request), user_id, session_id, token
+            )
+        except IdentityError as error:
+            fail(error.status, error.code, error.message)
+        # The renewal used its own connection; this session may still hold the old row.
+        db.get(IdentitySession, session_id, populate_existing=True)
+    identity = live_identity(request, token)
+    if identity.subject != subject:
         fail(401, "identity_rejected", "Your Onesa session is no longer valid")
     # The issuer call can take several seconds. A concurrent local logout or
     # account disable must not be hidden by SQLAlchemy's earlier identity map.
     current_user = db.scalar(
-        select(User).where(User.id == user.id).execution_options(populate_existing=True)
+        select(User).where(User.id == user_id).execution_options(populate_existing=True)
     )
     current_session = db.scalar(
         select(AuthSession)
-        .where(AuthSession.id == session.id)
+        .where(AuthSession.id == session_id)
         .execution_options(populate_existing=True)
     )
     if (
@@ -188,12 +267,12 @@ def _authenticate_shared(
         select(SharedIdentity).where(
             SharedIdentity.issuer == (configuration(request).mapping_issuer or identity.issuer),
             SharedIdentity.subject == identity.subject,
-            SharedIdentity.user_id == user.id,
+            SharedIdentity.user_id == user_id,
         )
     )
     if mapping is None:
         fail(401, "identity_rejected", "Your Onesa session is no longer valid")
-    request.state.onesa_user_id = str(user.id)
+    request.state.onesa_user_id = str(user_id)
     return identity
 
 
@@ -218,16 +297,83 @@ def administrator(request: Request, user_id: object) -> bool:
     )
 
 
+def administrator_role(identity: Identity) -> bool:
+    return (
+        "global_admin" in identity.roles
+        or identity.product_roles.get("ai") in managed_oidc.ADMINISTRATORS
+    )
+
+
+def code_required(request: Request, identity: Identity, user_id: UUID) -> bool:
+    """Whether this person confirms a sign-in with a security code.
+
+    Administrators always do. An ordinary account has no code with managed Onesa sign-in,
+    so its password is enough. The older issuer offers one to listed operators, who need
+    it for their extra access.
+    """
+    settings = request.app.state.settings
+    return administrator_role(identity) or (
+        not settings.identity_audience
+        and str(user_id)
+        in {
+            *settings.cybersecurity_operator_user_ids,
+            *settings.documentation_engineering_user_ids,
+        }
+    )
+
+
+def confirmation(identity: Identity, payload: dict[str, Any]) -> tuple[int, bool] | None:
+    """Return when this sign-in answered the confirmation it was started for, and if by code."""
+    started = payload.get("started")
+    # An administrator never confirms without a code, whatever the role was at the start.
+    # A confirmation started by the previous release names no requirement: keep it strict.
+    code = payload.get("mfa") is not False or administrator_role(identity)
+    if not identity.fresh(mfa=code):
+        return None
+    proved = identity.code_time if code else identity.auth_time
+    answers = code if type(started) is not int else proved >= started - managed_oidc.CLOCK_SECONDS
+    return (proved, code) if answers else None
+
+
 def require_recent(request: Request, *, mfa: bool = False) -> None:
+    """Require a session confirmed in the last five minutes, by code for administrators.
+
+    With managed Onesa sign-in only the confirmation flow counts (`reauthenticate`), and only
+    in the session it opened. Neither an ordinary sign-in nor a renewal does: Identity can
+    report a new code time for a trusted browser in which nobody typed a code.
+    """
     identity = current_identity(request)
-    if identity is None or not identity.fresh(mfa=mfa):
+    if identity is None or not identity.confirmed(mfa=mfa or administrator_role(identity)):
         fail(403, "identity_reauthentication_required", "Confirm your Onesa sign-in to continue")
 
 
+def session_end(
+    request: Request, identity: Identity, token: str, plain: datetime, started: datetime | None
+) -> datetime:
+    """When a session ends for good.
+
+    A sign-in the provider lets us renew lasts the configured days, for an administrator
+    up to eight hours after the security code. Any other ends with its token, as before.
+    `started` is the end already fixed for a sign-in that only changes its cookie.
+    """
+    if managed_oidc.refresh_token(token) is None:
+        return min(plain, datetime.fromtimestamp(identity.expires_at, UTC))
+    end = started or now() + timedelta(days=request.app.state.settings.identity_session_days)
+    if administrator_role(identity):
+        code_ends = identity.code_time + managed_oidc.ADMINISTRATOR_SECONDS
+        end = min(end, datetime.fromtimestamp(code_ends, UTC))
+    return end
+
+
 def attach(
-    request: Request, db: Session, session: AuthSession, identity: Identity, token: str
+    request: Request,
+    db: Session,
+    session: AuthSession,
+    identity: Identity,
+    token: str,
+    fixed_end: datetime | None = None,
 ) -> None:
-    session.expires_at = min(session.expires_at, datetime.fromtimestamp(identity.expires_at, UTC))
+    session.expires_at = session_end(request, identity, token, session.expires_at, fixed_end)
     db.flush()
     db.add(
         IdentitySession(
@@ -240,19 +386,21 @@ def attach(
 
 
 def sign_out(request: Request, db: Session, session: AuthSession) -> bool:
+    """End the central sign-in of a session that is already revoked here."""
     record = db.get(IdentitySession, session.id)
+    signed_out = False
+    db.commit()  # Only reads are open; hold no connection while the provider is asked.
     if record is not None:
         try:
-            return revoke_session(
+            signed_out = revoke_session(
                 configuration(request), decrypt(request, record.encrypted_token), all_sessions=True
             )
-        except IdentityError:
-            return False
-        except HTTPException:
+        except (IdentityError, HTTPException):
             # Losing an encryption key invalidates this local session but cannot
             # establish that the remote authority revoked its other sessions.
-            return False
-    return False
+            signed_out = False
+    release_sessions(request, db, session.user_id, [session.id])
+    return signed_out
 
 
 @router.get("/config", response_model=Method)
@@ -280,12 +428,13 @@ def start(body: Start, request: Request, response: Response, db: DB) -> Authoriz
     if not body.mobile and body.code_challenge is not None:
         fail(422, "invalid_flow", "PKCE challenge is only valid for native sign-in")
     target = safe_next(body.next)
-    binding = None
+    binding, needs_code = None, False
     if body.reauthenticate:
         user, session = authenticated(request, db, request.cookies.get("onesa_session"))
         identity = current_identity(request, user.id)
         if identity is None:
             fail(401, "shared_sign_in_required", "Continue with your Onesa account")
+        needs_code = code_required(request, identity, user.id)
         binding = {
             "user_id": str(user.id),
             "session_id": str(session.id),
@@ -302,7 +451,12 @@ def start(body: Start, request: Request, response: Response, db: DB) -> Authoriz
         if challenge is None:
             fail(422, "invalid_flow", "Native sign-in requires a fresh PKCE challenge")
         browser_hash = digest("native:" + challenge)
-    db.execute(delete(IdentityTransaction).where(IdentityTransaction.expires_at <= now()))
+    expired = db.scalars(
+        delete(IdentityTransaction)
+        .where(IdentityTransaction.expires_at <= now())
+        .returning(IdentityTransaction.payload)
+        .execution_options(synchronize_session=False)
+    ).all()
     db.add(
         IdentityTransaction(
             state_hash=digest(state),
@@ -317,6 +471,8 @@ def start(body: Start, request: Request, response: Response, db: DB) -> Authoriz
                         "native": body.mobile,
                         "next": target,
                         "reauthenticate": body.reauthenticate,
+                        "started": int(time.time()),
+                        "mfa": needs_code,
                         "binding": binding,
                     }
                 ),
@@ -325,6 +481,7 @@ def start(body: Start, request: Request, response: Response, db: DB) -> Authoriz
         )
     )
     db.commit()
+    end_sign_ins(request, abandoned_tokens(request, expired))
     if not body.mobile:
         response.set_cookie(
             FLOW_COOKIE,
@@ -342,6 +499,7 @@ def start(body: Start, request: Request, response: Response, db: DB) -> Authoriz
             nonce,
             None if body.mobile else verifier,
             reauthenticate=body.reauthenticate,
+            mfa=needs_code,
             code_challenge=body.code_challenge,
         )
     )
@@ -470,15 +628,33 @@ def finish_sign_in(
         if not isinstance(verifier, str):
             fail(400, "identity_callback_invalid", "Sign-in has expired. Please start again")
         if config.audience:
-            from app.managed_oidc import exchange
-
-            token = exchange(config, code, verifier, payload["nonce"])
+            token = managed_oidc.exchange(config, code, verifier, payload["nonce"])
         else:
             token = exchange_code(config, code, verifier)
     except IdentityError:
         response = RedirectResponse("/?identity=unavailable", status_code=303)
         response.delete_cookie(FLOW_COOKIE, path="/api/v1/auth/onesa")
         return response
+    accepted = False
+    try:
+        response, accepted = complete_sign_in(request, db, row, payload, state, token)
+        return response
+    finally:
+        held = managed_oidc.refresh_token(token)
+        if not accepted and held is not None:
+            db.rollback()  # A refused confirmation still holds the account's row locks.
+            end_sign_ins(request, {held})
+
+
+def complete_sign_in(
+    request: Request,
+    db: Session,
+    row: IdentityTransaction,
+    payload: dict[str, Any],
+    state: str,
+    token: str,
+) -> tuple[Response, bool]:
+    """Open the session. The second value says whether the sign-in is now kept here."""
     try:
         identity = live_identity(request, token)
     except HTTPException as failure:
@@ -488,9 +664,9 @@ def finish_sign_in(
             and failure.detail.get("code") == "application_access_required"
             else "unavailable"
         )
-        response = RedirectResponse("/?identity=" + reason, status_code=303)
+        response: Response = RedirectResponse("/?identity=" + reason, status_code=303)
         response.delete_cookie(FLOW_COOKIE, path="/api/v1/auth/onesa")
-        return response
+        return response, False
     if payload.get("reauthenticate"):
         binding = payload["binding"]
         current_user = db.scalar(
@@ -509,6 +685,7 @@ def finish_sign_in(
             .with_for_update()
             .execution_options(populate_existing=True)
         )
+        proof = confirmation(identity, payload)
         if (
             current_user is None
             or current_user.status != "active"
@@ -517,13 +694,18 @@ def finish_sign_in(
             or current_session.expires_at <= now()
             or identity.subject != binding["subject"]
             or identity.issuer != binding["issuer"]
-            or not identity.fresh(mfa=True)
+            or proof is None
         ):
             fail(
                 403,
                 "identity_reauthentication_required",
-                "Confirm the same Onesa account with a fresh sign-in and MFA",
+                "Confirm with the same Onesa account and a new sign-in",
             )
+        if configuration(request).audience:
+            try:
+                token = managed_oidc.with_confirmation(token, *proof)
+            except IdentityError as error:
+                fail(error.status, error.code, error.message)
     mapping = db.scalar(
         select(SharedIdentity).where(
             SharedIdentity.issuer == (configuration(request).mapping_issuer or identity.issuer),
@@ -562,7 +744,7 @@ def finish_sign_in(
             )
             row.expires_at = now() + timedelta(minutes=5)
             db.commit()
-            return RedirectResponse("/?identity=link_required", status_code=303)
+            return RedirectResponse("/?identity=link_required", status_code=303), True
         user = User(
             email=identity.email,
             display_name=identity.name[:80],
@@ -595,11 +777,11 @@ def finish_sign_in(
         csrf = issue_shared(request, response, db, user, identity, token)
         response.body = json.dumps({"csrf": csrf}).encode()
         response.headers["content-length"] = str(len(response.body))
-        return response
+        return response, True
     response = RedirectResponse(safe_next(payload["next"]), status_code=303)
     db.delete(row)
     issue_shared(request, response, db, user, identity, token)
-    return response
+    return response, True
 
 
 @router.post("/link")

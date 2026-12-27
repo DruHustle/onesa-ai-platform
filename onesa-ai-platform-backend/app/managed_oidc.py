@@ -11,10 +11,26 @@ from uuid import UUID
 import httpx
 import jwt
 
-from app.onesa_identity import PRODUCT_ROLES, Identity, IdentityConfig, IdentityError, _request
+from app.onesa_identity import (
+    PRODUCT_ROLES,
+    Identity,
+    IdentityConfig,
+    IdentityError,
+    _request,
+    client_credentials,
+    http_client,
+)
 
 NS = "https://onesa.eu/claims/"
 MFA_ACR = "http://schemas.openid.net/pape/policies/2007/06/multi-factor"
+ADMINISTRATORS = frozenset({"admin", "administrator"})
+# An administrator stays signed in for up to eight hours after the security code.
+ADMINISTRATOR_SECONDS = 8 * 3600
+# The provider's clock and ours may differ by this much. It never extends an expiry.
+CLOCK_SECONDS = 5
+REFRESH_TOKEN = re.compile(r"[A-Za-z0-9._~+/=-]{20,4096}")
+# Auth0 names its UserInfo endpoint after the tenant, also behind a custom domain.
+TENANT_USERINFO = re.compile(r"https://[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)?\.auth0\.com/userinfo")
 
 
 def exact_audience(value: Any, expected: str) -> bool:
@@ -24,13 +40,39 @@ def exact_audience(value: Any, expected: str) -> bool:
     )
 
 
+def resource_audience(value: Any, config: IdentityConfig) -> bool:
+    """Accept this API alone, or this API with the provider's own UserInfo endpoint.
+
+    Auth0 adds that endpoint to every access token requested with `openid`. A token
+    that was also issued for another API is refused.
+    """
+    if value == config.audience:
+        return True
+    if not isinstance(value, list) or len(value) != 2 or value.count(config.audience) != 1:
+        return False
+    other = value[0] if value[1] == config.audience else value[1]
+    return isinstance(other, str) and (
+        other == config.issuer + "userinfo" or TENANT_USERINFO.fullmatch(other) is not None
+    )
+
+
 def rejected() -> IdentityError:
     return IdentityError("identity_rejected", "Your Onesa session is no longer valid")
 
 
-def authorize(config: IdentityConfig, params: dict[str, str], reauthenticate: bool) -> str:
-    params = {**params, "scope": "openid email profile", "audience": config.audience}
-    if reauthenticate:
+def unavailable() -> IdentityError:
+    return IdentityError("identity_unavailable", "Onesa sign-in is temporarily unavailable", 503)
+
+
+def authorize(config: IdentityConfig, params: dict[str, str], code_required: bool) -> str:
+    # With offline_access the provider may return a rotating refresh token. It is kept
+    # encrypted on the server; without one, a sign-in ends with its first access token.
+    params = {
+        **params,
+        "scope": "openid email profile offline_access",
+        "audience": config.audience,
+    }
+    if code_required:
         params["acr_values"] = MFA_ACR
     return config.issuer + "authorize?" + urlencode(params)
 
@@ -72,14 +114,19 @@ def claims(config: IdentityConfig, token: str, audience: str) -> dict[str, Any]:
     key = public_keys(config.public_jwks).get(kid)
     if key is None:
         raise rejected()
-    return jwt.decode(
+    value = jwt.decode(
         token,
         key,
         algorithms=["RS256"],
         issuer=config.issuer,
         audience=audience,
+        leeway=CLOCK_SECONDS,
         options={"require": ["sub", "iss", "aud", "iat", "exp"]},
     )
+    # The tolerance is for a provider clock slightly ahead of ours, never for an old token.
+    if type(value["exp"]) is not int or value["exp"] <= time.time():
+        raise rejected()
+    return value
 
 
 def validate(config: IdentityConfig, packed: str, nonce: str | None = None) -> Identity:
@@ -88,9 +135,8 @@ def validate(config: IdentityConfig, packed: str, nonce: str | None = None) -> I
         access = claims(config, pair["access_token"], config.audience)
         profile = claims(config, pair["id_token"], config.client_id)
         # PyJWT's audience check accepts a matching member of a larger aud list.
-        # This application contract deliberately requires the single AI API audience
-        # and the single registered client audience for the ID token.
-        if access.get("aud") != config.audience or not exact_audience(
+        # This application contract is narrower for both tokens.
+        if not resource_audience(access.get("aud"), config) or not exact_audience(
             profile.get("aud"), config.client_id
         ):
             raise rejected()
@@ -140,30 +186,108 @@ def validate(config: IdentityConfig, packed: str, nonce: str | None = None) -> I
         factor = access.get(NS + "mfa_time", 0)
         authenticated = profile.get("auth_time", 0)
         now = int(time.time())
-        if any(type(t) is not int or not 0 <= t <= now for t in [factor, authenticated]):
+        if any(
+            type(t) is not int or not 0 <= t <= now + CLOCK_SECONDS for t in [factor, authenticated]
+        ):
             raise rejected()
-        # Existing APIs require MFA evidence at the administrator boundary.
-        if roles[0] in {"admin", "administrator"} and (not factor or now - factor > 300):
+        if factor > access["iat"] + CLOCK_SECONDS:
+            raise rejected()  # A code cannot be entered after its token was issued.
+        factor, authenticated = min(factor, now), min(authenticated, now)
+        # Ordinary administrator access follows a security code by up to eight hours.
+        # Sensitive actions ask for a confirmation through Identity.confirmed(mfa=True).
+        if roles[0] in ADMINISTRATORS and (not factor or now - factor >= ADMINISTRATOR_SECONDS):
             raise IdentityError(
                 "identity_mfa_required", "Complete MFA for administrator access", 403
             )
+        confirmed_at, by_code = confirmation(packed)
         return Identity(
             config.issuer,
             stable_id,
             email.casefold(),
             name.strip(),
             min(access["exp"], profile["exp"]),
-            factor or authenticated,
+            max(factor, authenticated),
             ("mfa",) if factor else (),
             (),
             (config.product,),
             {config.product: roles[0]},
             (),
+            mfa_time=factor,
+            confirmed_at=confirmed_at,
+            confirmed_by_code=by_code,
         )
     except IdentityError:
         raise
     except (ValueError, KeyError, TypeError, jwt.PyJWTError, AttributeError, RecursionError):
         raise rejected() from None
+
+
+def _stored(packed: str) -> dict[str, Any]:
+    try:
+        value = json.loads(packed)
+    except (ValueError, TypeError, RecursionError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _unverified(token: Any) -> dict[str, Any]:
+    """Read a token this server validated before it was stored. Never use it for access."""
+    try:
+        return jwt.decode(token, options={"verify_signature": False})
+    except (jwt.PyJWTError, ValueError, TypeError, AttributeError, RecursionError):
+        return {}
+
+
+def refresh_token(packed: str) -> str | None:
+    """Return the refresh token kept with a stored sign-in, if the provider gave one."""
+    value = _stored(packed).get("refresh_token")
+    return value if isinstance(value, str) and REFRESH_TOKEN.fullmatch(value) else None
+
+
+def confirmation(packed: str) -> tuple[int, bool]:
+    """When the person confirmed this sign-in, zero if never, and whether with a code."""
+    kept = _stored(packed).get("confirmed")
+    if not isinstance(kept, dict) or type(kept.get("at")) is not int:
+        return 0, False
+    return kept["at"], kept.get("code") is True
+
+
+def with_confirmation(packed: str, at: int, by_code: bool) -> str:
+    """Record a confirmation in the sign-in that proved it; only the callback does this."""
+    value = {**_stored(packed), "confirmed": {"at": at, "code": by_code}}
+    return _bounded(json.dumps(value, separators=(",", ":")))
+
+
+def seconds_left(packed: str) -> float:
+    """How long the stored token pair is still good for; zero or less once it has ended."""
+    pair = _stored(packed)
+    ends: list[int] = []
+    for key in ("access_token", "id_token"):
+        end = _unverified(pair.get(key)).get("exp")
+        if type(end) is not int:
+            return 0.0
+        ends.append(end)
+    return min(ends) - time.time()
+
+
+def _pack(data: dict[str, Any], successor: str | None, confirmed: Any = None) -> str:
+    pair = {key: data.get(key) for key in ("access_token", "id_token")}
+    if str(data.get("token_type", "")).lower() != "bearer" or not all(
+        isinstance(token, str) and token for token in pair.values()
+    ):
+        raise unavailable()
+    if successor is not None:
+        pair["refresh_token"] = successor
+    if confirmed is not None:
+        pair["confirmed"] = confirmed
+    return json.dumps(pair, separators=(",", ":"))
+
+
+def _bounded(packed: str) -> str:
+    # Preserve the existing encrypted-token column bound; fail before writing any session.
+    if len(packed.encode()) > 5900:
+        raise rejected()
+    return packed
 
 
 def exchange(
@@ -182,13 +306,102 @@ def exchange(
         },
         client=client,
     )
-    if str(data.get("token_type", "")).lower() != "bearer":
+    granted = data.get("refresh_token")
+    if granted is not None and not (isinstance(granted, str) and REFRESH_TOKEN.fullmatch(granted)):
         raise rejected()
-    packed = json.dumps(
-        {k: data.get(k) for k in ("access_token", "id_token")}, separators=(",", ":")
-    )
-    # Preserve the existing encrypted-token column bound; fail before writing any session.
-    if len(packed.encode()) > 5900:
-        raise rejected()
-    validate(config, packed, nonce)
+    try:
+        packed = _bounded(_pack(data, granted))
+        validate(config, packed, nonce)
+    except IdentityError:
+        if granted is not None:
+            revoke_refresh(config, granted, client)
+        raise
     return packed
+
+
+def _refused(error: IdentityError) -> bool:
+    """Whether the provider ended this sign-in, rather than failing to answer for it."""
+    status, reason = error.answer
+    if reason in {"invalid_client", "unauthorized_client"}:
+        return False  # Our own registration is wrong; the person did nothing.
+    if status == 400:
+        return reason in {"invalid_grant", "access_denied"}
+    # The provider always names its reason. A bare page comes from something in between.
+    return status in {401, 403} and bool(reason)
+
+
+def refresh(
+    config: IdentityConfig,
+    packed: str,
+    client: httpx.Client | None = None,
+    *,
+    patience: float = 5.0,
+) -> str:
+    """Exchange the stored refresh token once for a new validated pair and its successor.
+
+    The provider runs Onesa's sign-in rules again, so a removed grant or a blocked
+    account is refused here. A temporary problem is reported as status 503. The caller
+    must hold the family lock and store the result at once: the old token is spent.
+
+    A recorded confirmation is carried over as it is. The new tokens cannot renew it.
+    """
+    token = refresh_token(packed)
+    if token is None:
+        raise rejected()
+    stored = _stored(packed)
+    before = _unverified(stored.get("access_token"))
+    try:
+        data = _request(
+            config,
+            "oauth/token",
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": token,
+                # Identity checks this product's grant again for every renewal.
+                "onesa_product": config.product,
+            },
+            client=client,
+            patience=patience,
+        )
+    except IdentityError as error:
+        raise (rejected() if _refused(error) else unavailable()) from None
+    successor = data.get("refresh_token")
+    renewed = _pack(
+        data, successor if isinstance(successor, str) else None, stored.get("confirmed")
+    )
+    # Rotation is required: never keep renewing with one token.
+    if successor == token or refresh_token(renewed) is None:
+        raise rejected()
+    try:
+        identity = validate(config, _bounded(renewed))
+        after = _unverified(_stored(renewed)["access_token"])
+        if identity.subject != before.get(NS + "user_id") or after.get("sub") != before.get("sub"):
+            raise rejected()
+    except IdentityError:
+        revoke_refresh(config, str(successor), client)
+        raise
+    return renewed
+
+
+def revoke_refresh(
+    config: IdentityConfig, token: str, client: httpx.Client | None = None, *, patience: float = 3.0
+) -> bool:
+    """Ask the provider to end a refresh token. Best effort: it never raises or logs."""
+    connection = client
+    try:
+        connection = client or http_client(patience)
+        with connection.stream(
+            "POST",
+            config.issuer + "oauth/revoke",
+            auth=client_credentials(config),
+            data={"token": token, "token_type_hint": "refresh_token"},
+            headers={"Accept": "application/json"},
+            follow_redirects=False,
+            timeout=httpx.Timeout(patience, connect=min(patience, 2.0)),
+        ) as response:
+            return response.status_code == 200
+    except Exception:
+        return False
+    finally:
+        if client is None and connection is not None:
+            connection.close()

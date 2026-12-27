@@ -7,10 +7,10 @@ const backend = new URL("../../../../../onesa-ai-platform-backend/app/", import.
 // Operator areas that are switched off in production keep their English messages.
 const operatorOnly = /^(cyber|twin|industrial|evaluation|mcp|collector)/;
 
-/** Every literal message passed to fail(status, code, message) in customer-facing modules. */
+/** Every literal message passed to fail(status, code, message) or IdentityError(code, message) in customer-facing modules. */
 function customerMessages() {
   const messages = new Set();
-  const call = /\bfail\(\s*[^,()]+,\s*"[a-z_]+"\s*,\s*((?:"(?:[^"\\]|\\.)*"\s*)+)/g;
+  const call = /\b(?:fail\(\s*[^,()]+,|IdentityError\()\s*"[a-z_]+"\s*,\s*((?:"(?:[^"\\]|\\.)*"\s*)+)/g;
   for (const name of readdirSync(backend)) {
     if (!name.endsWith(".py") || operatorOnly.test(name)) continue;
     for (const match of readFileSync(new URL(name, backend), "utf8").matchAll(call))

@@ -60,6 +60,24 @@ export function IdentityEntryStatus({ method }: { method: OnesaMethod | null }) 
   </div> : <p role="status">{de ? "Anmeldung wird vorbereitet…" : "Preparing sign-in…"}</p>;
 }
 
+/** A temporary problem says nothing about the sign-in, so this offers the check again and never a sign-in form. */
+export function ServiceUnreachable({ checking, onRetry }: { checking: boolean; onRetry: () => void }) {
+  const { locale } = useLocale(), de = locale === "de";
+  return <div>
+    {checking ? <p key="checking" className="intro" role="status">{de ? "Verbindung wird geprüft…" : "Checking the connection…"}</p>
+      : <p key="problem" className="intro" role="alert">{de ? "Onesa AI ist gerade nicht erreichbar. Bitte versuchen Sie es gleich erneut." : "Onesa AI cannot be reached right now. Please try again in a moment."}</p>}
+    {/* The button stays in place during the check, so keyboard focus is not lost. */}
+    <button type="button" className="send" aria-disabled={checking} onClick={() => { if (!checking) onRetry(); }}>{de ? "Erneut versuchen" : "Try again"}</button>
+  </div>;
+}
+
+/** Confirms the sign-in beside the page, so nothing entered here is lost. */
+export function ConfirmSignInLink() {
+  const { locale } = useLocale();
+  return <a href="/auth/continue?next=/auth/complete&reauthenticate=true" target="_blank" rel="noopener noreferrer">
+    {locale === "de" ? "Anmeldung in einem neuen Fenster bestätigen" : "Confirm sign-in in a new window"}</a>;
+}
+
 export const registrationPageKey = "onesa.ai.registration-page";
 
 export async function beginOnesaSignIn(next: string, { reauthenticate = false, fromRegistration = false } = {}) {
