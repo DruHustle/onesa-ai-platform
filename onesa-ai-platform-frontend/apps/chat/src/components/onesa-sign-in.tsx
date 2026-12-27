@@ -98,7 +98,7 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
   { method: OnesaMethod; next?: string; preserveDraft?: boolean; onAuthenticated?: (user: Identity) => void }) {
   const { locale } = useLocale(), de = locale === "de";
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const [linking, setLinking] = useState(false);
+  const [linking, setLinking] = useState(false), [unopened, setUnopened] = useState(false);
   const pending = useRef(false), timer = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
     let active = true;
@@ -106,7 +106,10 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
     void Promise.resolve().then(() => {
       if (!active) return;
       setLinking(state === "link_required");
+      setUnopened(state === "not_open");
       if (state === "cancelled") setError(de ? "Anmeldung abgebrochen. Sie können es erneut versuchen." : "Sign-in was cancelled. You can try again.");
+      if (state === "email_unconfirmed") setError(de ? "Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse. Öffnen Sie dazu den Link in unserer E-Mail und melden Sie sich dann hier an." : "Please confirm your email first. Open the link in our email, then sign in here.");
+      if (state === "not_open") setError(de ? "Onesa AI ist für Ihr Konto noch nicht geöffnet. Wenn Sie sich gerade registriert haben, schließen Sie die Registrierung ab. Andernfalls versuchen Sie es in einer Minute erneut." : "Onesa AI is not open for your account yet. If you just signed up, finish your sign-up. Otherwise, try again in a minute.");
       if (state === "unavailable") setError(de ? "Die Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen." : "Sign-in could not finish. Please try again.");
       if (state === "access_required") setError(de ? "Ihr Konto hat noch keinen Zugriff auf Onesa AI. Bitten Sie Ihre Administration um Zugriff." : "Your account does not have Onesa AI access yet. Ask your administrator to grant access.");
     });
@@ -126,9 +129,11 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
     ? "https://account.onesa.eu" : advertisedAccountOrigin;
   const registration = new URL("/register", registrationOrigin);
   registration.search = "product=ai&platform=web";
+  // Someone who confirmed the email without coming back through the account page still has this step ahead.
+  const finishing = new URL("/login?product=ai&platform=web&audience=user", registrationOrigin);
   async function start() {
     if (pending.current || method.pending || method.unavailable) return;
-    pending.current = true; setBusy(true); setError("");
+    pending.current = true; setBusy(true); setError(""); setUnopened(false);
     try {
       if (preserveDraft && onAuthenticated) {
         window.open("/auth/continue?next=/auth/complete", "_blank", "noopener,noreferrer");
@@ -191,6 +196,7 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
     </button>}
     {busy && preserveDraft && <p role="status">{de ? "Schließen Sie die Anmeldung im neuen Fenster ab. Ihr Entwurf bleibt hier erhalten." : "Finish signing in in the new window. Your draft stays here."}</p>}
     {error && <p className="error" role="alert">{error}</p>}
+    {unopened && <p><a href={finishing.href} onClick={rememberPage}>{de ? "Registrierung abschließen" : "Finish your sign-up"}</a></p>}
     <p className="signin-register">{de ? "Neu bei Onesa? " : "New to Onesa? "}<a href={registration.href + "&audience=user"} onClick={rememberPage}>{de ? "Registrieren" : "Sign up"}</a></p>
     <p className="signin-secondary">
       {method.account_url && <a href={method.account_url}>{de ? "Konto und Zugriff" : "Account and access"}</a>}

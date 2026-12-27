@@ -86,7 +86,7 @@ test("de: the empty chat invites a first question in German", async ({ page }) =
   await expect(page.getByRole("textbox", { name: "Nachricht an Onesa AI" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nachricht senden" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Eine komplexe Idee einfach erklären" })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Echte KI-Antworten" })).toContainText("@cf/synthetic/fixture-model");
+  await expect(page.locator(".composer .caption")).toHaveText("KI kann Fehler machen. Prüfen Sie wichtige Informationen.");
   await expect(page.getByRole("link", { name: "Kontoeinstellungen" })).toHaveAttribute("href", "/settings");
   expect(await englishLeaks(page)).toEqual([]);
   expect(await accessibilityViolations(page)).toEqual([]);
