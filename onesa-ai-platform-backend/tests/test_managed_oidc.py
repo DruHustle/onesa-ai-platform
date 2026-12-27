@@ -16,7 +16,6 @@ from app.managed_oidc import (
     MFA_ACR,
     NS,
     PACK_BYTES,
-    SESSION_CLAIM,
     authorize,
     exchange,
     refresh,
@@ -34,6 +33,7 @@ from app.onesa_identity import (
     new_transaction,
     pkce_challenge,
 )
+from tests.auth0 import SESSION_CLAIM
 
 
 @pytest.fixture

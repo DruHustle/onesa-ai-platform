@@ -22,7 +22,7 @@ import httpx
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from app.managed_oidc import MFA_ACR, NS, SESSION_CLAIM
+from app.managed_oidc import MFA_ACR, NS
 
 ISSUER = "https://auth.example.test/"
 USERINFO = "https://example-tenant.eu.auth0.com/userinfo"
@@ -30,6 +30,9 @@ AUDIENCE = "https://api.ai.example.test"
 CLIENT_ID = "ai-web"
 CLIENT_SECRET = "synthetic+secret/" + "x" * 30
 ADMINISTRATOR_SECONDS = 8 * 3600
+# The name Onesa Identity's sign-in rule uses. Written out, not imported from the app:
+# a different name on either side fails silently, so a change in the app must fail here.
+SESSION_CLAIM = "https://onesa.eu/session"
 
 
 @cache
