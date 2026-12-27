@@ -22,7 +22,7 @@ import httpx
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from app.managed_oidc import MFA_ACR, NS
+from app.managed_oidc import MFA_ACR, NS, SESSION_CLAIM
 
 ISSUER = "https://auth.example.test/"
 USERINFO = "https://example-tenant.eu.auth0.com/userinfo"
@@ -71,6 +71,9 @@ class Family:
     current: str
     password_time: int
     code_time: int
+    # The browser session the code was entered in. Only the sign-in names it; a renewal finds
+    # the code only if the application sends the same value back.
+    session: str = field(default_factory=lambda: "s-" + secrets.token_urlsafe(24))
     used: set[str] = field(default_factory=set)
     alive: bool = True
 
@@ -84,6 +87,8 @@ class Auth0:
         self.offline_access = True
         self.repeats_auth_time = False
         self.checks_codes = True
+        self.names_session = True
+        self.forms: list[dict[str, str]] = []
         self.delay = 0.0
         # What the next renewals meet, in order; afterwards they are answered normally.
         self.trouble: list[Any] = []
@@ -141,7 +146,8 @@ class Auth0:
         if form["grant_type"] == "authorization_code":
             return self.exchange(form)
         assert form["grant_type"] == "refresh_token"
-        return self.renew(request, form["refresh_token"])
+        self.forms.append(form)
+        return self.renew(request, form["refresh_token"], form.get("onesa_session"))
 
     def exchange(self, form: dict[str, str]) -> httpx.Response:
         with self.guard:
@@ -159,7 +165,11 @@ class Auth0:
                 sign_in["password_time"],
                 sign_in["code_time"],
             )
-            profile = {"nonce": query["nonce"]}
+            # Auth0's own `sid` is a different value, so that no test can rely on it.
+            profile = {"nonce": query["nonce"], "sid": secrets.token_urlsafe(24)}
+            if self.names_session and family.code_time:
+                profile[SESSION_CLAIM] = family.session
+                self.secrets.add(family.session)
             if "max_age" in query:
                 profile["auth_time"] = family.password_time
             offline = self.offline_access and "offline_access" in query["scope"].split()
@@ -167,7 +177,7 @@ class Auth0:
                 self.families.append(family)
             return self.tokens(family, profile, refresh=offline)
 
-    def renew(self, request: httpx.Request, token: str) -> httpx.Response:
+    def renew(self, request: httpx.Request, token: str, session: str | None) -> httpx.Response:
         if self.delay:
             time.sleep(self.delay)
         with self.guard:
@@ -189,7 +199,9 @@ class Auth0:
                 family.alive = False
                 return httpx.Response(403, json={"error": "invalid_grant"})
             person = family.person
-            late = self.checks_codes and time.time() - family.code_time >= ADMINISTRATOR_SECONDS
+            late = self.checks_codes and (
+                session != family.session or time.time() - family.code_time >= ADMINISTRATOR_SECONDS
+            )
             if not person.allowed or (person.role != "user" and late):
                 return httpx.Response(
                     403,

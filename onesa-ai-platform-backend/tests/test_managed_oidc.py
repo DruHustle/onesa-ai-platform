@@ -11,15 +11,19 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from app import shared_identity
 from app.managed_oidc import (
     MFA_ACR,
     NS,
+    PACK_BYTES,
+    SESSION_CLAIM,
     authorize,
     exchange,
     refresh,
     refresh_token,
     revoke_refresh,
     seconds_left,
+    session_name,
     validate,
     with_confirmation,
 )
@@ -440,6 +444,143 @@ def test_a_confirmation_is_kept_as_it_was_given(signed):
         assert (identity.confirmed_at, identity.confirmed_by_code) == (kept, bool(kept))
         assert identity.fresh(mfa=True) and identity.confirmed(mfa=True) is bool(kept)
         assert not identity.confirmed(mfa=True, max_age=100)
+
+
+def admin_claims(role="administrator"):
+    return {NS + "roles": [role], NS + "mfa_time": int(time.time())}
+
+
+def signed_in(config, body):
+    """What the server keeps after a sign-in that Auth0 answered like this."""
+    answer = {"token_type": "Bearer", "refresh_token": OLD, **body}
+    with answering(lambda _: httpx.Response(200, json=answer)) as client:
+        return exchange(config, "controlled-code", "v" * 43, "registered-nonce", client)
+
+
+def renewed_with(config, packed, body):
+    """Renew once; return the new stored sign-in and the form that was sent."""
+    asked = []
+
+    def respond(request):
+        asked.append({k: v[0] for k, v in parse_qs(request.content.decode()).items()})
+        return httpx.Response(200, json={"token_type": "Bearer", "refresh_token": NEW, **body})
+
+    with answering(respond) as client:
+        packed = refresh(config, packed, client)
+    return packed, asked[0]
+
+
+SESSION = "s-+/=&%" + "a" * 30
+CONFIRMED = ',"confirmed":{"at":1800000000,"code":true}'
+PLAIN_FORM = {"grant_type": "refresh_token", "refresh_token": OLD, "onesa_product": "ai"}
+
+
+@pytest.mark.parametrize("role", ["admin", "administrator"])
+def test_an_administrators_renewals_send_the_session_of_the_sign_in(signed, role):
+    config, _, pair = signed
+    packed = signed_in(config, pair(admin_claims(role), {SESSION_CLAIM: SESSION, "sid": "s" * 32}))
+    # The previous release reads the first three values only, so it can take over a session.
+    assert list(json.loads(packed)) == ["access_token", "id_token", "refresh_token", "session"]
+    given = int(time.time()) - 60
+    packed = with_confirmation(packed, given, True)
+    tokens = [OLD, NEW + "1", NEW + "2", NEW + "3"]
+    # Later ID tokens leave the claim out or name another session; the first value stays.
+    for later in ({}, {SESSION_CLAIM: "another-session"}, {SESSION_CLAIM: None}):
+        token = tokens.pop(0)
+        body = {**pair(admin_claims(role), later), "refresh_token": tokens[0]}
+        packed, form = renewed_with(config, packed, body)
+        assert form == {**PLAIN_FORM, "refresh_token": token, "onesa_session": SESSION}
+        assert session_name(packed) == SESSION
+        assert validate(config, packed).confirmed_at == given
+
+
+def test_nobody_else_keeps_or_sends_a_session(signed):
+    config, _, pair = signed
+    # Not an ordinary user, whatever the ID token says.
+    packed = signed_in(config, pair(None, {SESSION_CLAIM: SESSION}))
+    assert "session" not in json.loads(packed)
+    assert renewed_with(config, packed, pair(None, {SESSION_CLAIM: SESSION}))[1] == PLAIN_FORM
+    # Not without a refresh token: there is no renewal to send it with.
+    alone = signed_in(
+        config, {**pair(admin_claims(), {SESSION_CLAIM: SESSION}), "refresh_token": None}
+    )
+    assert "session" not in json.loads(alone)
+    # The provider's own session ID is not the value Onesa Identity knows.
+    assert "session" not in json.loads(signed_in(config, pair(admin_claims(), {"sid": SESSION})))
+    # Whoever stops being an administrator loses it, and a new one never had it.
+    packed = signed_in(config, pair(admin_claims(), {SESSION_CLAIM: SESSION}))
+    demoted, form = renewed_with(config, packed, pair())
+    assert form["onesa_session"] == SESSION and "session" not in json.loads(demoted)
+    promoted, _ = renewed_with(config, signed_in(config, pair()), pair(admin_claims()))
+    assert "session" not in json.loads(promoted)
+
+
+def test_a_sign_in_stored_before_this_release_renews_as_before(signed):
+    config, _, pair = signed
+    for claims in (None, admin_claims()):
+        packed = json.dumps({**pair(claims), "refresh_token": OLD})
+        renewed, form = renewed_with(config, packed, pair(claims))
+        assert form == PLAIN_FORM
+        assert list(json.loads(renewed)) == ["access_token", "id_token", "refresh_token"]
+
+
+@pytest.mark.parametrize(
+    "name", [None, 7, True, "", "a" * 7, "a" * 513, "with a space", "a" * 9 + "\n", ["a" * 20]]
+)
+def test_an_unusable_session_name_is_left_out(signed, name):
+    config, _, pair = signed
+    packed = signed_in(config, pair(admin_claims(), {SESSION_CLAIM: name}))
+    assert "session" not in json.loads(packed)
+    damaged = json.dumps({**json.loads(packed), "session": name})
+    assert renewed_with(config, damaged, pair(admin_claims()))[1] == PLAIN_FORM
+
+
+@pytest.mark.parametrize(
+    "name", ["a" * 8, "a" * 512, "\\" * 512], ids=["short", "long", "long when stored"]
+)
+def test_a_session_name_never_costs_a_sign_in_or_a_confirmation(signed, name):
+    config, _, pair = signed
+    # Long tokens, so that the stored sign-in ends up around the limit of its column.
+    body = pair({**admin_claims(), "scope": "s" * 700}, {SESSION_CLAIM: name})
+    fixed = len(json.dumps({**body, "refresh_token": ""}, separators=(",", ":")))
+    kept = set()
+    for size in range(PACK_BYTES - 1100, PACK_BYTES + 3):
+        token = "x" * (size - fixed)
+        if size > PACK_BYTES:
+            with pytest.raises(IdentityError):
+                signed_in(config, {**body, "refresh_token": token})
+            continue
+        packed = signed_in(config, {**body, "refresh_token": token})
+        assert len(packed) <= PACK_BYTES and refresh_token(packed) == token
+        kept.add(session_name(packed) == name)
+        if size + len(CONFIRMED) <= PACK_BYTES:  # What it needed before the name was kept.
+            confirmed = with_confirmation(packed, int(time.time()), True)
+            assert len(confirmed) <= PACK_BYTES and refresh_token(confirmed) == token
+            assert json.loads(confirmed)["confirmed"]["code"] is True
+    assert kept == {True, False}
+
+
+@pytest.mark.parametrize("role", ["user", "administrator"])
+def test_a_confirmation_needs_the_password_time_of_the_id_token(signed, role):
+    config, _, pair = signed
+    now = int(time.time())
+    admin = role != "user"
+
+    def proof(started, password, code=now):
+        claims = {NS + "roles": [role], NS + "mfa_time": code}
+        profile = {} if password is None else {"auth_time": password}
+        identity = validate(config, json.dumps(pair(claims, profile)))
+        return shared_identity.confirmation(identity, {"started": started, "mfa": admin})
+
+    assert proof(now - 20, now - 10, now - 5) == (now - 5 if admin else now - 10, admin)
+    assert proof(now, now - 5) is not None, "the clocks may differ a little"
+    # A code time alone is no proof: a trusted browser gets one although nobody typed a code.
+    assert proof(now - 20, None) is None
+    assert proof(now - 20, 0) is None
+    assert proof(now - 20, now - 26) is None
+    assert (proof(now - 20, now - 10, now - 26) is None) is admin, "an old code"
+    for unknown in (None, True, str(now)):
+        assert proof(unknown, now) is None
 
 
 @pytest.mark.parametrize(
