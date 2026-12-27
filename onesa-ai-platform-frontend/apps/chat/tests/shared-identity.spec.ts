@@ -60,6 +60,27 @@ test("a sign-in failure gives a retry without showing a second password form", a
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
 });
 
+for (const [locale, state, text] of [
+  ["en", "email_unconfirmed", "Please confirm your email first."],
+  ["de", "email_unconfirmed", "Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse."],
+  ["en", "not_open", "Onesa AI is not open for your account yet."],
+  ["de", "not_open", "Onesa AI ist für Ihr Konto noch nicht geöffnet."],
+  ["en", "cancelled", "Sign-in was cancelled."],
+] as const) {
+  test(`${locale}: a sign-in sent back as ${state} says what to do next`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "onesa_ui_locale", value: locale, url: baseURL || "http://localhost:3100" }]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/?identity=" + state);
+    await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+    await expect(page.getByRole("button", { name: locale === "de" ? "Anmelden" : "Sign in", exact: true })).toBeEnabled();
+    const finish = page.getByRole("link", { name: locale === "de" ? "Registrierung abschließen" : "Finish your sign-up" });
+    await expect(finish).toHaveCount(state === "not_open" ? 1 : 0);
+    if (state === "not_open")
+      await expect(finish).toHaveAttribute("href", new URL(method.account_url).origin + "/login?product=ai&platform=web&audience=user");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
 test("existing data is connected only after explicit local account proof", async ({ page }) => {
   let proofs = 0;
   await page.route("**/api/v1/auth/onesa/link", route => {

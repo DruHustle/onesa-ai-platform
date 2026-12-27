@@ -552,9 +552,24 @@ def issue_shared(
     return csrf
 
 
+def refusal(error: str, description: str) -> str:
+    """Say why Onesa sent the person back. The text itself never reaches the page."""
+    if error == "access_denied":
+        if description.startswith("Onesa email verification "):
+            return "email_unconfirmed"
+        if description.startswith("Onesa access is unavailable "):
+            return "not_open"
+    return "cancelled"
+
+
 @router.get("/callback", include_in_schema=False)
 def callback(
-    request: Request, db: DB, state: str = "", code: str = "", error: str = ""
+    request: Request,
+    db: DB,
+    state: str = "",
+    code: str = "",
+    error: str = "",
+    error_description: str = "",
 ) -> Response:
     native = re.fullmatch(r"native_[A-Za-z0-9_-]{43}", state) is not None
     config = configuration(request, native=native)
@@ -576,7 +591,9 @@ def callback(
         else:
             params["code"] = code
         return RedirectResponse("onesaai://account/callback?" + urlencode(params), status_code=303)
-    return finish_sign_in(request, db, state, code, error)
+    return finish_sign_in(
+        request, db, state, code, error, refused=refusal(error, error_description)
+    )
 
 
 @router.post("/mobile/exchange", include_in_schema=False)
@@ -598,6 +615,7 @@ def finish_sign_in(
     error: str,
     *,
     native_verifier: str | None = None,
+    refused: str = "cancelled",
 ) -> Response:
     row: IdentityTransaction | None
     if native_verifier is None:
@@ -628,7 +646,7 @@ def finish_sign_in(
     row.consumed_at = now()
     db.commit()  # Code exchange is never retried after an ambiguous network result.
     if error or not code:
-        response: Response = RedirectResponse("/?identity=cancelled", status_code=303)
+        response: Response = RedirectResponse("/?identity=" + refused, status_code=303)
         response.delete_cookie(FLOW_COOKIE, path="/api/v1/auth/onesa")
         return response
     try:
