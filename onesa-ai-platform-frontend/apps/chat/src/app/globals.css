@@ -703,21 +703,10 @@ p {
 }
 @media (forced-colors: active) { .locale-select select { appearance: auto; padding-right: .75rem; background-image: none; } }
 
-.inference-status {
-  margin: 0;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-  color: var(--muted);
-  background: var(--onesa-info-surface);
-  border-bottom: 1px solid var(--onesa-divider);
-  overflow-wrap: anywhere;
-}
 .conversation-status:empty { height: 0; padding: 0; border: 0; }
 
 .documentation-help { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; font-size: .9375rem; color: var(--accent); }
 .documentation-help svg { display: inline; flex: none; }
-.composer .documentation-help { display: inline; font-size: inherit; text-decoration: underline; text-underline-offset: .2em; }
-.composer .documentation-help svg { margin-left: .3em; }
 /* Feature navigation remains available at narrow widths without horizontal overflow. */
 .feature-shell > header nav{flex-wrap:wrap;min-width:0}
 .sidebar .caption{color:var(--muted)}
@@ -809,9 +798,6 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 
 /* Text kept for assistive technology without taking space on screen. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
-
-/* One quiet status line: what answers you, without a second band. */
-.inference-status { padding: .35rem 24px; background: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 
 /* Composer: the message box always keeps the full width; tools sit on the row beneath. */
 .input-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
@@ -926,7 +912,6 @@ a.brand { min-height: 44px; }
 .workspace .input-wrap .send:disabled { background: var(--onesa-divider); color: var(--ink); opacity: 1; }
 .workspace .input-wrap .send svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .workspace .composer .caption { margin-top: 10px; font-size: .8125rem; line-height: 1.5; }
-.workspace .inference-status { padding: 2px 0 0; border: 0; text-align: center; font-size: .75rem; }
 .workspace .message { padding: 12px 0; }
 .workspace .message.user { position: relative; width: fit-content; max-width: min(85%, 36rem); margin: 16px 0 8px auto; padding: 10px 18px; border-radius: 22px; }
 .workspace .message-actions > button, .workspace .onesa-reader > button, .workspace .voice-options summary { padding-inline: 8px; border-color: transparent; background: none; color: var(--muted); }

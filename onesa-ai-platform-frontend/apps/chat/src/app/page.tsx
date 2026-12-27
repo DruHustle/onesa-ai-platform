@@ -5,7 +5,6 @@ import { accountInitials } from "../lib/account-initials";
 import ProductionWorkspaceCue from "../components/production-workspace-cue";
 import DocumentationNav from "../components/documentation-nav";
 import IndustrialNav from "../components/industrial-nav";
-import DocumentationHelp from "../components/documentation-help";
 import {documentationUrls} from "../lib/documentation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import OnesaSignIn, { GuestChatLink, IdentityEntryStatus, ServiceUnreachable, useOnesaIdentity, useReturningVisitor } from "../components/onesa-sign-in";
@@ -30,21 +29,13 @@ import OnesaLockup from "../components/onesa-lockup";
 import { AuthShell } from "../components/opening";
 import { SendIcon, StopIcon, useGrowingBox } from "../components/chat-box";
 import { forgetGuestChat, readDraft, writeDraft } from "../lib/guest-chat";
-const providers: Record<string, string> = {
-  cloudflare: "Cloudflare Workers AI", ollama: "Ollama", vllm: "vLLM", llamacpp: "llama.cpp", mock: "mock",
-};
-const providerLabel = (backend: string) => providers[backend] || backend;
 export default function Chat() {
   const { copy, locale } = useLocale();
   const t = useText();
   const identityMethod = useOnesaIdentity();
   const returning = useReturningVisitor();
   const [hasWorkspace, setHasWorkspace] = useState(false);
-  const [model, setModel] = useState<{
-    backend: string;
-    model_identifier: string;
-    real_inference: boolean;
-  } | null>(null);
+  const [model, setModel] = useState<{ real_inference: boolean } | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [sessionAttempt, setSessionAttempt] = useState(0);
   const [linkedDocument, setLinkedDocument] = useState<{id: string; title: string} | null>(null);
@@ -806,19 +797,11 @@ export default function Chat() {
             }}>{text}</button>)}
           </div>}
           <div className="caption">
-            {t("AI can make mistakes. Check important information.", "KI kann Fehler machen. Prüfen Sie wichtige Informationen.")} · <DocumentationHelp topic="chat" />
+            {/* Test systems without a model say so; the live service always answers with one. */}
+            {model && !model.real_inference
+              ? t("Simulated answers, no AI model.", "Simulierte Antworten, kein KI-Modell.")
+              : t("AI can make mistakes. Check important information.", "KI kann Fehler machen. Prüfen Sie wichtige Informationen.")}
           </div>
-          <p className="inference-status" role="status" title={model ? `${model.backend} · ${model.model_identifier}` : undefined}>
-          {model ? <>
-            {model.real_inference
-              ? t("Live AI answers", "Echte KI-Antworten")
-              : t("Mock inference, no AI model", "Simulierte Antworten, kein KI-Modell")}
-            {" · "}
-            {providerLabel(model.backend)}
-            {" · "}
-            {model.model_identifier}
-          </> : t("Loading inference configuration…", "KI-Konfiguration wird geladen…")}
-        </p>
         </div>
       </section>
     </main>
