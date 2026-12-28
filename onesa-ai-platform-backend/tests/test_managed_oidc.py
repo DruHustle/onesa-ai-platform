@@ -598,6 +598,12 @@ def test_a_password_confirmation_is_not_a_code(signed):
     assert identity.confirmed() and not identity.confirmed(mfa=True)
 
 
+def broken_off():
+    """An answer that stops before its end, although it already names a refusal."""
+    yield b'{"error":"access_denied"'
+    raise httpx.ReadTimeout("synthetic")
+
+
 @pytest.mark.parametrize(
     ("answer", "status"),
     [
@@ -610,7 +616,22 @@ def test_a_password_confirmation_is_not_a_code(signed):
         (httpx.Response(403, json={"error": "unauthorized_client"}), 503),
         (httpx.Response(403, text="<html>blocked</html>"), 503),
         (httpx.Response(429, json={"error": "too_many_requests"}), 503),
+        (httpx.Response(429, json={"error": "access_denied"}), 503),
+        (httpx.Response(500, json={"error": "access_denied"}), 401),
+        (httpx.Response(503, json={"error": "access_denied"}), 401),
+        (httpx.Response(500, json={"error": "server_error"}), 503),
+        (httpx.Response(500, json={"error": "invalid_grant"}), 503),
+        (httpx.Response(500, json={"error": "invalid_client"}), 503),
+        (httpx.Response(500, json={"error": "unauthorized_client"}), 503),
+        (httpx.Response(500, json={"error": "Access_denied"}), 503),
+        (httpx.Response(500, json={"error": ["access_denied"]}), 503),
+        (httpx.Response(500, json="access_denied"), 503),
+        (httpx.Response(500, text="access_denied"), 503),
+        (httpx.Response(500, text='{"error":"access_denied"}' + " " * 70000), 503),
+        (httpx.Response(500, content=broken_off()), 503),
         (httpx.Response(500), 503),
+        (httpx.Response(502, text="<html>access_denied</html>"), 503),
+        (httpx.Response(503, json={"error": "temporarily_unavailable"}), 503),
         (httpx.Response(302, headers={"location": "https://other.example"}), 503),
         (httpx.Response(200, text="not json"), 503),
         (httpx.Response(200, json=[]), 503),
@@ -635,6 +656,14 @@ def test_refresh_tells_a_refusal_from_a_temporary_problem(signed, answer, status
     assert error.value.code == ("identity_rejected" if status == 401 else "identity_unavailable")
     shown = repr(error.value) + error.value.message + caplog.text
     assert OLD not in shown and json.loads(packed)["access_token"] not in shown
+
+
+def test_a_code_exchange_counts_every_server_error_as_temporary(signed):
+    config, *_ = signed
+    denied = httpx.Response(500, json={"error": "access_denied"})
+    with answering(lambda _: denied) as client, pytest.raises(IdentityError) as error:
+        exchange(config, "controlled-code", "v" * 43, "registered-nonce", client)
+    assert (error.value.status, error.value.code) == (503, "identity_unavailable")
 
 
 def test_refresh_requires_rotation_and_the_same_person(signed):

@@ -86,11 +86,14 @@ The end is fixed at sign-in. Neither a renewal, a new session cookie from
 the access token are left. Auth0 runs Onesa's sign-in rules again each time, and those ask
 Onesa Identity. A removed grant or a blocked account ends the session at the next renewal.
 
-- **Refused:** 401 or 403 with an OAuth error, `invalid_grant`, `access_denied`, a missing or
-  unchanged successor, or tokens for another person. Every session of that sign-in ends.
-- **Temporary:** a timeout, 429, 5xx, a malformed answer, or a fault in our own client
-  registration. The current token is used while it lasts. After that requests answer 503
-  `identity_unavailable`, the session stays, and a later request tries again.
+- **Refused:** 401 or 403 with an OAuth error, 400 with `invalid_grant` or `access_denied`, 5xx
+  with exactly `access_denied`, a missing or unchanged successor, or tokens for another person.
+  Every session of that sign-in ends. The 5xx case is there because Auth0 is reported to answer
+  500 when a sign-in rule refuses a renewal.
+- **Temporary:** a timeout, 429, any other 5xx, a malformed answer, or a fault in our own client
+  registration (`invalid_client`, `unauthorized_client`). The current token is used while it
+  lasts. After that requests answer 503 `identity_unavailable`, the session stays, and a later
+  request tries again.
 
 An outage of Auth0 or of the network is therefore temporary. An outage of **Onesa Identity**
 is not: the sign-in rules then answer `access_denied`, exactly as for a person without
@@ -110,7 +113,10 @@ If the provider's answer to a renewal is lost, that sign-in may end at the next 
 
 A renewal that fails is logged as `identity_renewal` with one fixed `outcome` and no personal
 data. `renewals_busy` means that more people renewed at once than there are connections; it
-is a temporary problem like the others.
+is a temporary problem like the others. `refused` and `provider_unavailable` also show Auth0's
+HTTP `status` and its OAuth `error` name, never its description. Status 0 means that no answer
+came, status 200 that the answer did not pass our own checks, and an empty `error` that the
+answer named none we can read.
 
 A session check may wait for a renewal, so never call it on the event loop. In an `async`
 endpoint use `run_in_threadpool`, and do not keep a row lock while awaiting it.

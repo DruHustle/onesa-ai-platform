@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+- Put settings, language, documentation, Onesa applications, administration and
+  signing out into one account menu. It opens from the person's initials, at the end of
+  the chat sidebar and at the top right of every other page, so people can now sign out
+  from every page. Signing out in Travel or Industrial AI asks first about unsaved
+  changes.
+
 - Make signing in with a Onesa account work with the sign-in service's real tokens,
   and keep people signed in for up to 30 days instead of five minutes. Administrators
   stay signed in for up to eight hours after their security code, once the sign-in rules

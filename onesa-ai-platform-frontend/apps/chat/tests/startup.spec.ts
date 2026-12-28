@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { openAccountMenu } from "./account-menu";
 
 const anonymous = {
   status: 401,
@@ -351,6 +352,7 @@ test("late optional startup responses cannot repopulate the next signed-in accou
   try {
     await page.goto("/");
     await Promise.all(requested.map(item => item.promise));
+    await openAccountMenu(page);
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.getByLabel("Email", { exact: true }).fill("fresh@example.test");
     await page.getByLabel("Password", { exact: true }).fill("synthetic-fresh-password");

@@ -35,6 +35,8 @@ SESSION_CLAIM = "https://onesa.eu/session"
 SESSION_NAME = re.compile(r"[!-~]{8,512}")
 # The longest stored sign-in that still fits its encrypted column.
 PACK_BYTES = 5900
+# The provider gave new tokens, but our own checks did not take them.
+UNUSABLE = (200, "")
 # Auth0 names its UserInfo endpoint after the tenant, also behind a custom domain.
 TENANT_USERINFO = re.compile(r"https://[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)?\.auth0\.com/userinfo")
 
@@ -62,12 +64,16 @@ def resource_audience(value: Any, config: IdentityConfig) -> bool:
     )
 
 
-def rejected() -> IdentityError:
-    return IdentityError("identity_rejected", "Your Onesa session is no longer valid")
+def rejected(answer: tuple[int, str] = (0, "")) -> IdentityError:
+    return IdentityError(
+        "identity_rejected", "Your Onesa session is no longer valid", answer=answer
+    )
 
 
-def unavailable() -> IdentityError:
-    return IdentityError("identity_unavailable", "Onesa sign-in is temporarily unavailable", 503)
+def unavailable(answer: tuple[int, str] = (0, "")) -> IdentityError:
+    return IdentityError(
+        "identity_unavailable", "Onesa sign-in is temporarily unavailable", 503, answer=answer
+    )
 
 
 def authorize(config: IdentityConfig, params: dict[str, str], code_required: bool) -> str:
@@ -302,7 +308,7 @@ def _pack(data: dict[str, Any], successor: str | None, confirmed: Any = None) ->
     if str(data.get("token_type", "")).lower() != "bearer" or not all(
         isinstance(token, str) and token for token in pair.values()
     ):
-        raise unavailable()
+        raise unavailable(UNUSABLE)
     if successor is not None:
         pair["refresh_token"] = successor
     if confirmed is not None:
@@ -356,6 +362,9 @@ def _refused(error: IdentityError) -> bool:
         return False  # Our own registration is wrong; the person did nothing.
     if status == 400:
         return reason in {"invalid_grant", "access_denied"}
+    if status >= 500:
+        # Auth0 may answer 500 when a sign-in rule refuses a renewal. All else is an outage.
+        return reason == "access_denied"
     # The provider always names its reason. A bare page comes from something in between.
     return status in {401, 403} and bool(reason)
 
@@ -401,20 +410,21 @@ def refresh(
             patience=patience,
         )
     except IdentityError as error:
-        raise (rejected() if _refused(error) else unavailable()) from None
+        raise (rejected if _refused(error) else unavailable)(error.answer) from None
     successor = data.get("refresh_token")
     renewed = _pack(
         data, successor if isinstance(successor, str) else None, stored.get("confirmed")
     )
     # Rotation is required: never keep renewing with one token.
     if successor == token or refresh_token(renewed) is None:
-        raise rejected()
+        raise rejected(UNUSABLE)
     try:
         identity = validate(config, _bounded(renewed))
         after = _unverified(_stored(renewed)["access_token"])
         if identity.subject != before.get(NS + "user_id") or after.get("sub") != before.get("sub"):
             raise rejected()
-    except IdentityError:
+    except IdentityError as error:
+        error.answer = UNUSABLE
         revoke_refresh(config, str(successor), client)
         raise
     if identity.product_roles[config.product] not in ADMINISTRATORS:

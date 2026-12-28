@@ -108,6 +108,7 @@ export default function OnesaSignIn({ method, next = "/", preserveDraft = false,
       setLinking(state === "link_required");
       setUnopened(state === "not_open");
       if (state === "cancelled") setError(de ? "Anmeldung abgebrochen. Sie können es erneut versuchen." : "Sign-in was cancelled. You can try again.");
+      if (state === "signed_out_here") setError(de ? "Hier abgemeldet. Die Abmeldung bei Onesa konnte nicht bestätigt werden." : "Signed out here. Onesa sign-out could not be confirmed.");
       if (state === "email_unconfirmed") setError(de ? "Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse. Öffnen Sie dazu den Link in unserer E-Mail und melden Sie sich dann hier an." : "Please confirm your email first. Open the link in our email, then sign in here.");
       if (state === "not_open") setError(de ? "Onesa AI ist für Ihr Konto noch nicht geöffnet. Wenn Sie sich gerade registriert haben, schließen Sie die Registrierung ab. Andernfalls versuchen Sie es in einer Minute erneut." : "Onesa AI is not open for your account yet. If you just signed up, finish your sign-up. Otherwise, try again in a minute.");
       if (state === "unavailable") setError(de ? "Die Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen." : "Sign-in could not finish. Please try again.");
