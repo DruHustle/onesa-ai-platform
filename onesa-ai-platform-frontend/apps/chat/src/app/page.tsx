@@ -2,7 +2,6 @@
 import {useRecordPage, RecordPageControls, useRecordSelection} from "../lib/record-page";
 import ApplicationsNav from "../components/applications-nav";
 import { accountInitials } from "../lib/account-initials";
-import ProductionWorkspaceCue from "../components/production-workspace-cue";
 import DocumentationNav from "../components/documentation-nav";
 import IndustrialNav from "../components/industrial-nav";
 import {documentationUrls} from "../lib/documentation";
@@ -582,7 +581,7 @@ export default function Chat() {
             </button>
           ))}
           {!history.loading && !history.error && !list.length && (
-            <p className="caption">{t("Your saved conversations appear here.", "Hier erscheinen Ihre gespeicherten Gespräche.")}</p>
+            <p className="caption">{t("No chats yet.", "Noch keine Chats.")}</p>
           )}
         </nav>
         <nav className="workspace-resources" aria-label={t("Workspace resources", "Arbeitsbereich-Ressourcen")}>
@@ -616,7 +615,6 @@ export default function Chat() {
         />
       )}
       <section lang={locale} className="main" inert={menu ? true : undefined}>
-        <ProductionWorkspaceCue authenticated />
         <header className="topbar">
           <button
             ref={toggle}
