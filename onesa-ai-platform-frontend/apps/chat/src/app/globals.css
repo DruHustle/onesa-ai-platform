@@ -4,9 +4,6 @@
 @import "./opening.css";
 @import "./guest-chat.css";
 
-.production-workspace-cue { display: none; }
-html[data-onesa-environment="production"] .production-workspace-cue { display: inline-block; }
-html[data-onesa-environment="production"] .main > .production-workspace-cue { display: block; padding: 8px 16px 0; }
 /* The shared foundation stays pinned; AI sets its own typeface and softer corners on top of it. */
 :root {
   --onesa-font-body: "Onest", Arial, Helvetica, sans-serif;

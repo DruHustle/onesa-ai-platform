@@ -1,6 +1,5 @@
 "use client";
 import ApplicationsNav from "./applications-nav";
-import ProductionWorkspaceCue from "./production-workspace-cue";
 import DocumentationNav from "./documentation-nav";
 import IndustrialNav from "./industrial-nav";
 import DocumentationHelp from "./documentation-help";
@@ -114,7 +113,6 @@ export default function FeatureShell({
           <h1>{title}</h1>
           {helpTopic && <DocumentationHelp topic={helpTopic} />}
         </div>
-        <ProductionWorkspaceCue />
         {children}
       </section>
     </main>
