@@ -26,6 +26,7 @@ const english = {
   newConversation: "＋ New conversation",
   signOut: "Sign out",
   language: "Interface language",
+  languageShort: "Language",
 };
 const german: typeof english = {
   chat: "Chat",
@@ -51,6 +52,7 @@ const german: typeof english = {
   newConversation: "＋ Neues Gespräch",
   signOut: "Abmelden",
   language: "Sprache der Oberfläche",
+  languageShort: "Sprache",
 };
 export const catalogs = { en: english, de: german };
 export type Locale = keyof typeof catalogs;
@@ -102,12 +104,14 @@ export function pageText(en: string, de: string) {
 export function dateLocale(locale: Locale) {
   return locale === "de" ? "de-DE" : "en-GB";
 }
-export function LanguageSelect() {
+/** `short` shows one word beside the choice; the full name stays for assistive technology. */
+export function LanguageSelect({ short = false }: { short?: boolean }) {
   const { locale, copy, changeLocale } = useLocale();
   return (
     <label className="locale-select">
-      <span>{copy.language}</span>
+      <span>{short ? copy.languageShort : copy.language}</span>
       <select
+        aria-label={short ? copy.language : undefined}
         value={locale}
         onChange={(e) => changeLocale(e.target.value as Locale)}
       >

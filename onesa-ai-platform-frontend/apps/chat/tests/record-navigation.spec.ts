@@ -1,4 +1,5 @@
 import {test, expect, type Route} from "@playwright/test";
+import { openAccountMenu } from "./account-menu";
 const reply = (route: Route, body: unknown, status = 200) => route.fulfill({status, contentType: "application/json", body: JSON.stringify(body)});
 test.beforeEach(async ({page, baseURL}) => {
   if (!["localhost", "127.0.0.1", "[::1]"].includes(new URL(baseURL!).hostname)) throw Error("Loopback UI fixtures only");
@@ -78,6 +79,7 @@ test("a conversation response from a signed-out account cannot enter a later ses
     await page.goto("/");
     await page.getByRole("button", {name: "First account conversation", exact: true}).click();
     await requested;
+    await openAccountMenu(page);
     await page.getByRole("button", {name: "Sign out", exact: true}).click();
     await page.getByLabel("Email", {exact: true}).fill("second@example.com");
     await page.getByLabel("Password", {exact: true}).fill("synthetic-placeholder-password");

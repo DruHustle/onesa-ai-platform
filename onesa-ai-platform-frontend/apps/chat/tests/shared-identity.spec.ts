@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { openAccountMenu } from "./account-menu";
 
 const method = { enabled: true, account_url: "https://account.example.test/account" };
 const user = { id: "shared-user", email: "shared@example.com", display_name: "Shared user", identity_mode: "onesa", global_admin: false, administrator: false };
@@ -319,6 +320,7 @@ test("partial global logout clears the local private workspace and shows the lim
   await page.route("**/api/v1/auth/logout", route => json(route, { error: { code: "identity_logout_incomplete", message: "Signed out here. Central sign-out is unavailable" } }, 503));
   await page.goto("/");
   await page.getByLabel("Message Onesa AI").fill("Private draft to clear");
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Sign out of Onesa", exact: true }).click();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Signed out here" })).toBeVisible();
@@ -339,6 +341,7 @@ test("browser sign-out hands off to the exact Onesa issuer and product return ad
     return route.fulfill({ contentType: "text/html", body: "<h1>Synthetic Onesa signed out</h1>" });
   });
   await page.goto("/");
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Sign out of Onesa", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Synthetic Onesa signed out" })).toBeVisible();
 });
@@ -350,6 +353,7 @@ test("a foreign browser sign-out response clears the private view without naviga
   await stubChatWorkspace(page);
   await page.route("**/api/v1/auth/logout", route => json(route, { browser_logout_url: wrongProvider.href }));
   await page.goto("/");
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Sign out of Onesa", exact: true }).click();
   await expect(page).toHaveURL(product);
   await expect(page.getByRole("alert").filter({ hasText: "Onesa sign-out could not be opened." })).toBeVisible();

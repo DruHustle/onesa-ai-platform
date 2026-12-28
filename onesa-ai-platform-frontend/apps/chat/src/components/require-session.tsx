@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, call, ApiError, serviceUnavailable } from "../lib/api";
 import { useLocale } from "../lib/i18n";
+import { AccountContext, AccountMenuOpen, type Account } from "./account-menu";
 import FeatureShell from "./feature-shell";
 import OnesaSignIn, { IdentityEntryStatus, ServiceUnreachable, useOnesaIdentity } from "./onesa-sign-in";
-type Identity = { id: string };
+type Identity = Account & { id: string };
 /** The original task stays mounted during same-user reauthentication. */
 export default function RequireSession({
   title,
@@ -33,7 +34,8 @@ export default function RequireSession({
     [expired, setExpired] = useState(false),
     [unreachable, setUnreachable] = useState(false),
     [attempt, setAttempt] = useState(0),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false),
     [loginEpoch, setLoginEpoch] = useState(0),
     pending = useRef(false),
@@ -67,6 +69,7 @@ export default function RequireSession({
     const lost = () => {
       setError("");
       setUnreachable(false);
+      setMenuOpen(false);
       setExpired(true);
     };
     window.addEventListener("onesa-session-expired", lost);
@@ -121,7 +124,7 @@ export default function RequireSession({
   }
   const blocked = !identity || expired;
   return (
-    <>
+    <AccountMenuOpen.Provider value={[menuOpen, setMenuOpen]}>
       {blocked && (
         <FeatureShell title={title}>
           {unreachable ? (
@@ -210,10 +213,10 @@ export default function RequireSession({
       {identity && (
         <div key={identity.id} ref={workspace} hidden={blocked}>
           <fieldset className="session-workspace" disabled={blocked}>
-            {children}
+            <AccountContext.Provider value={identity}>{children}</AccountContext.Provider>
           </fieldset>
         </div>
       )}
-    </>
+    </AccountMenuOpen.Provider>
   );
 }
