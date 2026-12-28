@@ -1,7 +1,6 @@
 "use client";
 import {useRecordPage, RecordPageControls, useRecordSelection} from "../lib/record-page";
 import AccountMenu from "../components/account-menu";
-import { accountInitials } from "../lib/account-initials";
 import IndustrialNav from "../components/industrial-nav";
 import {documentationUrls} from "../lib/documentation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -360,7 +359,8 @@ export default function Chat() {
         }
       }
       refreshList();
-      entry.current?.focus({ preventScroll: true });
+      // Someone who has the account menu open meanwhile keeps it: it closes when the focus moves away.
+      if (!document.querySelector('.account-menu-button[aria-expanded="true"]')) entry.current?.focus({ preventScroll: true });
       }
     }
   }
@@ -605,7 +605,6 @@ export default function Chat() {
               </button>
             </>
           )}
-          <Link href="/settings" prefetch={false} className="account-avatar account-avatar-link" aria-label={locale === "de" ? "Mein Konto öffnen" : "Open my account"} title={user.display_name}>{accountInitials(user.display_name)}</Link>
         </header>
         <p className="conversation-status visually-hidden" role="status">{announcement || (busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : ""))}</p>
         <div ref={messageViewport} className="messages" aria-busy={busy} onScroll={event => {

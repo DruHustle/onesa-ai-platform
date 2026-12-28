@@ -36,6 +36,9 @@ sign out. Chat, Knowledge, Agents, Travel and available industrial capabilities
 remain directly accessible. The menu closes after a choice, on a click outside it
 and when the focus leaves it. Escape closes it and returns focus to its button; it
 does not clear the current task or close the phone sidebar.
+In a low window the menu scrolls and Sign out stays in view. In the sidebar the menu
+and its applications list open upwards, so the row someone clicked stays under the
+pointer.
 
 Knowledge separates adding a document, finding a passage and managing documents.
 Upload confirmation follows the successful completion response. Pending actions,

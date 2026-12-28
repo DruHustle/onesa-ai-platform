@@ -78,8 +78,8 @@ test("the conversation header stays on one row on phones in both languages", asy
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 740 });
     for (const [locale, message, toggle, names] of [
-      ["en", "Message Onesa AI", "Toggle conversations", ["Rename", "Delete", "Open my account"]],
-      ["de", "Nachricht an Onesa AI", "Gespräche ein- oder ausblenden", ["Umbenennen", "Löschen", "Mein Konto öffnen"]],
+      ["en", "Message Onesa AI", "Toggle conversations", ["Rename", "Delete"]],
+      ["de", "Nachricht an Onesa AI", "Gespräche ein- oder ausblenden", ["Umbenennen", "Löschen"]],
     ] as const) {
       await page.goto("/");
       await page.evaluate(value => { document.cookie = `onesa_ui_locale=${value}; path=/`; }, locale);
@@ -92,7 +92,7 @@ test("the conversation header stays on one row on phones in both languages", asy
       expect(title.width).toBeGreaterThanOrEqual(60);
       const middle = title.y + title.height / 2;
       for (const name of [toggle, ...names]) {
-        const target = header.getByRole(name === names[2] ? "link" : "button", { name, exact: true });
+        const target = header.getByRole("button", { name, exact: true });
         await expect(target).toBeVisible();
         const box = (await target.boundingBox())!;
         expect(Math.min(box.width, box.height), `${name} at ${width}px`).toBeGreaterThanOrEqual(44);

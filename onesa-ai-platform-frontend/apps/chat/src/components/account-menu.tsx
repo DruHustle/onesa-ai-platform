@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { accountInitials } from "../lib/account-initials";
 import { LanguageSelect, useLocale, useText } from "../lib/i18n";
 import ApplicationsNav from "./applications-nav";
@@ -12,6 +12,9 @@ export type Account = { display_name?: string; identity_mode?: string; administr
 
 /** Who is signed in, for the page header. Null until the session has been checked. */
 export const AccountContext = createContext<Account | null>(null);
+
+/** Whether the menu is open, for a page that replaces its header once the session has been checked. */
+export const AccountMenuOpen = createContext<[boolean, (open: boolean) => void]>([false, () => {}]);
 
 /**
  * One button for everything around the account: settings, language, documentation, other
@@ -27,7 +30,9 @@ export default function AccountMenu({ account, busy = false, onSignOut }: {
   const pathname = usePathname();
   const accountUrl = useOnesaIdentity()?.account_url;
   const name = account?.display_name;
-  const [open, setOpen] = useState(false);
+  const [openBefore, reportOpen] = useContext(AccountMenuOpen);
+  const [open, setOpen] = useState(openBefore);
+  useEffect(() => reportOpen(open), [reportOpen, open]);
   const menu = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
   const panelId = useId(), administrationId = useId();
   useEffect(() => {
@@ -57,6 +62,7 @@ export default function AccountMenu({ account, busy = false, onSignOut }: {
       <button
         ref={button}
         type="button"
+        autoFocus={openBefore} // Only counts at the start: this button took over an open menu.
         className="account-menu-button"
         aria-expanded={open}
         aria-controls={panelId}
@@ -74,6 +80,12 @@ export default function AccountMenu({ account, busy = false, onSignOut }: {
         id={panelId}
         className="account-menu-panel"
         hidden={!open}
+        onClickCapture={event => {
+          // Opening the applications can move the rows, so the rest of a double click chooses nothing.
+          if (event.detail < 2) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
         onClick={event => {
           if (!(event.target as Element).closest("a, button")) return;
           setOpen(false);

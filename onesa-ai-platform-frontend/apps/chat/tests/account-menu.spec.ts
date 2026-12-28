@@ -37,8 +37,15 @@ async function inside(page: Page, target: Locator) {
   expect(box.y + box.height).toBeLessThanOrEqual(view.height);
 }
 
+/** What a click in the middle of this element would reach. */
+const topmost = (target: Locator) => target.evaluate(element => {
+  const box = element.getBoundingClientRect();
+  return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.tagName;
+});
+
 async function accessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  // An open menu covers parts of the links behind it, which counts as "too small" there. The phone test measures the rows itself.
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).disableRules("target-size").analyze();
   expect(violations.map(violation => ({ id: violation.id, targets: violation.nodes.map(node => node.target) }))).toEqual([]);
 }
 
@@ -58,6 +65,8 @@ for (const [path, place] of pages) {
     await expect(page.locator(`[id="${await button.getAttribute("aria-controls")}"]`)).toBeVisible();
     expect(await rows(page)).toEqual(["Settings", "Language", "|", "Documentation", "Onesa applications", "|", "Sign out of Onesa"]);
     await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveAttribute("href", "/settings");
+    // A click anywhere in the language row reaches the list, also on the word beside it.
+    expect(await topmost(page.getByText("Language", { exact: true }))).toBe("SELECT");
     // The applications open inside the menu, and each says that it leaves this workspace.
     await page.getByText("Onesa applications", { exact: true }).click();
     const applications = page.getByRole("navigation", { name: "Onesa applications" }).getByRole("link");
@@ -149,7 +158,8 @@ for (const [path, place] of pages) {
     await accessible(page);
   });
 
-  test(`${place}: in a low window the whole menu can be reached by scrolling`, async ({ page }) => {
+  test(`${place}: in a low window the menu scrolls and signing out stays in view`, async ({ page, browserName }) => {
+    const next = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     await signIn(page, administrator, { independent_documents: true });
     await page.setViewportSize({ width: 1024, height: 340 });
     await page.goto(path);
@@ -157,13 +167,80 @@ for (const [path, place] of pages) {
     const panel = page.locator(".account-menu-panel:visible");
     await inside(page, panel);
     expect(await panel.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
-    const signOut = page.getByRole("button", { name: "Sign out of Onesa" });
-    await signOut.scrollIntoViewIfNeeded();
+    const signOut = page.getByRole("button", { name: "Sign out of Onesa" }), settings = page.getByRole("link", { name: "Settings", exact: true });
     await inside(page, signOut);
-    await page.getByRole("link", { name: "Settings", exact: true }).scrollIntoViewIfNeeded();
-    await inside(page, page.getByRole("link", { name: "Settings", exact: true }));
+    await inside(page, settings);
+    await settings.focus();
+    for (const target of [page.getByLabel("Interface language"), page.getByRole("link", { name: "Documentation", exact: true }),
+      page.getByRole("link", { name: "Internal Documents" }), panel.locator("summary"),
+      page.getByRole("link", { name: "Manage applications" }), page.getByRole("link", { name: "Manage administrators" })]) {
+      await page.keyboard.press(next);
+      await expect(target).toBeFocused();
+      const row = (await target.boundingBox())!, end = (await signOut.boundingBox())!;
+      expect(row.y + row.height, await target.innerText()).toBeLessThanOrEqual(end.y);
+      await inside(page, target);
+    }
   });
 }
+
+test("a second click on the applications never reaches one of them", async ({ page }) => {
+  await signIn(page, administrator, { independent_documents: true });
+  const left: string[] = [];
+  await page.route(url => url.hostname.endsWith("onesa.eu"), route => { left.push(route.request().url()); return route.abort(); });
+  await page.goto("/");
+  const row = page.locator(".account-menu-panel summary"), application = page.getByRole("link", { name: /^Onesa Developer Docs/ });
+  const middle = async () => { const box = (await row.boundingBox())!; return [box.x + box.width / 2, box.y + box.height / 2] as const; };
+  // The list opens away from the row, so the same place opens and closes it.
+  const button = await openAccountMenu(page), place = await middle();
+  await page.mouse.click(...place);
+  await expect(application).toBeVisible();
+  expect(await middle()).toEqual(place);
+  await page.mouse.click(...place);
+  await expect(application).toBeHidden();
+  // In a low window the row stays in view above signing out.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await row.click();
+  await expect.poll(async () => { const box = (await row.boundingBox())!; return box.y + box.height; })
+    .toBeLessThanOrEqual((await page.getByRole("button", { name: "Sign out of Onesa" }).boundingBox())!.y);
+  await inside(page, row);
+  await row.click();
+  await expect(application).toBeHidden();
+  // On a small phone the menu is higher than the window and the row has to move.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.getByRole("button", { name: "Toggle conversations" }).click();
+  await openAccountMenu(page);
+  await page.mouse.dblclick(...await middle());
+  await expect(application).toBeVisible();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  expect(left).toEqual([]);
+});
+
+test("an answer that arrives leaves the open menu alone", async ({ page }) => {
+  await signIn(page);
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/conversations", route => json(route, route.request().method() === "POST"
+    ? { id: "synthetic-chat", title: "A question" } : { items: [], total: 0, limit: 20, offset: 0, next_cursor: null }));
+  await page.route("**/api/v1/conversations/synthetic-chat", route => json(route, { messages: [] }));
+  await page.route("**/api/v1/chat/completions", async route => { await held; await json(route, { error: { code: "unavailable", message: "Try again shortly" } }, 503); });
+  await page.goto("/");
+  const draft = page.getByLabel("Message Onesa AI");
+  await draft.fill("A question");
+  await draft.press("Enter");
+  const button = await openAccountMenu(page), signOut = page.getByRole("button", { name: "Sign out of Onesa" });
+  // Signing out waits for the answer, and looks like it.
+  await expect(signOut).toBeDisabled();
+  await signOut.hover();
+  expect(await signOut.evaluate(element => { const { cursor, backgroundColor } = getComputedStyle(element); return [cursor, backgroundColor]; }))
+    .toEqual(["not-allowed", "rgba(0, 0, 0, 0)"]);
+  // The list is read again at the very end, together with the return to the question box.
+  const end = page.waitForResponse(response => new URL(response.url()).pathname.endsWith("/conversations"));
+  release();
+  await end;
+  await expect(signOut).toBeEnabled();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(draft).not.toBeFocused();
+});
 
 test("in the phone drawer, Escape closes the menu first and the drawer second", async ({ page }) => {
   await signIn(page);
@@ -203,9 +280,16 @@ test("another page shows a neutral button until the person is known, without mov
   const before = await button.boundingBox();
   await button.click();
   expect(await rows(page)).toEqual(["Settings", "Language", "|", "Documentation", "Onesa applications"]);
+  await page.getByRole("link", { name: "Settings", exact: true }).focus();
   release();
   await expect(button).toHaveAccessibleName("Account menu: Synthetic Person");
   expect(await button.boundingBox()).toEqual(before);
+  // The page behind the menu was replaced: the menu is still open and the keyboard is back on its button.
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(button).toBeFocused();
+  await expect(page.getByRole("button", { name: "Sign out of Onesa" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
 });
 
 test("a person without a name still gets the page and can sign out", async ({ page }) => {
