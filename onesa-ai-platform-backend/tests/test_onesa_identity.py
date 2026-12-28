@@ -247,6 +247,25 @@ def test_redirect_and_error_never_forward_secrets_to_another_origin(status):
     assert "private" not in str(failed.value) and TOKEN not in str(failed.value)
 
 
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda client: exchange_code(CONFIG, "one-use-code", "v" * 43, client=client),
+        lambda client: validate_session(CONFIG, TOKEN, client=client),
+        lambda client: revoke_session(CONFIG, TOKEN, client=client),
+    ],
+    ids=["sign-in", "session", "sign-out"],
+)
+def test_a_server_error_stays_temporary_whatever_it_names(call):
+    def respond(_):
+        return httpx.Response(500, json={"error": "access_denied"})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        with pytest.raises(IdentityError) as failed:
+            call(client)
+    assert (failed.value.status, failed.value.code) == (503, "identity_unavailable")
+
+
 def test_oversize_response_is_rejected_and_revocation_is_confidential():
     def oversized(request):
         return httpx.Response(200, content=b" " * 65537)

@@ -41,7 +41,8 @@ class IdentityError(Exception):
     ) -> None:
         super().__init__(message)
         self.code, self.message, self.status = code, message, status
-        # The provider's HTTP status and its OAuth error name, for our own decisions only.
+        # The provider's HTTP status, zero without one, and its OAuth error name. For our own
+        # decisions and log only.
         self.answer = answer
 
 
@@ -247,6 +248,7 @@ def _request(
     own_client = client is None
     connection = client or http_client(patience)
     deadline = time.monotonic() + 2 * patience
+    status = 0
     try:
         with connection.stream(
             "POST",
@@ -258,15 +260,20 @@ def _request(
             follow_redirects=False,
             timeout=httpx.Timeout(patience, connect=min(patience, 3.0)),
         ) as response:
-            if response.status_code in {400, 401, 403}:
+            status = response.status_code
+            if status in {400, 401, 403}:
                 raise IdentityError(
                     "identity_rejected",
                     "Your Onesa session is no longer valid",
-                    answer=(response.status_code, _refusal(response, deadline)),
+                    answer=(status, _refusal(response, deadline)),
                 )
-            if response.status_code != 200:
+            if status != 200:
+                # Temporary for every caller. Only a renewal looks at the name, see refresh().
                 raise IdentityError(
-                    "identity_unavailable", "Onesa sign-in is temporarily unavailable", 503
+                    "identity_unavailable",
+                    "Onesa sign-in is temporarily unavailable",
+                    503,
+                    answer=(status, _refusal(response, deadline)),
                 )
             value = json.loads(_read(response, deadline))
             if not isinstance(value, dict):
@@ -276,7 +283,10 @@ def _request(
         raise
     except (httpx.HTTPError, ValueError, TypeError, UnicodeError, RecursionError):
         raise IdentityError(
-            "identity_unavailable", "Onesa sign-in is temporarily unavailable", 503
+            "identity_unavailable",
+            "Onesa sign-in is temporarily unavailable",
+            503,
+            answer=(status, ""),
         ) from None
     finally:
         if own_client:

@@ -91,6 +91,8 @@ class Auth0:
         self.repeats_auth_time = False
         self.checks_codes = True
         self.names_session = True
+        # Auth0 is reported to answer 500 when a sign-in rule refuses a renewal.
+        self.denial_status = 403
         self.forms: list[dict[str, str]] = []
         self.delay = 0.0
         # What the next renewals meet, in order; afterwards they are answered normally.
@@ -207,7 +209,7 @@ class Auth0:
             )
             if not person.allowed or (person.role != "user" and late):
                 return httpx.Response(
-                    403,
+                    self.denial_status,
                     json={
                         "error": "access_denied",
                         "error_description": "Onesa access is unavailable for this application.",

@@ -354,7 +354,9 @@ def test_new_role_of_administrator_needs_a_code_at_the_next_renewal(world, user)
 # What a renewal may meet.
 
 
-def test_removed_access_ends_the_session_at_the_next_renewal(world, user):
+@pytest.mark.parametrize("status", [403, 500])
+def test_removed_access_ends_the_session_at_the_next_renewal(world, user, status):
+    world.auth0.denial_status = status
     browser = world.sign_in(user)
     phone, _ = world.phone(browser)
     user.allowed = False
@@ -396,6 +398,50 @@ def test_temporary_trouble_keeps_the_session(world, user, monkeypatch, trouble):
     assert (waiting.status_code, waiting.json()["error"]["code"]) == (503, "identity_unavailable")
     world.auth0.outage = None
     assert browser.get(ME).status_code == 200, "the next request tries again"
+
+
+@pytest.mark.parametrize(
+    ("answer", "logged"),
+    [
+        (
+            httpx.Response(500, json={"error": "access_denied", "error_description": "A reason"}),
+            ("refused", 500, "access_denied"),
+        ),
+        (
+            httpx.Response(403, json={"error": "invalid_grant", "error_description": "A reason"}),
+            ("refused", 403, "invalid_grant"),
+        ),
+        ("same token", ("refused", 200, "")),
+        (
+            httpx.Response(500, json={"error": "server_error", "error_description": "A reason"}),
+            ("provider_unavailable", 500, "server_error"),
+        ),
+        (
+            httpx.Response(401, json={"error": "invalid_client"}),
+            ("provider_unavailable", 401, "invalid_client"),
+        ),
+        (
+            httpx.Response(429, json={"error": "too_many_requests"}),
+            ("provider_unavailable", 429, "too_many_requests"),
+        ),
+        (httpx.Response(500, json={"error": "A reason"}), ("provider_unavailable", 500, "")),
+        (httpx.Response(502, text="<html>A reason</html>"), ("provider_unavailable", 502, "")),
+        (httpx.Response(200, text="A reason"), ("provider_unavailable", 200, "")),
+        (httpx.Response(200, json={"id_token": "only"}), ("provider_unavailable", 200, "")),
+        ("timeout", ("provider_unavailable", 0, "")),
+    ],
+    ids=lambda value: " ".join(map(str, value)) if isinstance(value, tuple) else "",
+)
+def test_the_log_shows_the_providers_status_and_error_name(world, user, caplog, answer, logged):
+    browser = world.sign_in(user)
+    world.pass_time(5 * MINUTE)
+    world.auth0.trouble = [answer]
+    assert browser.get(ME).status_code == (401 if logged[0] == "refused" else 503)
+    lines = [record.getMessage() for record in caplog.records]
+    events = [json.loads(line) for line in lines if '"identity_renewal"' in line]
+    names = ("event", "outcome", "status", "error")
+    assert events == [dict(zip(names, ("identity_renewal", *logged), strict=True))]
+    assert "A reason" not in caplog.text and user.email not in caplog.text
 
 
 def test_a_failed_renewal_is_not_repeated_by_every_request(world, user):
