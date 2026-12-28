@@ -95,6 +95,8 @@ for (const [path, place] of pages) {
     await signIn(page);
     await page.goto(path);
     const button = accountMenu(page), settings = page.getByRole("link", { name: "Settings", exact: true });
+    // Until the person is known, the page may still replace this button between the focus and the key.
+    await expect(button).toHaveAccessibleName("Account menu: Synthetic Person");
     for (const key of ["Enter", "Space"]) {
       await button.focus();
       await page.keyboard.press(key);
