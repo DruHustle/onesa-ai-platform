@@ -85,9 +85,13 @@ class _Held:
         return managed_oidc.refresh_token(self.packed)
 
 
-def _report(outcome: str) -> None:
-    # Fixed words only: never a token, a person, a session or the provider's own text.
-    logger.warning(json.dumps({"event": "identity_renewal", "outcome": outcome}))
+def _report(outcome: str, answer: tuple[int, str] | None = None) -> None:
+    # Fixed words, and for a renewal the provider's HTTP status and bounded OAuth error name.
+    # Never a token, a person, a session or the provider's own text.
+    event: dict[str, str | int] = {"event": "identity_renewal", "outcome": outcome}
+    if answer is not None:
+        event["status"], event["error"] = answer
+    logger.warning(json.dumps(event))
 
 
 class Renewals:
@@ -173,10 +177,10 @@ class Renewals:
                 renewed = managed_oidc.refresh(config, current.packed, patience=ANSWER_SECONDS)
             except IdentityError as error:
                 if error.status >= 500:
-                    self._remember_failure(user_id, "provider_unavailable")
+                    self._remember_failure(user_id, "provider_unavailable", error.answer)
                     raise
                 # The sign-in is over for every session that holds it; none may present it again.
-                _report("refused")
+                _report("refused", error.answer)
                 db.execute(delete(IdentitySession).where(IdentitySession.session_id.in_(family)))
                 db.commit()
                 # A refusal may leave the token usable, for example once access is given back.
@@ -262,12 +266,14 @@ class Renewals:
         if not all(ended):
             _report("token_not_ended")
 
-    def _remember_failure(self, user_id: UUID, outcome: str) -> None:
+    def _remember_failure(
+        self, user_id: UUID, outcome: str, answer: tuple[int, str] | None = None
+    ) -> None:
         instant = time.monotonic()
         with self._guard:
             self._failed = {key: at for key, at in self._failed.items() if instant - at < PATIENCE}
             self._failed[user_id] = instant
-        _report(outcome)
+        _report(outcome, answer)
 
     @contextmanager
     def _turn(self, user_id: UUID, patience: float) -> Iterator[None]:
