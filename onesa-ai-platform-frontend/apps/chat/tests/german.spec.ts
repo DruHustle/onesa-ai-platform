@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { openAccountMenu } from "./account-menu";
 
 // Synthetic browser fixtures: the German workspace in formal "Sie", with no English left behind.
 const user = { id: "synthetic-user", display_name: "Synthetic customer", email: "synthetic@example.com" };
@@ -87,7 +88,8 @@ test("de: the empty chat invites a first question in German", async ({ page }) =
   await expect(page.getByRole("button", { name: "Nachricht senden" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Eine komplexe Idee einfach erklären" })).toBeVisible();
   await expect(page.locator(".composer .caption")).toHaveText("KI kann Fehler machen. Prüfen Sie wichtige Informationen.");
-  await expect(page.getByRole("link", { name: "Kontoeinstellungen" })).toHaveAttribute("href", "/settings");
+  await openAccountMenu(page);
+  await expect(page.getByRole("link", { name: "Einstellungen", exact: true })).toHaveAttribute("href", "/settings");
   expect(await englishLeaks(page)).toEqual([]);
   expect(await accessibilityViolations(page)).toEqual([]);
 });

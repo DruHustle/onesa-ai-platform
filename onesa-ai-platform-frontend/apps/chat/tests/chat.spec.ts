@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openAccountMenu } from "./account-menu";
 // In one CI run WebKit left the focused box empty after text was entered within
 // milliseconds of the box appearing. About 8,800 further tries did not repeat it and
 // the cause is unknown, so enter the text again but say so in the log.
@@ -64,6 +65,7 @@ test("register, stream, reopen, rename, delete, sign in", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Saved chat", exact: true }),
   ).toHaveCount(0);
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page

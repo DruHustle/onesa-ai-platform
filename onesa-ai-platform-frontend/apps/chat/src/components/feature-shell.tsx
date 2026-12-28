@@ -1,23 +1,28 @@
 "use client";
-import ApplicationsNav from "./applications-nav";
-import DocumentationNav from "./documentation-nav";
+import AccountMenu, { AccountContext, type Account } from "./account-menu";
+import { useDraftNavigation } from "./draft-navigation";
 import IndustrialNav from "./industrial-nav";
 import DocumentationHelp from "./documentation-help";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useId, useRef, useState } from "react";
-import { LanguageSelect, useLocale, useText } from "../lib/i18n";
+import { useContext, useState } from "react";
+import { forgetGuestChat } from "../lib/guest-chat";
+import { useLocale, useText } from "../lib/i18n";
+import { endSession } from "../lib/sign-out";
 import OnesaLockup from "./onesa-lockup";
 export default function FeatureShell({
   title,
   children,
   contentLang,
   wide = false,
+  account,
 }: {
   title: string;
   children: React.ReactNode;
   contentLang?: "en" | "de";
   wide?: boolean;
+  /** Fresher details than the session check had, after the person changed them on this page. */
+  account?: Account | null;
 }) {
   const { copy, locale } = useLocale();
   const t = useText();
@@ -30,29 +35,30 @@ export default function FeatureShell({
       : pathname.startsWith("/agents") || pathname.startsWith("/work") || pathname.startsWith("/plugins")
         ? "agents"
         : null;
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  const optionsId = useId();
-  const optionsToggle = useRef<HTMLButtonElement | null>(null);
+  const sessionAccount = useContext(AccountContext);
+  const askAboutDrafts = useDraftNavigation(false, false, () => {});
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  async function signOut() {
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      const { redirect, notice } = await endSession();
+      forgetGuestChat();
+      window.location.replace(redirect?.href ?? (notice ? "/?identity=signed_out_here" : "/"));
+    } catch (reason) {
+      setSignOutError((reason as Error).message);
+      setSigningOut(false);
+    }
+  }
   return (
     <main
       className={wide ? "feature-shell feature-shell-wide" : "feature-shell"}
     >
       <header>
-        <div className="feature-brand-row">
-          <Link href="/" className="brand" aria-label={t("Onesa AI home", "Onesa AI Startseite")}>
-            <OnesaLockup/>
-          </Link>
-          <button
-            ref={optionsToggle}
-            className="workspace-options-toggle"
-            type="button"
-            aria-expanded={optionsOpen}
-            aria-controls={optionsId}
-            onClick={() => setOptionsOpen(open => !open)}
-          >
-            {t("Workspace options", "Arbeitsbereich-Menü")}
-          </button>
-        </div>
+        <Link href="/" className="brand" aria-label={t("Onesa AI home", "Onesa AI Startseite")}>
+          <OnesaLockup/>
+        </Link>
         <nav aria-label={t("AI workspace", "KI-Arbeitsbereich")}>
           <Link href="/" aria-current={pathname === "/" ? "page" : undefined}>
             {copy.chat}
@@ -83,36 +89,14 @@ export default function FeatureShell({
           </Link>
           <IndustrialNav />
         </nav>
-        <div
-          id={optionsId}
-          className={`workspace-tools${optionsOpen ? " open" : ""}`}
-          onKeyDown={event => {
-            if (event.key === "Escape" && optionsOpen) {
-              event.preventDefault();
-              setOptionsOpen(false);
-              optionsToggle.current?.focus({ preventScroll: true });
-            }
-          }}
-        >
-          <nav className="workspace-resources" aria-label={t("Workspace resources", "Arbeitsbereich-Ressourcen")}>
-            <Link
-              href="/settings"
-              prefetch={false}
-              aria-current={pathname === "/settings" ? "page" : undefined}
-            >
-              {t("Account settings", "Kontoeinstellungen")}
-            </Link>
-            <DocumentationNav />
-          </nav>
-          <ApplicationsNav />
-          <LanguageSelect />
-        </div>
+        <AccountMenu account={account ?? sessionAccount} busy={signingOut} onSignOut={() => askAboutDrafts(() => void signOut())} />
       </header>
       <section lang={contentLang ?? locale}>
         <div className="feature-heading">
           <h1>{title}</h1>
           {helpTopic && <DocumentationHelp topic={helpTopic} />}
         </div>
+        {signOutError && <p className="error" role="alert">{signOutError}</p>}
         {children}
       </section>
     </main>

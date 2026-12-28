@@ -147,10 +147,10 @@ function AccountSettings() {
   }
 
   return (
-    <FeatureShell title={t("Account settings", "Kontoeinstellungen")}>
+    <FeatureShell title={t("Account settings", "Kontoeinstellungen")} account={user}>
       <p className="intro">
-        {t("Manage your profile and account access. Interface language is saved in this browser using the language menu.",
-          "Verwalten Sie Ihr Profil und Ihren Kontozugang. Die Sprache der Oberfläche wird über das Sprachmenü in diesem Browser gespeichert.")}
+        {t("Manage your profile and account access. Choose the interface language in the account menu; it is saved in this browser.",
+          "Verwalten Sie Ihr Profil und Ihren Kontozugang. Die Sprache der Oberfläche wählen Sie im Kontomenü; sie wird in diesem Browser gespeichert.")}
       </p>
       {error && (
         <p role="alert" className="error">

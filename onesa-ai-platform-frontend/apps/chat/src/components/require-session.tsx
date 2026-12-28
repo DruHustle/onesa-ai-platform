@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, call, ApiError, serviceUnavailable } from "../lib/api";
 import { useLocale } from "../lib/i18n";
+import { AccountContext, type Account } from "./account-menu";
 import FeatureShell from "./feature-shell";
 import OnesaSignIn, { IdentityEntryStatus, ServiceUnreachable, useOnesaIdentity } from "./onesa-sign-in";
-type Identity = { id: string };
+type Identity = Account & { id: string };
 /** The original task stays mounted during same-user reauthentication. */
 export default function RequireSession({
   title,
@@ -210,7 +211,7 @@ export default function RequireSession({
       {identity && (
         <div key={identity.id} ref={workspace} hidden={blocked}>
           <fieldset className="session-workspace" disabled={blocked}>
-            {children}
+            <AccountContext.Provider value={identity}>{children}</AccountContext.Provider>
           </fieldset>
         </div>
       )}

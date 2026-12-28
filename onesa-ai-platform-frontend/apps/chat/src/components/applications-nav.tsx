@@ -10,7 +10,7 @@ export default function ApplicationsNav() {
       <nav aria-label={t("Onesa applications", "Onesa-Anwendungen")}>
         {registry.applications.map(application => (
           <a key={application.id} href={application.href}>
-            {application.label} <span aria-label={t("leaves this workspace", "verlässt diesen Arbeitsbereich")}>↗</span>
+            {application.label} <span role="img" aria-label={t("leaves this workspace", "verlässt diesen Arbeitsbereich")}>↗</span>
           </a>
         ))}
       </nav>

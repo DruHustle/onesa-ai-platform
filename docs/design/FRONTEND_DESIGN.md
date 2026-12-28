@@ -27,12 +27,15 @@ off screen. Users can scroll back through a response without a system-appearance
 change moving their reading position. The composer retains its unsent text; its
 Send control stays on one line and the keyboard shortcuts are visible.
 
-Primary workspace links have full-height touch targets. Account, documentation,
-application links and language controls form a separate resource group. On narrow
-feature pages, the labelled Workspace options button reveals that group while
-Chat, Knowledge, Agents, Travel and available industrial capabilities remain
-directly accessible. Escape closes the resource disclosure and returns focus to
-its button; it does not clear the current task.
+Primary workspace links have full-height touch targets. Everything around the
+account is behind one button with the person's initials: at the end of the Chat
+sidebar and at the right of every other page's header. Both open the same menu
+(`src/components/account-menu.tsx`) in the same order: settings and language;
+documentation and Onesa applications; administration, for administrators only;
+sign out. Chat, Knowledge, Agents, Travel and available industrial capabilities
+remain directly accessible. The menu closes after a choice, on a click outside it
+and when the focus leaves it. Escape closes it and returns focus to its button; it
+does not clear the current task or close the phone sidebar.
 
 Knowledge separates adding a document, finding a passage and managing documents.
 Upload confirmation follows the successful completion response. Pending actions,
