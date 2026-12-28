@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
+import { openAccountMenu } from "./account-menu";
 
 // Register the existing account journey budget before browser/page fixture setup.
 test.describe.configure({ timeout: 90000 });
@@ -36,9 +37,8 @@ test("account profile, session revocation, password rotation and responsive acce
         })
       ).status(),
     ).toBe(200);
-    await page
-      .getByRole("link", { name: "Account settings", exact: true })
-      .click();
+    await openAccountMenu(page);
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
     await page
       .getByLabel("Display name", { exact: true })
       .fill("Updated Tester");
@@ -93,6 +93,7 @@ test("account profile, session revocation, password rotation and responsive acce
       page.getByLabel("Current password", { exact: true }),
     ).toHaveValue("");
     await page.getByRole("link", { name: "Chat", exact: true }).click();
+    await openAccountMenu(page);
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
@@ -105,9 +106,8 @@ test("account profile, session revocation, password rotation and responsive acce
     await expect(
       page.getByRole("button", { name: "＋ New conversation" }),
     ).toBeVisible();
-    await page
-      .getByRole("link", { name: "Account settings", exact: true })
-      .click();
+    await openAccountMenu(page);
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
     await page.getByLabel("Password to export your data").fill(newPassword);
     const downloading = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download account export" }).click();

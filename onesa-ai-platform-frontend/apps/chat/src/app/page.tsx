@@ -1,14 +1,11 @@
 "use client";
 import {useRecordPage, RecordPageControls, useRecordSelection} from "../lib/record-page";
-import ApplicationsNav from "../components/applications-nav";
-import { accountInitials } from "../lib/account-initials";
-import ProductionWorkspaceCue from "../components/production-workspace-cue";
-import DocumentationNav from "../components/documentation-nav";
+import AccountMenu from "../components/account-menu";
 import IndustrialNav from "../components/industrial-nav";
 import {documentationUrls} from "../lib/documentation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import OnesaSignIn, { GuestChatLink, IdentityEntryStatus, ServiceUnreachable, useOnesaIdentity, useReturningVisitor } from "../components/onesa-sign-in";
-import { parseBrowserLogout } from "../lib/identity-method";
+import { endSession } from "../lib/sign-out";
 import { describeAllowance, describeChatFailure, draftRestoredNote } from "../lib/chat-failure";
 
 const MessageContent = lazy(() => import("../components/message-content"));
@@ -362,7 +359,8 @@ export default function Chat() {
         }
       }
       refreshList();
-      entry.current?.focus({ preventScroll: true });
+      // Someone who has the account menu open meanwhile keeps it: it closes when the focus moves away.
+      if (!document.querySelector('.account-menu-button[aria-expanded="true"]')) entry.current?.focus({ preventScroll: true });
       }
     }
   }
@@ -399,19 +397,7 @@ export default function Chat() {
   async function logout() {
     detailRequest.current += 1;
     try {
-      let notice = "";
-      let redirect: URL | null = null;
-      try {
-        const response = await call("/auth/logout", "POST", { browser: true });
-        if (response.status === 200) {
-          const handoff: unknown = await response.json().catch(() => null);
-          redirect = parseBrowserLogout(handoff, window.location.origin);
-          if (!redirect) notice = t("Signed out here. Onesa sign-out could not be opened.", "Hier abgemeldet. Die Onesa-Abmeldung konnte nicht geöffnet werden.");
-        }
-      } catch (reason) {
-        if (!(reason instanceof ApiError && reason.code === "identity_logout_incomplete")) throw reason;
-        notice = reason.message;
-      }
+      const { redirect, notice } = await endSession();
       identityEpoch.current += 1;
       abort.current?.abort();
       setUser(null);
@@ -582,31 +568,10 @@ export default function Chat() {
             </button>
           ))}
           {!history.loading && !history.error && !list.length && (
-            <p className="caption">{t("Your saved conversations appear here.", "Hier erscheinen Ihre gespeicherten Gespräche.")}</p>
+            <p className="caption">{t("No chats yet.", "Noch keine Chats.")}</p>
           )}
         </nav>
-        <nav className="workspace-resources" aria-label={t("Workspace resources", "Arbeitsbereich-Ressourcen")}>
-          <Link href="/settings" prefetch={false}>{t("Account settings", "Kontoeinstellungen")}</Link>
-          <DocumentationNav />
-          {user.administrator && identityMethod?.account_url && (
-            <>
-              <a href={identityMethod.account_url + "?tab=access"}>
-                {locale === "de" ? "Anwendungen verwalten" : "Manage applications"}
-              </a>
-              <a href={new URL("/admin?product=ai", identityMethod.account_url).toString()}>
-                {locale === "de" ? "Onesa-Administratoren verwalten" : "Manage Onesa administrators"}
-              </a>
-            </>
-          )}
-        </nav>
-        <ApplicationsNav />
-        <LanguageSelect />
-        <div className="account">
-          <span className="account-name"><span className="account-avatar" aria-hidden="true">{accountInitials(user.display_name)}</span><span className="account-display-name">{user.display_name}</span></span>
-          <button disabled={busy} onClick={logout}>
-            {user.identity_mode === "onesa" ? (locale === "de" ? "Von Onesa abmelden" : "Sign out of Onesa") : copy.signOut}
-          </button>
-        </div>
+        <AccountMenu account={user} busy={busy} onSignOut={logout} />
       </aside>
       {menu && (
         <button
@@ -616,7 +581,6 @@ export default function Chat() {
         />
       )}
       <section lang={locale} className="main" inert={menu ? true : undefined}>
-        <ProductionWorkspaceCue authenticated />
         <header className="topbar">
           <button
             ref={toggle}
@@ -641,7 +605,6 @@ export default function Chat() {
               </button>
             </>
           )}
-          <Link href="/settings" prefetch={false} className="account-avatar account-avatar-link" aria-label={locale === "de" ? "Mein Konto öffnen" : "Open my account"} title={user.display_name}>{accountInitials(user.display_name)}</Link>
         </header>
         <p className="conversation-status visually-hidden" role="status">{announcement || (busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : ""))}</p>
         <div ref={messageViewport} className="messages" aria-busy={busy} onScroll={event => {

@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
+import { openAccountMenu } from "./account-menu";
 const ownedUsers = new WeakMap<Page, string>();
 const password = "industrial-synthetic-only-password-123!";
 async function headers(context: BrowserContext, origin: string) {
@@ -381,20 +382,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       ]) {
         await page.setViewportSize(viewport);
         for (const locale of ["en", "de"]) {
-          const options = page.getByRole("button", {
-            name: /^(Workspace options|Arbeitsbereich-Menü)$/,
-          });
-          if (viewport.width <= 700) {
-            await options.click();
-            await expect(options).toHaveAttribute("aria-expanded", "true");
-          }
+          const menu = await openAccountMenu(page);
+          await expect(menu).toHaveAttribute("aria-expanded", "true");
           await page
             .getByLabel(/Interface language|Sprache der Oberfläche/)
             .selectOption(locale);
-          if (viewport.width <= 700) {
-            await options.click();
-            await expect(options).toHaveAttribute("aria-expanded", "false");
-          }
+          await menu.click();
+          await expect(menu).toHaveAttribute("aria-expanded", "false");
           await expect(
             page.getByRole("heading", {
               name:
@@ -448,6 +442,7 @@ for (const colorScheme of ["light", "dark"] as const) {
             });
         }
       }
+      await openAccountMenu(page);
       await page
         .getByLabel(/Interface language|Sprache der Oberfläche/)
         .selectOption("en");

@@ -1,4 +1,5 @@
 import { test, expect, type Route } from "@playwright/test";
+import { openAccountMenu } from "./account-menu";
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 test.beforeEach(async ({ page, baseURL }) => {
@@ -55,6 +56,7 @@ test("Industrial navigation requires a valid eligible response and marks German 
   await page.route("**/api/v1/industrial/investigations", route => json(route, { items: [] }));
   await page.goto("/industrial");
   await expect(page.locator('nav[aria-label="AI workspace"] a[href="/industrial"]')).toHaveAttribute("aria-current", "page");
+  await openAccountMenu(page);
   await page.getByLabel("Interface language").selectOption("de");
   const content = page.locator("main.feature-shell > section");
   await expect(content).toHaveAttribute("lang", "de");
@@ -69,6 +71,7 @@ test("Industrial navigation requires a valid eligible response and marks German 
 
 test("Travel content follows the interface language without a reload", async ({ page }) => {
   await page.goto("/travel");
+  await openAccountMenu(page);
   await page.getByLabel("Interface language").selectOption("de");
   const content = page.locator("main.feature-shell > section").last();
   await expect(content).toHaveAttribute("lang", "de");
@@ -91,6 +94,7 @@ test("German investigation keeps untranslated narrative and source passages mark
   await page.route("**/api/v1/industrial/investigations", route => json(route, { items: [{ id: "synthetic-language", status: "ready", revision: 1, payload }] }));
   await page.goto("/industrial");
   await page.getByRole("button", { name: /demo-press-01.*ready/ }).click();
+  await openAccountMenu(page);
   await page.getByLabel("Interface language").selectOption("de");
   await expect(page.locator("main.feature-shell > section")).toHaveAttribute("lang", "de");
   for (const text of ["A synthetic hypothesis.", "An engineer must review this.", "Synthetic limitations only."])

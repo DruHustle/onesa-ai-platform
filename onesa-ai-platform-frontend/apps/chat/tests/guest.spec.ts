@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { accountMenu, openAccountMenu } from "./account-menu";
 
 // Chat without an account: the page people meet first. Answers are synthetic unless a test says otherwise.
 const frames = (...events: [string, unknown][]) =>
@@ -220,10 +221,10 @@ test("a typed question follows the visitor through sign-in, once", async ({ page
   await page.getByLabel("Message Onesa AI").fill("Explain my contract");
   await page.getByRole("navigation", { name: "Onesa AI account" }).getByRole("link", { name: "Sign in" }).click();
   const box = page.getByLabel("Message Onesa AI");
-  await expect(page.getByRole("button", { name: /^Sign out/ })).toBeVisible();
+  await expect(accountMenu(page)).toBeVisible();
   await expect(box).toHaveValue("Explain my contract");
   await page.reload();
-  await expect(page.getByRole("button", { name: /^Sign out/ })).toBeVisible();
+  await expect(accountMenu(page)).toBeVisible();
   await expect(box).toHaveValue("");
 });
 
@@ -256,9 +257,9 @@ test("signing out leaves no earlier visitor chat in the tab", async ({ page }) =
   await box.press("Enter");
   await expect(page.locator(".message.assistant")).toContainText("Private to this tab");
   await page.goto("/");
-  const signOut = page.getByRole("button", { name: /^Sign out/ });
-  await signOut.click();
-  await expect(signOut).toHaveCount(0);
+  const account = await openAccountMenu(page);
+  await page.getByRole("button", { name: /^Sign out/ }).click();
+  await expect(account).toHaveCount(0);
   await page.goto("/start");
   await expect(page.getByRole("heading", { level: 1, name: "Great ideas start with questions." })).toBeVisible();
   await expect(page.locator(".message")).toHaveCount(0);

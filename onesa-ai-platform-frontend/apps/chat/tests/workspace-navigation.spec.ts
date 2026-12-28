@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { accountMenu, openAccountMenu } from "./account-menu";
 
 // Production UI with explicit loopback fixtures; no backend or model acceptance.
 test.beforeEach(async ({ page, baseURL }) => {
@@ -77,8 +78,8 @@ test("the conversation header stays on one row on phones in both languages", asy
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 740 });
     for (const [locale, message, toggle, names] of [
-      ["en", "Message Onesa AI", "Toggle conversations", ["Rename", "Delete", "Open my account"]],
-      ["de", "Nachricht an Onesa AI", "Gespräche ein- oder ausblenden", ["Umbenennen", "Löschen", "Mein Konto öffnen"]],
+      ["en", "Message Onesa AI", "Toggle conversations", ["Rename", "Delete"]],
+      ["de", "Nachricht an Onesa AI", "Gespräche ein- oder ausblenden", ["Umbenennen", "Löschen"]],
     ] as const) {
       await page.goto("/");
       await page.evaluate(value => { document.cookie = `onesa_ui_locale=${value}; path=/`; }, locale);
@@ -91,7 +92,7 @@ test("the conversation header stays on one row on phones in both languages", asy
       expect(title.width).toBeGreaterThanOrEqual(60);
       const middle = title.y + title.height / 2;
       for (const name of [toggle, ...names]) {
-        const target = header.getByRole(name === names[2] ? "link" : "button", { name, exact: true });
+        const target = header.getByRole("button", { name, exact: true });
         await expect(target).toBeVisible();
         const box = (await target.boundingBox())!;
         expect(Math.min(box.width, box.height), `${name} at ${width}px`).toBeGreaterThanOrEqual(44);
@@ -102,26 +103,27 @@ test("the conversation header stays on one row on phones in both languages", asy
   }
 });
 
-test("mobile workspace options preserve the task and return keyboard focus", async ({ page }) => {
+test("the account menu of a page keeps the task and returns keyboard focus on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/knowledge");
   await expect(page.getByRole("heading", { name: "Your knowledge", exact: true })).toBeVisible();
   const query = page.getByLabel("Search your documents", { exact: true });
   await query.fill("Keep this search draft");
-  const options = page.getByRole("button", { name: "Workspace options", exact: true });
-  await expect(options).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("link", { name: "Account settings", exact: true })).toBeHidden();
-  await options.click();
-  await expect(options).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("link", { name: "Account settings", exact: true })).toBeVisible();
+  const menu = accountMenu(page);
+  await expect(menu).toHaveCount(1);
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeHidden();
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
   await page.getByLabel("Interface language").selectOption("de");
   // The page switches language in place: the draft stays and the controls read in German.
   await expect(page.getByLabel("Ihre Dokumente durchsuchen", { exact: true })).toHaveValue("Keep this search draft");
-  await page.getByRole("link", { name: "Kontoeinstellungen", exact: true }).focus();
+  await page.getByRole("link", { name: "Einstellungen", exact: true }).focus();
   await page.keyboard.press("Escape");
-  const translatedOptions = page.getByRole("button", { name: "Arbeitsbereich-Menü", exact: true });
-  await expect(translatedOptions).toBeFocused();
-  await expect(translatedOptions).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toHaveAccessibleName("Kontomenü: Synthetic navigation tester");
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
   const navigation = page.getByRole("navigation", { name: "KI-Arbeitsbereich", exact: true });
   const chat = navigation.getByRole("link", { name: "Chat", exact: true });
   await expect(chat).toBeVisible();
@@ -163,9 +165,9 @@ for (const route of ["/", "/knowledge"]) {
         if (width === 390) await page.getByRole("button", { name: "Toggle conversations" }).click();
       } else {
         await expect(page.getByRole("heading", { name: "Your knowledge", exact: true })).toBeVisible();
-        if (width === 390) await page.getByRole("button", { name: "Workspace options", exact: true }).click();
       }
-      const settings = page.getByRole("link", { name: "Account settings", exact: true });
+      await openAccountMenu(page);
+      const settings = page.getByRole("link", { name: "Settings", exact: true });
       await expect(settings).toBeVisible();
       await settings.hover();
       // A real primary-route prefetch keeps this check meaningful in a production build.

@@ -22,7 +22,7 @@ const lessons = [
     'Open Travel, enter Berlin and choose two days. Generate a plan, save it and reopen the itinerary.',
     'The saved plan shows its first revision. Confirm prices and availability separately before booking.'],
   ['settings', 'Change the interface language',
-    'Open Settings and switch between English and German. Return to Chat and inspect the labels and inference badge.',
+    'Select your initials to open the account menu and switch between English and German. In Chat, inspect the labels and inference badge.',
     'Interface labels change while the configured model stays the same.'],
 ];
 
