@@ -27,7 +27,7 @@
     "promzard": "file:vendor/onesa-promzard-4.0.1-onesa.1.tgz",
     "bin-links": "^7.0.0",
     "libnpmorg": "^9.0.0",
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.25",
     "treeverse": "^3.0.0",
     "@npmcli/fs": "^6.0.0",
     "libnpmdiff": "file:vendor/onesa-libnpmdiff-9.0.4-tar8.1.tgz",
