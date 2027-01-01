@@ -13,7 +13,7 @@ const registrationPath = "https://account.onesa.eu/register?product=ai&platform=
 const features = [
   { path: "/knowledge", icon: "knowledge", screen: "knowledge", en: ["Knowledge", "Answers from your documents, with sources."], de: ["Wissen", "Antworten aus Ihren Dokumenten, mit Quellen."] },
   { path: "/work", icon: "work", screen: "work", en: ["Work", "Big requests, broken into clear steps."], de: ["Arbeiten", "Große Aufträge in klaren Schritten."] },
-  { path: signInPath, icon: "chat", screen: null, en: ["Chat", "Ask, draft and pick up where you left off."], de: ["Chat", "Fragen, entwerfen und dort weitermachen, wo Sie aufgehört haben."] },
+  { path: signInPath, icon: "chat", screen: null, en: ["Chat", "Ask, draft and think things through."], de: ["Chat", "Fragen, entwerfen und Gedanken ordnen."] },
   { path: "/agents", icon: "agents", screen: null, en: ["Agents", "Nothing runs until you give permission."], de: ["Agenten", "Nichts läuft ohne Ihre Erlaubnis."] },
   { path: "/plugins", icon: "plugins", screen: null, en: ["Plugins", "See which tools your workspace allows."], de: ["Plugins", "Sehen, welche Werkzeuge freigegeben sind."] },
   { path: "/travel", icon: "travel", screen: null, en: ["Travel", "Trip ideas, neatly organised."], de: ["Reisen", "Reiseideen, übersichtlich geordnet."] },

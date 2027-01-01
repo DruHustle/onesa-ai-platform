@@ -21,7 +21,8 @@
   first page for anyone with a session, because it is then their private chat.
 
 - Say what an account adds in the chat without an account: the heading promised to pick up
-  where the visitor left off, but only a question that was not sent yet is carried over.
+  where the visitor left off, but only a question that was not sent yet is carried over. The
+  Chat card on "What Onesa AI can do" no longer promises it either.
 
 - Keep a new answer on the website's screen as soon as it is complete, also when the saved
   chat cannot be read again at that moment.
