@@ -44,8 +44,9 @@ such as `secrets/` when a later line re-includes a file name, for example
 `!.env.example`.
 
 The patch runs only those partial matches with a second copy of the rule that does not
-set `matchBase`. On about 7,900 random folder trees the file lists were identical to
-unpatched ignore-walk with minimatch 11.0.28. The packlist tests cover the known cases.
+set `matchBase`. In about 7,900 comparisons (about 660 random folder trees with
+12 random ignore files each) the file lists were identical to unpatched ignore-walk with
+minimatch 11.0.28. The packlist tests cover the known cases.
 
 Remove the patch when upstream ignore-walk handles this itself.
 
