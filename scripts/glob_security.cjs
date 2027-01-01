@@ -23,8 +23,8 @@ function callableConsumer(requireFrom, parent) {
     assert.equal(digest(fs.readFileSync(path.join(root, archive))), record.archive_sha256);
   }
   const adapter = createRequire(entry);
-  // The adapter's minimatch-fixed alias selects the patched upstream release (GHSA-3924-r96c-gp9w).
-  assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.10');
+  // The adapter's minimatch-fixed alias selects the patched upstream release (GHSA-69rp-mmxg-f33g).
+  assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.28');
   assert.equal(consumer('minimatch'), adapter('minimatch-fixed').minimatch);
   return entry;
 }

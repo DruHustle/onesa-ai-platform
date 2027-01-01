@@ -1,13 +1,13 @@
 # Owner tool archive consumers
 
-The isolated Vercel and npm tools use the genuine upstream `tar@8.0.5` package.
+The isolated Vercel and npm tools use the genuine upstream `tar@8.2.2` package.
 Their six existing tar consumers need API changes because tar 8 replaces the
 old Node writable/Minipass APIs with promise, Web Stream, and explicit synchronous
 operations. Replacing the dependency version alone does not provide compatibility.
 
 `UPSTREAM.json` binds each original npm tarball's URL, SHA-512 integrity, SHA-256,
 license files, explicit source patch, and reproducible replacement archive. All
-original package files and licenses are retained. The `+onesa.tar8.1` build
+original package files and licenses are retained. The `+onesa.tar8.2` build
 metadata distinguishes these local modifications while preserving upstream
 version precedence for semver and advisory ranges. The archives are local to the
 owner tools; no package is published to npm.
@@ -35,6 +35,10 @@ owner tools; no package is published to npm.
   listing. The complete official archive integrity is checked first, and both
   original file hashes must match before either replacement is written. npm's
   original license and source-patch provenance accompany the overlay.
+
+Revision `tar8.2` changes only the declared tar version, from 8.0.5 to 8.2.2. That is
+the first release outside every tar advisory published in December 2026. The source
+changes are the same as in `tar8.1`, which the npm overlay keeps as its revision.
 
 The pinned Vercel/npm tool versions, credential custody, provider protocols,
 deployment authority and existing security thresholds are unchanged. Existing

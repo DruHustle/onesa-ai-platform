@@ -275,8 +275,8 @@ also protects the MCP bridge's shared response reader.
 Docs and owner dependency regressions exercise the installed package entry points
 for [minimatch globparts amplification](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249)
 and [glob traversal after cancellation](https://github.com/isaacs/node-glob/security/advisories/GHSA-3g3m-2fjr-6pw4).
-The affected modern consumers use exact upstream minimatch 11.0.10 and glob 14.0.6.
-Only serve-handler 6.1.7, @ts-morph/common 0.11.1 and Redocly 1.34.20 receive the reviewed callable
+The affected modern consumers use exact upstream minimatch 11.0.28 and glob 15.0.14.
+Only serve-handler 6.1.7, @ts-morph/common 0.11.1 and Redocly 1.34.25 receive the reviewed callable
 entry-point adapter; it delegates to the fixed upstream matcher without copying
 the old implementation. `make docs-security-pack` regenerates the source/archive
 provenance and identical owner-image copy. Preserve upstream license and hashes.
@@ -288,7 +288,7 @@ infra/oracle/vercel-tools` and `npm ci --ignore-scripts --prefix
 infra/oracle/npm-runtime`, then `node --test
 scripts/release/oracle_dependency_security.test.cjs`. It checks the real NFT,
 TypeScript/config, npm workspace and packlist consumers and asserts that both
-promise and streaming glob calls stop filesystem reads after cancellation. It also
+promise and async-iterator glob calls stop filesystem reads after cancellation. It also
 runs hostile context keys against the installed promzard, whose reviewed source
 patch is recorded in `infra/oracle/security-patches`.
 Adversarial matching runs in a worker with memory/time bounds so a regression
@@ -297,7 +297,7 @@ the actual owner-image build and its separate offline provider protocol tests.
 Local package tests cannot replace those image checks or hosted qualification.
 
 Chat's exact eslint 10.12.0, @eslint/config-array 0.23.5 and TypeScript ESTree
-8.71.1 consumers use scoped upstream minimatch 11.0.12 overrides. Run `node --test
+8.71.1 consumers use scoped upstream minimatch 11.0.28 overrides. Run `node --test
 scripts/test_lint_globs.cjs` after the locked Chat install, then
 `make frontend-check`. Real ESLint fixtures must retain file discovery, dotfiles,
 directory ignores, negation, unmatched-pattern errors and fatal parse diagnostics;

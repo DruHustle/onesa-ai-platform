@@ -32,7 +32,7 @@ function run(args, cwd, directory) {
 
 test('complete owner npm CLI packs and installs local archives with exact patched source', {timeout: 30000}, async t => {
   assert.equal(requireFrom('./package.json').version, '12.2.1');
-  assert.equal(requireFrom('tar/package.json').version, '8.0.5');
+  assert.equal(requireFrom('tar/package.json').version, '8.2.2');
   const provenance = requireFrom('./onesa-tar8-source.json');
   for (const file of provenance.files) {
     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(source, file.path))).digest('hex'), file.patched_sha256);

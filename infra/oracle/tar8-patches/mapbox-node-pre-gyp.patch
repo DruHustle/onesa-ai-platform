@@ -82,7 +82,7 @@
 +++ b/package.json
 @@ -4 +4 @@
 -  "version": "2.0.3",
-+  "version": "2.0.3+onesa.tar8.1",
++  "version": "2.0.3+onesa.tar8.2",
 @@ -32 +32 @@
 -    "tar": "^7.4.0"
-+    "tar": "8.0.5"
++    "tar": "8.2.2"

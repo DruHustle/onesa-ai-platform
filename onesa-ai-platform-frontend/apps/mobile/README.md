@@ -54,8 +54,8 @@ npm run prebuild
 node scripts/check-native-projects.mjs
 ```
 
-The `overrides` entry in `package.json` holds Expo's build tooling at minimatch 11.0.12
-to address GHSA-2mvf-44v5-7m6v and GHSA-49wm-jrhm-7jr8.
+The `overrides` entry in `package.json` holds Expo's build tooling at minimatch 11.0.28,
+which is outside every minimatch advisory in GitHub's advisory database on 1 January 2027.
 `@expo/fingerprint` still declares minimatch 10. Remove the override once Expo's own
 range reaches a patched release and `npm audit` stays clean without it.
 

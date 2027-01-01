@@ -197,10 +197,28 @@ test('every affected transitive consumer uses the reviewed local fixes',()=>{
  }
 });
 
+test('GHSA-fqqw-8w82-9whr: both HTML writers keep documentation markup unchanged',async()=>{
+ // html-minifier-terser has no fixed release. Neither consumer may reach a real copy of it.
+ const lock=JSON.parse(fs.readFileSync(path.join(root,'onesa-ai-platform-frontend/apps/docs/package-lock.json'),'utf8'));
+ const copies=Object.entries(lock.packages).filter(([key])=>/(^|\/)node_modules\/html-minifier-(terser|next)$/.test(key));
+ const record=manifest['html-minifier-passthrough'];
+ assert.deepEqual(copies.map(([key,entry])=>[key,entry.name,entry.integrity]),
+  [['node_modules/html-minifier-terser','@onesa/html-minifier-passthrough',record.npm_integrity]]);
+ const bundler=createRequire(docsRequire.resolve('@docusaurus/core/package.json')).resolve('@docusaurus/bundler');
+ for(const consumer of [bundler,docsRequire.resolve('html-webpack-plugin')]){
+  const directory=path.dirname(createRequire(consumer).resolve('html-minifier-terser'));
+  for(const [file,digest] of Object.entries(record.shipped_files)) assert.equal(hash(fs.readFileSync(path.join(directory,file))),digest,file);
+ }
+ const {minify}=await createRequire(bundler)('./minifyHtml').getHtmlMinifier({type:'terser'});
+ const pages=['<!DOCTYPE html><html><body><!-- --><p class="">a &lt;% b %&gt; c</p></body></html>',
+  '<a href="java&#115;cript:0" title="&lt;script&gt;">x</a>','<noscript><p title="</noscript><img src=x>"></noscript>','<div>'.repeat(50000)];
+ for(const html of pages) assert.deepEqual(await minify(html),{code:html,warnings:[]});
+});
+
 test('GHSA-g3hv-75wg-m249: installed Docs matchers bound amplification and preserve reviewed syntax',async()=>{
  const legacy=callableConsumer(docsRequire,'serve-handler');
  const swagger=createRequire(docsRequire.resolve('@swagger-api/apidom-reference'));
- assert.equal(swagger('minimatch/package.json').version,'11.0.10');
+ assert.equal(swagger('minimatch/package.json').version,'11.0.28');
  for(const entry of [legacy,swagger.resolve('minimatch')]){
   compatiblePatterns(entry);
   await boundedPattern(entry, {allowExpansionLimit: true});

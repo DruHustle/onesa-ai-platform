@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "tar": {
-    "version": "8.0.5",
-    "source": "https://registry.npmjs.org/tar/8.0.5",
-    "archive_sha256": "0105d40ba4e9add00bff55c5f55cfad7a678b8f614dcb4af59c04078d96f41c3",
+    "version": "8.2.2",
+    "source": "https://registry.npmjs.org/tar/8.2.2",
+    "archive_sha256": "56e9f9dc7e13a5b5149a3efde1a3168ddd50acf6b72e27df678bbfb859778b7e",
     "license": "BlueOak-1.0.0",
-    "git_head": "d33749a3dfde56a50aad02759691d9c4894a5143"
+    "git_head": "6bcb46210f67d8d72821f66ba500b095283c9f98"
   },
   "packages": [
     {
@@ -20,9 +20,9 @@
       "archive_bytes": 47769,
       "files": 41,
       "expanded_bytes": 192858,
-      "version_patched": "2.0.3+onesa.tar8.1",
+      "version_patched": "2.0.3+onesa.tar8.2",
       "patch": "infra/oracle/tar8-patches/mapbox-node-pre-gyp.patch",
-      "patch_sha256": "9f20b6d31be55ba68bee8dd1849d07d72072932198861fdf7f6100d987ed035a",
+      "patch_sha256": "55d5999a68cd2d77e8df63b3f0023c48f35b40d89959f85a64ee961054e0f1f7",
       "changed_files": [
         "lib/install.js",
         "lib/package.js",
@@ -34,10 +34,10 @@
           "sha256": "5e3b2b8138f20dbf2e7558d81b8bcad48d0f45b731eb276fa4de21b94f4447bd"
         }
       ],
-      "output": "infra/oracle/vercel-tools/vendor/onesa-mapbox-node-pre-gyp-2.0.3-tar8.1.tgz",
-      "output_sha256": "5a3f505b761fc67f642881b61a961de015a478d1e4df1ad0b3916bc327b3f5bd",
-      "output_integrity": "sha512-fLMjdhyL68qVpW8XFW4T/lx51S4t7T4pLfjTmSKSYazXu3HcJe8zkAAOIlnAMMEs8btLk1uyjRtGZCEpPGLBnA==",
-      "output_bytes": 47847
+      "output": "infra/oracle/vercel-tools/vendor/onesa-mapbox-node-pre-gyp-2.0.3-tar8.2.tgz",
+      "output_sha256": "d9b6d60182b74e21948ffac2893456d85e448146719901ae266a7c6af45296b2",
+      "output_integrity": "sha512-QKRAUdU0JRf1mLOAG6VrcY+Ph6V/Pf6yxf86w3BXNkFiNcSQLO2219IgQFROXlwO3+xfNmljBzoLLF17Z18Org==",
+      "output_bytes": 47845
     },
     {
       "name": "@vercel/container",
@@ -51,9 +51,9 @@
       "archive_bytes": 36478,
       "files": 3,
       "expanded_bytes": 141158,
-      "version_patched": "22.0.1+onesa.tar8.1",
+      "version_patched": "22.0.1+onesa.tar8.2",
       "patch": "infra/oracle/tar8-patches/vercel-container.patch",
-      "patch_sha256": "0eca8e02bbb2c31288a029249ab409bbd71250214ef46588a8b49eb478167cb2",
+      "patch_sha256": "a7afd3b78f14d6304a7878ba111d158e6b901d38a9b0a3156a0e1bdf69c7e23f",
       "changed_files": [
         "dist/index.js",
         "package.json"
@@ -64,10 +64,10 @@
           "sha256": "b070d77bfb2c52a1dd6996de0ce5f64c49a0ca55c889b163a963ddf5cb001ee2"
         }
       ],
-      "output": "infra/oracle/vercel-tools/vendor/onesa-vercel-container-22.0.1-tar8.1.tgz",
-      "output_sha256": "ff615e6d2784dbc12ede11d7be80d789145703e9c73b612225a171c354b2222e",
-      "output_integrity": "sha512-q8ARU9xca5fClrwzuV0W4cPeAMNKZZEEoql3kdObQK6dm47KrAXhGMgNE09Nn+nQ6ju2PNrO9vF6d7vE6BbjNw==",
-      "output_bytes": 36270
+      "output": "infra/oracle/vercel-tools/vendor/onesa-vercel-container-22.0.1-tar8.2.tgz",
+      "output_sha256": "a8c3a3ec19b66309303973cb1c3c59141324ba9aae7edf8fb0f1c2596b25217a",
+      "output_integrity": "sha512-a6yvi4c5q9pjNKwz0IKugx15QNpSTm0ntw+iVpTzKIuH8q6qGBGswXbe59iBtIFSLzw1uhGNT7DF+ZjaL47fVw==",
+      "output_bytes": 36269
     },
     {
       "name": "@vercel/fun",
@@ -81,9 +81,9 @@
       "archive_bytes": 36735,
       "files": 129,
       "expanded_bytes": 145377,
-      "version_patched": "1.3.6+onesa.tar8.1",
+      "version_patched": "1.3.6+onesa.tar8.2",
       "patch": "infra/oracle/tar8-patches/vercel-fun.patch",
-      "patch_sha256": "6fa6f5a9cf0b44e64e0eb5173b357c4214793af2a98bf0cdb24a8a8049aac3ee",
+      "patch_sha256": "640d8f332263b423483d10f9515dbcc5f70efb8efdaf759b9de0138d0a7cc005",
       "changed_files": [
         "dist/src/install-node.js",
         "dist/src/install-python.js",
@@ -95,10 +95,10 @@
           "sha256": "57733ccccc79a9a3638bbb06387027b2e2271ec5efb181234f872532354d09c3"
         }
       ],
-      "output": "infra/oracle/vercel-tools/vendor/onesa-vercel-fun-1.3.6-tar8.1.tgz",
-      "output_sha256": "7f523fecc34089cf64b3620f02620120cf2232715ce6beeafc0629f1aba0fbba",
-      "output_integrity": "sha512-v3XZ5l5WcSGWkuVnWZTrwg7kpD/ECL2H5qp34e4Kmgn57pRSOJp6hYju6h3zfvjwm7Qz3/FYeMJMZi+WJKlMwA==",
-      "output_bytes": 38371
+      "output": "infra/oracle/vercel-tools/vendor/onesa-vercel-fun-1.3.6-tar8.2.tgz",
+      "output_sha256": "ae13893aa71ed98d33e61d3c427910fe6748bf27b26471520b6940754be1683a",
+      "output_integrity": "sha512-7k1DEgCfCtyyCyLirLbSBYJCbC4emjF8d6TUfJOwiuvNPc6dYVZNDfo/YCzMKrNH4OAjYDnodwZ2GOQnK0XwQw==",
+      "output_bytes": 38368
     },
     {
       "name": "pacote",
@@ -112,9 +112,9 @@
       "archive_bytes": 25876,
       "files": 18,
       "expanded_bytes": 82685,
-      "version_patched": "22.0.1+onesa.tar8.1",
+      "version_patched": "22.0.1+onesa.tar8.2",
       "patch": "infra/oracle/tar8-patches/pacote.patch",
-      "patch_sha256": "e6e7572b5ced7bab6db9114273bb76d1788b1b3f1d5d007029f455238473ddd7",
+      "patch_sha256": "6cdfdb49e605753ffeef441b5403650ff0fbedb27da809b57f6bd9b2a12f7674",
       "changed_files": [
         "lib/dir.js",
         "lib/fetcher.js",
@@ -127,10 +127,10 @@
           "sha256": "36ec394cd0f976603cfec687c19175a703c1c0d9db717a76915391e756522c8e"
         }
       ],
-      "output": "infra/oracle/npm-runtime/vendor/onesa-pacote-22.0.1-tar8.1.tgz",
-      "output_sha256": "76d33988dcebe195f3dfaac888481feb78681b196d0fe985209b8147c5843de9",
-      "output_integrity": "sha512-goXS+IXE5fk9EbF1IMPtEtsvd6TXwTLb0grsKiwxBF3Jrs3ZUmlidZlYfyMrUq4fObEDZu5f8sbksgzQu0SwaQ==",
-      "output_bytes": 25211
+      "output": "infra/oracle/npm-runtime/vendor/onesa-pacote-22.0.1-tar8.2.tgz",
+      "output_sha256": "2e3b817837c93d2d437bb9ed56aaa6c1207fb22493bd1ba4854ba52f46209753",
+      "output_integrity": "sha512-+FXBh76RScy6R/zkHkM7oiJ4fBCNU+uvUMtYSlqkJzPw6WMCv1ditHhCWHq3sRNYmGgAvZVbG9yPB5SKa0VdfA==",
+      "output_bytes": 25213
     },
     {
       "name": "node-gyp",
@@ -144,9 +144,9 @@
       "archive_bytes": 466065,
       "files": 112,
       "expanded_bytes": 1888634,
-      "version_patched": "13.1.0+onesa.tar8.1",
+      "version_patched": "13.1.0+onesa.tar8.2",
       "patch": "infra/oracle/tar8-patches/node-gyp.patch",
-      "patch_sha256": "6a3aeb5c44d96619aff1326bcbfe56e4a772b67b35db6c4b31e86032c49e18d0",
+      "patch_sha256": "47c2433688ce445cd22620f8520a14d5090666850231f428000347e5f7f62d72",
       "changed_files": [
         "lib/install.js",
         "package.json"
@@ -173,10 +173,10 @@
           "sha256": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5"
         }
       ],
-      "output": "infra/oracle/npm-runtime/vendor/onesa-node-gyp-13.1.0-tar8.1.tgz",
-      "output_sha256": "5130b7a403eab79c54bca06fb83cc32cd51ee0c7f3b1463aaa2350d077fc740c",
-      "output_integrity": "sha512-FEPqWE4iSv3w9ydXMGDh6AGqpxvtCLKuI5lj+wfucuE3Vjfb6JpbBsF6B6afQuJqJcadmzR4pLLKxw0V7EheQQ==",
-      "output_bytes": 464111
+      "output": "infra/oracle/npm-runtime/vendor/onesa-node-gyp-13.1.0-tar8.2.tgz",
+      "output_sha256": "6d3107e638114595cb13995af4327e327b6aeee0d98427b79675771d4700a1cb",
+      "output_integrity": "sha512-zOHy7WYSlcJ4hugx46WxwJIYf4FJQSY3Jm9jZkyDkB8wL8GChahHYVHFejqD2rYD0VmA+th84izx/I4jqWheTw==",
+      "output_bytes": 464112
     },
     {
       "name": "libnpmdiff",
@@ -190,9 +190,9 @@
       "archive_bytes": 6240,
       "files": 8,
       "expanded_bytes": 15175,
-      "version_patched": "9.0.4+onesa.tar8.1",
+      "version_patched": "9.0.4+onesa.tar8.2",
       "patch": "infra/oracle/tar8-patches/libnpmdiff.patch",
-      "patch_sha256": "2d9d30d6c2dd152999d73dbd61981506c05f7d889db1573e96e09afa2cb848f2",
+      "patch_sha256": "1e23bacaeb4faa8fc12f2de8dbfa70bbae52c842089bdc66704f909df27ccc30",
       "changed_files": [
         "lib/tarball.js",
         "lib/untar.js",
@@ -204,10 +204,10 @@
           "sha256": "7967f87257c7d5f0ef29012d472a8b99a0fb1c5202b6d861a2c81671329a2ee4"
         }
       ],
-      "output": "infra/oracle/npm-runtime/vendor/onesa-libnpmdiff-9.0.4-tar8.1.tgz",
-      "output_sha256": "5a8e8a941b45bf9224653adf1bb868ccc02846c2de17541d77104c0cfc5fb596",
-      "output_integrity": "sha512-dgJ5cCKPGCNjAX1YsRYYN3oZHY2ZA5hc/+myXOyOHJ+hf2sdkCRzBDNUP9XQOsAZLaK+QO0RD3pNs7YGL/5C7w==",
-      "output_bytes": 6176
+      "output": "infra/oracle/npm-runtime/vendor/onesa-libnpmdiff-9.0.4-tar8.2.tgz",
+      "output_sha256": "e62ed9945e83835fc134d8407df5e0cd4067ef9e912da7b0bda54e9fae22124d",
+      "output_integrity": "sha512-k3PqO+GP2QdiwHeYtq9M8NvdouUxzUihC1nYjXTm+9Q1jz/InaAzyjl5zraelicod+ECgruh3Hj0PpV7EVtY6Q==",
+      "output_bytes": 6179
     }
   ]
 }

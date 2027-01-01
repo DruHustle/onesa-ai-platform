@@ -64,11 +64,11 @@ test('all six installed consumers resolve genuine tar 8 with preserved upstream 
     const owner = spec.folder === 'vercel-tools' ? cli : runtime;
     const packageFile = owner.resolve(spec.name + '/package.json');
     const installed = JSON.parse(fs.readFileSync(packageFile));
-    assert.equal(installed.version, spec.version + '+onesa.tar8.1');
+    assert.equal(installed.version, spec.version + '+onesa.tar8.2');
     assert.equal(runtime('semver').compare(installed.version, spec.version), 0);
     const requireFrom = createRequire(packageFile);
-    assert.equal(requireFrom('tar/package.json').version, '8.0.5');
-    assert.equal(installed.dependencies.tar, '8.0.5');
+    assert.equal(requireFrom('tar/package.json').version, '8.2.2');
+    assert.equal(installed.dependencies.tar, '8.2.2');
     const lock = JSON.parse(fs.readFileSync(path.join(root, 'infra/oracle', spec.folder, 'package-lock.json')));
     assert.equal(lock.packages['node_modules/' + spec.name].integrity, spec.output_integrity);
     const data = fs.readFileSync(path.join(root, spec.output));
@@ -85,7 +85,7 @@ test('all six installed consumers resolve genuine tar 8 with preserved upstream 
   for (const folder of ['vercel-tools', 'npm-runtime']) {
     const lock = JSON.parse(fs.readFileSync(path.join(root, 'infra/oracle', folder, 'package-lock.json')));
     const selected = Object.entries(lock.packages).filter(([name]) => /(^|\/)node_modules\/tar$/.test(name));
-    assert.deepEqual(selected.map(([, value]) => value.version), ['8.0.5']);
+    assert.deepEqual(selected.map(([, value]) => value.version), ['8.2.2']);
   }
 });
 
