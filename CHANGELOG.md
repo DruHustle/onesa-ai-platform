@@ -12,6 +12,9 @@
   the same chat and looks in the same documents again. Installed phone apps show the kept
   text without the note until their next update. No database change is needed.
 
+- Show the passages behind an answer. Below an answer the website now has one line per
+  document, such as "Handbook.pdf, 3 passages", and opens the passages right there.
+
 - Put settings, language, documentation, Onesa applications, administration and
   signing out into one account menu. It opens from the person's initials, at the end of
   the chat sidebar and at the top right of every other page, so people can now sign out

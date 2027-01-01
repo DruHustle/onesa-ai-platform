@@ -224,6 +224,46 @@ test("a refused Continue can be pressed again and puts no words into the message
   await expect(button).toBeEnabled();
 });
 
+for (const [locale, words] of Object.entries({
+  en: { three: "Handbook.pdf, 3 passages", one: "Notes.txt, 1 passage" },
+  de: { three: "Handbook.pdf, 3 Textstellen", one: "Notes.txt, 1 Textstelle" },
+}))
+  for (const colorScheme of ["light", "dark"] as const)
+    test(`${locale}, ${colorScheme}: the passages behind an answer open under its document as plain text`, async ({ page, context, baseURL }) => {
+      await context.addCookies([{ name: "onesa_ui_locale", value: locale, url: baseURL || "http://localhost:3100" }]);
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width: 320, height: 720 });
+      const hostile = '<img src=x onerror="document.title=1"> **not bold** [link](https://example.test)\nSecond line ' + "x".repeat(400);
+      const passage = (document_id: string, title: string, chunk: number, text: string) => ({ document_id, title, chunk, text, distance: 0.2, embedding_version: "fixture" });
+      await page.route("**/conversations/saved-conversation", route => json(route, { messages: [
+        { id: "question", role: "user", content: { text: "Plan" } },
+        { id: "answer", role: "assistant", content: { text: "The plan.", sources: [
+          passage("one", "Handbook.pdf", 7, "Last passage"), passage("two", "Notes.txt", 0, "Only passage"),
+          passage("one", "Handbook.pdf", 2, hostile), passage("one", "Handbook.pdf", 0, "First passage"),
+        ] } },
+      ] }));
+      await page.goto("/?conversation=saved-conversation");
+      const sources = page.locator(".message.assistant .sources"), line = sources.getByText(words.three, { exact: true });
+      await expect(sources.locator("summary")).toHaveText([words.three, words.one]);
+      await expect(sources.getByText("First passage")).toBeHidden();
+      expect((await line.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await line.click();
+      const passages = sources.locator("details").first().locator("p");
+      await expect(passages).toHaveText(["First passage", hostile, "Last passage"]);
+      await expect(passages.nth(1)).toBeVisible();
+      await expect(sources.locator("img, a, strong, b")).toHaveCount(0);
+      await expect(sources.getByText("Only passage")).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await page.locator(".messages").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      expect(await accessibilityViolations(page)).toEqual([]);
+      // The keyboard closes and opens it too.
+      await line.focus();
+      await page.keyboard.press("Enter");
+      await expect(sources.getByText("First passage")).toBeHidden();
+      await page.keyboard.press("Space");
+      await expect(sources.getByText("First passage")).toBeVisible();
+    });
+
 test("account settings ask a signed-out visitor to sign in", async ({ page }) => {
   await page.route("**/api/v1/auth/me", route => json(route, { error: { code: "unauthorized", message: "Sign in" } }, 401));
   await page.goto("/settings");

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { continueRequest, isShortened } from "./saved-answer.ts";
+import { citedDocuments, continueRequest, isShortened } from "./saved-answer.ts";
 
 test("only an answer that the service marked counts as shortened", () => {
   assert.equal(isShortened({ text: "Half", truncated: true }), true);
@@ -13,4 +13,18 @@ test("the API knows the words that Continue sends", async () => {
   const api = await readFile(new URL("../../../onesa-ai-platform-backend/app/chat.py", import.meta.url), "utf8");
   const known = /CONTINUE_REQUESTS = \(([\s\S]*?)\n\)/.exec(api)[1];
   for (const locale of ["en", "de"]) assert.ok(known.includes(`"${continueRequest(locale)}"`), locale);
+});
+
+test("passages are grouped by document, in reading order, and keep their text untouched", () => {
+  const passage = (document_id, title, chunk, text) => ({ document_id, title, chunk, text, distance: 0.1 });
+  const documents = citedDocuments([
+    passage("a", "Handbook.pdf", 4, "<b>Later</b> **words**"), passage("b", "Notes.txt", 0, "Only one"), passage("a", "Handbook.pdf", 1, "Earlier"),
+  ]);
+  assert.deepEqual(documents.map(({ id, title, passages }) => [id, title, passages.map(({ text }) => text)]), [
+    ["a", "Handbook.pdf", ["Earlier", "<b>Later</b> **words**"]], ["b", "Notes.txt", ["Only one"]],
+  ]);
+  // Two documents may share a name; they stay apart.
+  assert.equal(citedDocuments([passage("a", "Same.pdf", 0, "1"), passage("b", "Same.pdf", 0, "2")]).length, 2);
+  for (const nothing of [undefined, null, "text", [null, 7, {}, { document_id: "a", title: "No text" }]])
+    assert.deepEqual(citedDocuments(nothing), []);
 });

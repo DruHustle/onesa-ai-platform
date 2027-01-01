@@ -15,7 +15,7 @@ type Conversation = { id: string; title: string };
 type Message = {
   id: string;
   role: string;
-  content: { text: string; sources?: { document_id: string; title: string }[]; truncated?: unknown };
+  content: { text: string; sources?: unknown; truncated?: unknown };
 };
 import { chatEvents } from "../../../../packages/api-client/sse";
 import { continueRequest, isShortened } from "../../../../packages/api-client/saved-answer";
@@ -25,6 +25,7 @@ import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
 import OnesaLockup from "../components/onesa-lockup";
 import { AuthShell } from "../components/opening";
+import AnswerSources from "../components/answer-sources";
 import { SendIcon, StopIcon, useGrowingBox } from "../components/chat-box";
 import { forgetGuestChat, readDraft, writeDraft } from "../lib/guest-chat";
 export default function Chat() {
@@ -650,16 +651,7 @@ export default function Chat() {
                   )}
                 </div>
               )}
-              {!!m.content.sources?.length && (
-                <div className="sources">
-                  {t("Sources:", "Quellen:")}{" "}
-                  {m.content.sources.map((source, i) => (
-                    <Link key={i} href="/knowledge">
-                      {source.title}
-                    </Link>
-                  ))}
-                </div>
-              )}
+              <AnswerSources sources={m.content.sources}/>
               <div className="message-actions">
                 <button
                   type="button"

@@ -10,7 +10,8 @@ same-origin requests; credentials are never stored in localStorage.
 SSE parsing incrementally decodes UTF-8, buffers complete event frames and requires
 message_end for success. Interrupted output is labelled, and persisted history is
 reloaded to reconcile state. An answer that reached its length limit says so and, as the
-newest answer, offers Continue. Responses use ReactMarkdown/GFM, highlighted code blocks
+newest answer, offers Continue. The documents behind an answer open their passages in
+place, as plain text. Responses use ReactMarkdown/GFM, highlighted code blocks
 and no raw HTML plugin. Copy uses the browser clipboard with a visible failure path.
 
 Global design tokens control color/type/spacing. Responsive navigation supports a
