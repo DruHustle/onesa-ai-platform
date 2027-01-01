@@ -616,11 +616,14 @@ p {
 }
 .sources summary {
   min-height: 44px;
+  margin: 0 -8px;
+  padding: 4px 8px;
   align-content: center;
   color: var(--ink);
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+.sources summary:focus-visible { outline-offset: -3px; } /* Inside the line: the texts above and below stay clear. */
 .sources p {
   margin: 0 0 12px;
   padding-left: 1em;

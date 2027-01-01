@@ -347,6 +347,11 @@ for (const [locale, words] of Object.entries({
       await expect(sources.getByText("First passage")).toBeHidden();
       await page.keyboard.press("Space");
       await expect(sources.getByText("First passage")).toBeVisible();
+      // The focus frame stays inside the line, clear of the texts above and below it.
+      expect(await line.evaluate(element => {
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(element);
+        return outlineStyle !== "none" && parseFloat(outlineWidth) >= 2 && parseFloat(outlineOffset) + parseFloat(outlineWidth) <= 0;
+      })).toBe(true);
     });
 
 test("account settings ask a signed-out visitor to sign in", async ({ page }) => {
