@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+- Keep long answers. An answer that reaches its length limit is saved with the text that
+  arrived instead of being thrown away. The website and the phone app say that it was
+  shortened and offer Continue below the newest answer. Continue is an ordinary question in
+  the same chat and looks in the same documents again. Installed phone apps show the kept
+  text without the note until their next update. No database change is needed.
+
 - Put settings, language, documentation, Onesa applications, administration and
   signing out into one account menu. It opens from the person's initials, at the end of
   the chat sidebar and at the top right of every other page, so people can now sign out

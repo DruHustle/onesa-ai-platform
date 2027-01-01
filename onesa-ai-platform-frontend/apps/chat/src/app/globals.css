@@ -848,7 +848,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 
 /* Footer links align on one centred row and wrap cleanly. */
 .company-footer { align-items: center; row-gap: 0; }
-@media print { .message-actions { display: none; } }
+@media print { .message-actions, .answer-shortened button { display: none; } }
 .onesa-shared-signin { display: grid; gap: 4px; max-width: 28rem; }
 .onesa-shared-signin > .send { width: 100%; margin-bottom: 8px; }
 .onesa-shared-signin p { margin: 0; }
@@ -915,6 +915,9 @@ a.brand { min-height: 44px; }
 .workspace .message.user .message-actions { position: absolute; right: calc(100% + 4px); bottom: 4px; margin: 0; opacity: 0; }
 .workspace .message.user:hover .message-actions, .workspace .message.user .message-actions:focus-within { opacity: 1; }
 @media (hover: none) { .workspace .message.user .message-actions { display: none; } }
+.answer-shortened { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 12px; color: var(--muted); font-size: .875rem; }
+.answer-shortened button { min-height: 44px; padding: 8px 18px; border-color: var(--onesa-divider); border-radius: 999px; background: none; color: var(--ink); font-weight: 600; }
+.answer-shortened button:hover:enabled { background: var(--onesa-info-surface); filter: none; }
 .workspace-empty .messages { flex: 0 1 auto; margin-top: auto; padding-bottom: 0; }
 .workspace-empty .composer { margin-bottom: auto; padding-bottom: 6vh; }
 .workspace .welcome { padding: 16px 0 20px; text-align: center; }

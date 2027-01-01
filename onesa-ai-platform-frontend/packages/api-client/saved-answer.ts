@@ -1,0 +1,14 @@
+/** What the web and native apps read from a saved answer. Its content is kept as the API stored it. */
+type Content = { [name: string]: unknown };
+
+/** The answer reached its length limit, so the text stops early. Answers saved before the mark existed have none. */
+export const isShortened = (content: Content): boolean => content.truncated === true;
+
+/**
+ * What "Continue" sends, as an ordinary question in the same conversation. The API knows
+ * these words (CONTINUE_REQUESTS in app/chat.py) and looks in the documents of the shortened
+ * answer again, so they are sent without documents.
+ */
+export const continueRequest = (locale: "en" | "de"): string => locale === "de"
+  ? "Bitte genau dort weitermachen, wo die letzte Antwort aufgehört hat, in derselben Sprache."
+  : "Please continue exactly where your last answer stopped, in the same language.";

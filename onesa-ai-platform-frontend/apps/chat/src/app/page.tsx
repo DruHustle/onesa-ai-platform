@@ -15,9 +15,10 @@ type Conversation = { id: string; title: string };
 type Message = {
   id: string;
   role: string;
-  content: { text: string; sources?: { document_id: string; title: string }[] };
+  content: { text: string; sources?: { document_id: string; title: string }[]; truncated?: unknown };
 };
 import { chatEvents } from "../../../../packages/api-client/sse";
+import { continueRequest, isShortened } from "../../../../packages/api-client/saved-answer";
 import { call, csrf, api, ApiError, serviceUnavailable, type Allowance } from "../lib/api";
 import Link from "next/link";
 import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
@@ -257,10 +258,10 @@ export default function Chat() {
       setError((e as Error).message);
     }
   }
-  async function create(): Promise<string> {
+  async function create(question: string): Promise<string> {
     const epoch = identityEpoch.current;
     const r = await call("/conversations", "POST", {
-      title: input.trim().slice(0, 70) || t("New conversation", "Neues Gespräch"),
+      title: question.trim().slice(0, 70) || t("New conversation", "Neues Gespräch"),
     });
     const row = await r.json();
     if (epoch !== identityEpoch.current) return row.id;
@@ -283,19 +284,26 @@ export default function Chat() {
       setError(t("Unable to confirm cancellation; retry Stop.", "Der Abbruch konnte nicht bestätigt werden; klicken Sie erneut auf Stopp."));
     }
   }
-  async function send(event: React.FormEvent) {
+  function send(event: React.FormEvent) {
     event.preventDefault();
     if (!input.trim() || busy || !knowledgeReady) return;
-    const content = input, epoch = identityEpoch.current;
+    setInput("");
+    void ask(input, documentIds);
+  }
+  /** Goes on from a shortened answer. A draft in the message box is neither sent nor replaced. */
+  function continueAnswer() {
+    if (!busy) void ask(continueRequest(locale), [], true);
+  }
+  async function ask(content: string, documents: string[], continuing = false) {
+    const epoch = identityEpoch.current;
     detailRequest.current += 1;
     followLatest.current = true;
     setBusy(true);
     setError("");
-    setInput("");
     let id = selected;
     let accepted = false;
     try {
-      if (!id) id = await create();
+      if (!id) id = await create(content);
       if (epoch !== identityEpoch.current) return;
       setMessages((previous) => [
         ...previous,
@@ -312,7 +320,7 @@ export default function Chat() {
           conversation_id: id,
           content,
           stream: true,
-          document_ids: documentIds,
+          document_ids: documents,
         }),
       });
       if (!response.ok) {
@@ -340,7 +348,7 @@ export default function Chat() {
       // An empty "Interrupted" bubble says nothing; keep only text that actually arrived.
       setPartial(previous => (previous ? previous : null));
       // Never overwrite a newer draft the user started typing while waiting.
-      const restore = failure.restoreDraft && !entry.current?.value.trim();
+      const restore = !continuing && failure.restoreDraft && !entry.current?.value.trim();
       if (restore) setInput(content);
       setError(failure.message + (restore ? draftRestoredNote(locale) : ""));
     } finally {
@@ -504,6 +512,9 @@ export default function Chat() {
           <LanguageSelect />
       </AuthShell>
     );
+  const newestAnswer = messages.findLast(message => message.role === "assistant");
+  const shortenedNote = t("This answer was shortened.", "Diese Antwort wurde gekürzt.");
+  const endsShortened = !!newestAnswer && newestAnswer === messages.at(-1) && isShortened(newestAnswer.content);
   // A new chat puts the question box in the middle of the page; it moves down once a chat starts.
   const empty = !messages.length && partial === null && !selected && !selectedLocation;
   return (
@@ -606,7 +617,7 @@ export default function Chat() {
             </>
           )}
         </header>
-        <p className="conversation-status visually-hidden" role="status">{announcement || (busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : ""))}</p>
+        <p className="conversation-status visually-hidden" role="status">{announcement || (busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : endsShortened ? shortenedNote : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : ""))}</p>
         <div ref={messageViewport} className="messages" aria-busy={busy} onScroll={event => {
           const element = event.currentTarget;
           followLatest.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
@@ -629,6 +640,16 @@ export default function Chat() {
               <Suspense fallback={<div style={{whiteSpace: "pre-wrap"}}>{m.content.text}</div>}>
                 <MessageContent text={m.content.text}/>
               </Suspense>
+              {isShortened(m.content) && (
+                <div className="answer-shortened">
+                  <span>{shortenedNote}</span>
+                  {m === newestAnswer && (
+                    <button type="button" disabled={busy} onClick={continueAnswer}>
+                      {t("Continue", "Fortsetzen")}
+                    </button>
+                  )}
+                </div>
+              )}
               {!!m.content.sources?.length && (
                 <div className="sources">
                   {t("Sources:", "Quellen:")}{" "}

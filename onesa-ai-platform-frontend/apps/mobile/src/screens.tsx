@@ -3,6 +3,7 @@ import { Alert, ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { z } from 'zod';
 import { describeGuestFailure } from '../../../packages/api-client/guest-chat';
+import { continueRequest, isShortened } from '../../../packages/api-client/saved-answer';
 import { chatEvents } from '../../../packages/api-client/sse';
 import { Client } from './client.ts';
 import { german, t } from './locale.ts';
@@ -58,13 +59,14 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
       loading: setLoading, receive: setDetail, failed: e => setError(problem(e)),
     });
   }
-  async function send() {
-    if (!active || !draft.trim()) return;
+  /** Sends the draft, or what "Continue" asks for; then a draft stays as it is. */
+  async function send(continuing?: string) {
+    const text = continuing ?? draft.trim();
+    if (!active || !text) return;
     await activity.send(async operation => {
       historyRead.current.cancel(); setLoading(false); setError(''); setPartial('');
       const request = operation.controller;
       let id = selected;
-      const text = draft.trim();
       follow.current = true;
       setPending(text);
       const owns = () => activity.owns(operation) && !request.signal.aborted && mounted.current;
@@ -86,7 +88,8 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
         if (owns()) {
           const saved = await client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, request.signal);
           if (!owns()) return;
-          setDetail(saved); setPending(''); setPartial(''); setDrafts(previous => ({ ...previous, [id!]: '' }));
+          setDetail(saved); setPending(''); setPartial('');
+          if (!continuing) setDrafts(previous => ({ ...previous, [id!]: '' }));
           await refresh(request.signal);
         }
       } catch (e) {
@@ -110,6 +113,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
     });
   }
   const messages = detail?.messages.filter(message => message.role !== 'system') ?? [];
+  const newestAnswer = messages.findLast(message => message.role === 'assistant');
   const mock = models.some(model => !model.real_inference);
   const empty = !selected && !busy && !partial;
   const available = active && !busy;
@@ -148,9 +152,15 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
       onContentSizeChange={() => { if (follow.current && !empty) thread.current?.scrollToEnd({ animated: false }); }}>
       {empty && <Welcome choose={text => setDrafts(previous => ({ ...previous, new: text }))} />}
       {loading && selected !== null && <Busy />}
-      {messages.map(message => <Message key={message.id} mine={message.role === 'user'} status={status(message.status)}>
-        {messageText(message.content)}
-      </Message>)}
+      {messages.map(message => {
+        const shortened = message.role === 'assistant' && isShortened(message.content);
+        return <Message key={message.id} mine={message.role === 'user'}
+          status={shortened ? t('This answer was shortened.', 'Diese Antwort wurde gekürzt.') : status(message.status)}
+          action={shortened && message === newestAnswer && <Action label={t('Continue', 'Fortsetzen')} disabled={!available}
+            onPress={() => void send(continueRequest(german ? 'de' : 'en'))}>{t('Continue', 'Fortsetzen')}</Action>}>
+          {messageText(message.content)}
+        </Message>;
+      })}
       {!!pending && busy && <Message mine>{pending}</Message>}
       {busy && !!pending && !partial && <Busy label={stopping ? t('Stopping…', 'Wird gestoppt…') : t('Thinking…', 'Denkt nach…')} />}
       {!!partial && <Message mine={false} status={busy ? t('Receiving…', 'Wird empfangen…') : t('Not confirmed saved', 'Speicherung nicht bestätigt')}>{partial}</Message>}

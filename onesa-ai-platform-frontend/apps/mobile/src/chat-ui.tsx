@@ -127,7 +127,7 @@ function Answer({ children }: { children: string }) {
   })}</View>;
 }
 
-export function Message({ mine, children, status }: { mine: boolean; children: string; status?: string }) {
+export function Message({ mine, children, status, action }: { mine: boolean; children: string; status?: string; action?: ReactNode }) {
   const color = useTheme();
   if (mine) return <View style={{ alignSelf: 'flex-end', maxWidth: '86%', borderRadius: 22, paddingVertical: 11, paddingHorizontal: 16, backgroundColor: color.soft }}>
     <Text selectable accessibilityLabel={`${t('You', 'Sie')}, ${children}`} style={{ fontSize: 17, lineHeight: 25, color: color.text }}>{children}</Text>
@@ -136,7 +136,7 @@ export function Message({ mine, children, status }: { mine: boolean; children: s
   return <View style={{ gap: 6 }}>
     <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: color.accent }}>Onesa AI</Text>
     <Answer>{children}</Answer>
-    {!!status && <Copy small muted>{status}</Copy>}
+    {!!status && <View style={layout.row}><Copy small muted>{status}</Copy>{action}</View>}
   </View>;
 }
 

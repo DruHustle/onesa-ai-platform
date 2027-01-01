@@ -153,6 +153,77 @@ test("saved answers show list markers, readable links and one row of actions", a
   expect(await accessibilityViolations(page)).toEqual([]);
 });
 
+for (const [locale, words] of Object.entries({
+  en: { box: "Message Onesa AI", note: "This answer was shortened.", button: "Continue",
+    request: "Please continue exactly where your last answer stopped, in the same language." },
+  de: { box: "Nachricht an Onesa AI", note: "Diese Antwort wurde gekürzt.", button: "Fortsetzen",
+    request: "Bitte genau dort weitermachen, wo die letzte Antwort aufgehört hat, in derselben Sprache." },
+}))
+  test(`${locale}: a shortened answer stays, says so and can be continued`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "onesa_ui_locale", value: locale, url: baseURL || "http://localhost:3100" }]);
+    await page.setViewportSize({ width: 320, height: 720 });
+    const messages = [
+      { id: "question", role: "user", content: { text: "Plan" } },
+      { id: "first-half", role: "assistant", content: { text: "1. Agenda", sources: [], truncated: true } },
+    ];
+    const sent: { [name: string]: unknown }[] = [];
+    const arrived = Promise.withResolvers<void>(), answered = Promise.withResolvers<void>();
+    await page.route("**/conversations/saved-conversation", route => json(route, { messages }));
+    await page.route("**/api/v1/chat/completions", async route => {
+      sent.push(route.request().postDataJSON());
+      arrived.resolve();
+      await answered.promise;
+      await route.fulfill({ contentType: "text/event-stream", body: stream(
+        ["message_start", { conversation_id: "saved-conversation", run_id: "synthetic-run" }],
+        ["content_delta", { text: "2. Invitations" }],
+        ["message_end", { message_id: "second-half", model, metrics: {}, truncated: false }],
+      ) });
+    });
+    await page.goto("/?conversation=saved-conversation");
+    const answer = page.locator(".message.assistant").first(), button = answer.getByRole("button", { name: words.button, exact: true });
+    await expect(answer).toContainText("Agenda");
+    await expect(answer.getByText(words.note, { exact: true })).toBeVisible();
+    await expect(page.locator(".conversation-status")).toHaveText(words.note);
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await accessibilityViolations(page)).toEqual([]);
+
+    // The draft in the box is the person's own: it is neither sent nor lost. A second press sends nothing.
+    const box = page.getByLabel(words.box);
+    await box.fill("My next question");
+    await button.dblclick();
+    await arrived.promise;
+    await expect(button).toBeDisabled();
+    expect(sent).toEqual([{ conversation_id: "saved-conversation", content: words.request, stream: true, document_ids: [] }]);
+    messages.push({ id: "request", role: "user", content: { text: words.request } },
+      { id: "second-half", role: "assistant", content: { text: "2. Invitations", sources: [] } } as typeof messages[number]);
+    answered.resolve();
+    await expect(page.locator(".message")).toHaveCount(4);
+    await expect(page.locator(".message.assistant").last()).toContainText("Invitations");
+    await expect(box).toHaveValue("My next question");
+    // The note stays with its answer, also after a reload; only the newest answer can be continued.
+    await page.reload();
+    await expect(answer.getByText(words.note, { exact: true })).toBeVisible();
+    await expect(page.getByText(words.note, { exact: true })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: words.button, exact: true })).toHaveCount(0);
+    expect(sent).toHaveLength(1);
+  });
+
+test("a refused Continue can be pressed again and puts no words into the message box", async ({ page }) => {
+  await page.route("**/conversations/saved-conversation", route => json(route, { messages: [
+    { id: "question", role: "user", content: { text: "Plan" } },
+    { id: "first-half", role: "assistant", content: { text: "1. Agenda", truncated: true } },
+  ] }));
+  await page.route("**/api/v1/chat/completions", route =>
+    json(route, { error: { code: "model_capacity", message: "Capacity exceeded" } }, 429));
+  await page.goto("/?conversation=saved-conversation");
+  const button = page.getByRole("button", { name: "Continue", exact: true });
+  await button.click();
+  await expect(page.locator(".composer [role=alert]")).toHaveText("Onesa AI is busy with other requests. Wait a few seconds, then send again.");
+  await expect(page.getByLabel("Message Onesa AI")).toHaveValue("");
+  await expect(button).toBeEnabled();
+});
+
 test("account settings ask a signed-out visitor to sign in", async ({ page }) => {
   await page.route("**/api/v1/auth/me", route => json(route, { error: { code: "unauthorized", message: "Sign in" } }, 401));
   await page.goto("/settings");

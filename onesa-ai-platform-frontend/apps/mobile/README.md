@@ -29,6 +29,7 @@ German (`src/locale.ts`). Service content, model names and saved text stay as se
   keeps drafts in memory across tabs, and offers Stop with truthful cancellation
   and persistence status. It uses the same versioned SSE parser as the web app.
   Answers show basic Markdown as formatted text; links stay plain text.
+  An answer that reached its length limit says so; the newest one offers Continue.
 - Knowledge lists and searches owned documents with source and retrieval metadata.
   Upload, document removal and full older-history browsing remain on the web.
 - Agents requires explicit selection and confirmation of the available local
