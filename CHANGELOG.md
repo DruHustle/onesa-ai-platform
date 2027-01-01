@@ -9,8 +9,9 @@
 - Keep long answers. An answer that reaches its length limit is saved with the text that
   arrived instead of being thrown away. The website and the phone app say that it was
   shortened and offer Continue below the newest answer. Continue is an ordinary question in
-  the same chat and looks in the same documents again. Installed phone apps show the kept
-  text without the note until their next update. No database change is needed.
+  the same chat and looks in the same documents again. It asks once: after a lost connection
+  it waits for the saved chat before it asks again. Installed phone apps show the kept text
+  without the note until their next update. No database change is needed.
 
 - Show the passages behind an answer. Below an answer the website now has one line per
   document, such as "Handbook.pdf, 3 passages", and opens the passages right there.
@@ -21,6 +22,9 @@
 
 - Say what an account adds in the chat without an account: the heading promised to pick up
   where the visitor left off, but only a question that was not sent yet is carried over.
+
+- Keep a new answer on the website's screen as soon as it is complete, also when the saved
+  chat cannot be read again at that moment.
 
 - Put settings, language, documentation, Onesa applications, administration and
   signing out into one account menu. It opens from the person's initials, at the end of

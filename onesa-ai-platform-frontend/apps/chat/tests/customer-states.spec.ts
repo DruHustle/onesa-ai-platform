@@ -219,10 +219,95 @@ test("a refused Continue can be pressed again and puts no words into the message
   await page.goto("/?conversation=saved-conversation");
   const button = page.getByRole("button", { name: "Continue", exact: true });
   await button.click();
-  await expect(page.locator(".composer [role=alert]")).toHaveText("Onesa AI is busy with other requests. Wait a few seconds, then send again.");
+  await expect(page.locator(".composer [role=alert]")).toHaveText("Onesa AI is busy with other requests. Wait a few seconds, then press Continue again.");
   await expect(page.getByLabel("Message Onesa AI")).toHaveValue("");
   await expect(button).toBeEnabled();
 });
+
+const shortenedChat = [
+  { id: "question", role: "user", content: { text: "Plan" } },
+  { id: "first-half", role: "assistant", content: { text: "1. Agenda", truncated: true } },
+];
+const secondHalf = stream(
+  ["message_start", { conversation_id: "saved-conversation", run_id: "synthetic-run" }],
+  ["content_delta", { text: "2. Invitations" }],
+  ["message_end", { message_id: "second-half", model, metrics: {}, truncated: false }],
+);
+
+for (const state of ["slow", "failing"] as const)
+  test(`an answered Continue cannot be pressed again while reading the saved chat is ${state}`, async ({ page }) => {
+    const sent: string[] = [], saved = [...shortenedChat] as unknown[], firstRead = Promise.withResolvers<void>();
+    let reads = 0;
+    await page.route("**/conversations/saved-conversation", async route => {
+      const messages = [...saved], read = sent.length ? ++reads : 0;
+      if (read && state === "failing") return json(route, { error: { code: "service_unavailable", message: "Unavailable" } }, 503);
+      if (read === 1) await firstRead.promise;
+      return json(route, { messages });
+    });
+    await page.route("**/api/v1/chat/completions", route => {
+      const content = route.request().postDataJSON().content, answer = `answer-${sent.push(content)}`;
+      saved.push({ id: `to-${answer}`, role: "user", content: { text: content } }, { id: answer, role: "assistant", content: { text: "2. Invitations" } });
+      return route.fulfill({ contentType: "text/event-stream", body: secondHalf.replace("second-half", answer) });
+    });
+    await page.goto("/?conversation=saved-conversation");
+    const button = page.getByRole("button", { name: "Continue", exact: true }), box = page.getByLabel("Message Onesa AI");
+    await button.click();
+    // The new answer is the newest one at once, whatever becomes of reading the chat again.
+    await expect(page.locator(".message")).toHaveCount(4);
+    await expect(page.locator(".message.assistant").last()).toContainText("Invitations");
+    await expect(page.getByRole("button", { name: "Send message" })).toBeVisible();
+    await expect(button).toHaveCount(0);
+    // The next question follows it. Nothing appears twice, and a late reply to the first reading takes nothing away.
+    await box.fill("And the costs?");
+    await box.press("Enter");
+    await expect(page.locator(".message")).toHaveCount(6);
+    await expect.poll(() => reads).toBe(2);
+    if (state === "slow") {
+      const late = page.waitForResponse("**/conversations/saved-conversation");
+      firstRead.resolve();
+      await (await late).finished();
+    }
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.locator(".message")).toHaveCount(6);
+    await expect(page.locator(".message.user").last()).toContainText("And the costs?");
+    await expect(button).toHaveCount(0);
+    expect(sent).toHaveLength(2);
+  });
+
+for (const [locale, words] of Object.entries({
+  en: { button: "Continue", failed: "Onesa AI could not be reached. Check your connection, then press Continue again." },
+  de: { button: "Fortsetzen", failed: "Onesa AI ist nicht erreichbar. Prüfen Sie Ihre Verbindung und klicken Sie dann erneut auf Fortsetzen." },
+}))
+  for (const saved of [true, false])
+    test(`${locale}: after a lost connection Continue ${saved ? "shows the answer that was saved" : "asks again only when nothing was saved"}`, async ({ page, context, baseURL }) => {
+      await context.addCookies([{ name: "onesa_ui_locale", value: locale, url: baseURL || "http://localhost:3100" }]);
+      let online = true, sent = 0;
+      const messages = [...shortenedChat] as unknown[];
+      const answered = () => messages.push({ id: "request", role: "user", content: { text: "Go on" } }, { id: "second-half", role: "assistant", content: { text: "2. Invitations" } });
+      await page.route("**/conversations/saved-conversation", route => online ? json(route, { messages }) : route.abort("connectionreset"));
+      await page.route("**/api/v1/chat/completions", route => {
+        if (++sent === 1) { online = false; return route.abort("connectionreset"); }
+        answered();
+        return route.fulfill({ contentType: "text/event-stream", body: secondHalf });
+      });
+      await page.goto("/?conversation=saved-conversation");
+      const button = page.getByRole("button", { name: words.button, exact: true }), failure = page.locator(".composer [role=alert]");
+      // Still without a connection the second press cannot know more, so it asks nothing either.
+      for (let press = 1; press <= 2; press++) {
+        await button.click();
+        await expect(failure).toHaveText(words.failed);
+        await expect(button).toBeEnabled();
+      }
+      expect(sent).toBe(1);
+      online = true;
+      if (saved) answered();
+      await button.click();
+      await expect(page.locator(".message")).toHaveCount(4);
+      await expect(page.locator(".message.assistant").last()).toContainText("Invitations");
+      await expect(button).toHaveCount(0);
+      await expect(failure).toHaveCount(0);
+      expect(sent).toBe(saved ? 1 : 2);
+    });
 
 for (const [locale, words] of Object.entries({
   en: { three: "Handbook.pdf, 3 passages", one: "Notes.txt, 1 passage" },

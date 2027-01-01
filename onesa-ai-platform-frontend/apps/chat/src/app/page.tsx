@@ -28,6 +28,7 @@ import { AuthShell } from "../components/opening";
 import AnswerSources from "../components/answer-sources";
 import { SendIcon, StopIcon, useGrowingBox } from "../components/chat-box";
 import { forgetGuestChat, readDraft, writeDraft } from "../lib/guest-chat";
+const newest = (messages: Message[]) => messages.findLast(message => message.role === "assistant");
 export default function Chat() {
   const { copy, locale } = useLocale();
   const t = useText();
@@ -293,11 +294,12 @@ export default function Chat() {
   }
   /** Goes on from a shortened answer. A draft in the message box is neither sent nor replaced. */
   function continueAnswer() {
-    if (!busy) void ask(continueRequest(locale), [], true);
+    if (!busy) void ask(continueRequest(locale), [], newestAnswer?.id);
   }
-  async function ask(content: string, documents: string[], continuing = false) {
-    const epoch = identityEpoch.current;
-    detailRequest.current += 1;
+  /** Sends a question, or the request to go on from the answer named by `continued`. */
+  async function ask(content: string, documents: string[], continued?: string) {
+    const epoch = identityEpoch.current, request = ++detailRequest.current;
+    const unconfirmed = messages.at(-1)?.id === "pending";
     followLatest.current = true;
     setBusy(true);
     setError("");
@@ -306,8 +308,15 @@ export default function Chat() {
     try {
       if (!id) id = await create(content);
       if (epoch !== identityEpoch.current) return;
+      if (continued && unconfirmed) {
+        // The chat could not be read again after the last attempt, so an answer may be saved already.
+        // Look before asking; the saved chat is shown below either way.
+        const r = await call(`/conversations/${id}`, "GET", undefined, AbortSignal.timeout(8000));
+        const saved = await r.json();
+        if (epoch !== identityEpoch.current || newest(saved.messages)?.id !== continued) return;
+      }
       setMessages((previous) => [
-        ...previous,
+        ...previous.filter(message => message.id !== "pending"),
         { id: "pending", role: "user", content: { text: content } },
       ]);
       setPartial("");
@@ -329,12 +338,21 @@ export default function Chat() {
         throw new ApiError(data.error?.message || t("Unable to generate response", "Es konnte keine Antwort erstellt werden"), response.status, data.error?.code || "request_failed");
       }
       if (!response.body) throw new Error("Streaming unavailable");
+      let text = "";
       for await (const event of chatEvents(response.body)) {
         if (epoch !== identityEpoch.current) break;
         if (event.kind === "message_start") { accepted = true; activeRun.current = event; setCanStop(true); }
-        if (event.kind === "content_delta") setPartial(p => (p || "") + event.text);
+        if (event.kind === "content_delta") { text += event.text; setPartial(text); }
         if (event.kind === "error") throw new ApiError(event.message, 0, event.code);
-        if (event.kind === "message_end") setModel(event.model);
+        if (event.kind === "message_end") {
+          setModel(event.model);
+          // The answer is saved, so it takes its place at once, also when the chat cannot be read again below.
+          setPartial(null);
+          setMessages(previous => [
+            ...previous.map(message => message.id === "pending" ? { ...message, id: `question-${event.message_id}` } : message),
+            { id: event.message_id, role: "assistant", content: { text, truncated: event.truncated } },
+          ]);
+        }
       }
       setPartial(null);
     } catch (e) {
@@ -345,11 +363,12 @@ export default function Chat() {
         accepted,
         stopped: (e as Error).name === "AbortError",
         network: e instanceof TypeError && !accepted,
+        continuing: !!continued,
       }, new Date(), undefined, locale);
       // An empty "Interrupted" bubble says nothing; keep only text that actually arrived.
       setPartial(previous => (previous ? previous : null));
       // Never overwrite a newer draft the user started typing while waiting.
-      const restore = !continuing && failure.restoreDraft && !entry.current?.value.trim();
+      const restore = !continued && failure.restoreDraft && !entry.current?.value.trim();
       if (restore) setInput(content);
       setError(failure.message + (restore ? draftRestoredNote(locale) : ""));
     } finally {
@@ -362,7 +381,12 @@ export default function Chat() {
         try {
           const r = await call(`/conversations/${id}`);
           const saved = await r.json();
-          if (epoch === identityEpoch.current) setMessages(saved.messages);
+          // Something else may have been sent or opened meanwhile.
+          if (epoch === identityEpoch.current && request === detailRequest.current) {
+            setMessages(saved.messages);
+            // The answer was saved after all, so there is nothing to try again.
+            if (continued && newest(saved.messages)?.id !== continued) { setError(""); setPartial(null); }
+          }
         } catch {
           /* Keep the existing generation error visible if history reload fails. */
         }
@@ -513,7 +537,7 @@ export default function Chat() {
           <LanguageSelect />
       </AuthShell>
     );
-  const newestAnswer = messages.findLast(message => message.role === "assistant");
+  const newestAnswer = newest(messages);
   const shortenedNote = t("This answer was shortened.", "Diese Antwort wurde gekürzt.");
   const endsShortened = !!newestAnswer && newestAnswer === messages.at(-1) && isShortened(newestAnswer.content);
   // A new chat puts the question box in the middle of the page; it moves down once a chat starts.
