@@ -2,20 +2,17 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { Alert, ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { z } from 'zod';
-import { describeGuestFailure } from '../../../packages/api-client/guest-chat';
 import { continueRequest, isShortened } from '../../../packages/api-client/saved-answer';
 import { chatEvents } from '../../../packages/api-client/sse';
 import { Client } from './client.ts';
 import { german, t } from './locale.ts';
-import { amount, days, fileType, runStatus, runStep, searchMethod, toolName } from './present.ts';
+import { amount, answerFailure, days, fileType, refreshFirst, runStatus, runStep, searchMethod, toolName } from './present.ts';
 import { agentRunsSchema, conversationListSchema, conversationSchema, detailSchema, documentsSchema, KNOWLEDGE_DOCUMENTS, KNOWLEDGE_SEARCH, messageText, modelsSchema, searchSchema, toolsSchema, tripSchema, tripsSchema, type Conversation, type Detail, type Model } from './protocol.ts';
-import { ChatActivity, followsLatest, LatestRead } from './screen-state.ts';
+import { canContinue, ChatActivity, followsLatest, LatestRead } from './screen-state.ts';
 import { Busy, Button, Copy, Divider, failure, Field, Heading, Intro, layout, Notice, Panel, Row, Toggle } from './ui';
 import { Action, Bar, Composer, Message, Welcome, type CloseMenu } from './chat-ui';
 
 type ScreenProps = { client: Client; active: boolean };
-
-const refreshFirst = t('Refresh the conversation before sending again; your message may already be saved.', 'Aktualisieren Sie das Gespräch, bevor Sie erneut senden. Ihre Nachricht ist möglicherweise schon gespeichert.');
 
 /** An ended session is explained by the sign-in screen, not here. Back in the workspace, the page loads again. */
 function useProblem({ client, active }: ScreenProps, reload: () => void) {
@@ -44,7 +41,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
   current.current = selected;
   const key = selected || 'new', draft = drafts[key] || '';
   // An interrupted answer exists only on this screen, so it stays until the person refreshes.
-  const problem = useProblem({ client, active }, () => partial ? setError(refreshFirst) : reload());
+  const problem = useProblem({ client, active }, () => partial ? setError(refreshFirst(false, t)) : reload());
   const refresh = async (signal?: AbortSignal) => {
     const [list, model] = await Promise.all([client.json(conversationListSchema, '/conversations?limit=100', 'GET', undefined, signal), client.json(modelsSchema, '/models', 'GET', undefined, signal)]);
     if (!signal?.aborted && mounted.current) { setConversations(list.items); setModels(model.items); }
@@ -83,7 +80,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
           if (!owns()) break;
           if (event.kind === 'message_start') { if (event.conversation_id !== id) throw new Error(t('Conversation response was rejected.', 'Die Antwort zu diesem Gespräch wurde abgelehnt.')); operation.run = { conversation: id, id: event.run_id }; }
           if (event.kind === 'content_delta') setPartial(previous => previous + event.text);
-          if (event.kind === 'error') throw new Error(['model_budget', 'model_capacity', 'inference_timeout'].includes(event.code) ? describeGuestFailure({ status: 0, code: event.code }, german ? 'de' : 'en').text : t('The response could not finish. Refresh to see its saved status before trying again.', 'Die Antwort konnte nicht abgeschlossen werden. Aktualisieren Sie, um den gespeicherten Stand zu sehen, bevor Sie es erneut versuchen.'));
+          if (event.kind === 'error') throw new Error(answerFailure(event.code, !!continuing, t));
         }
         if (owns()) {
           const saved = await client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, request.signal);
@@ -93,7 +90,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
           await refresh(request.signal);
         }
       } catch (e) {
-        if (owns()) setError(problem(e, refreshFirst));
+        if (owns()) setError(problem(e, refreshFirst(!!continuing, t)));
       }
     });
   }
@@ -156,7 +153,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
         const shortened = message.role === 'assistant' && isShortened(message.content);
         return <Message key={message.id} mine={message.role === 'user'}
           status={shortened ? t('This answer was shortened.', 'Diese Antwort wurde gekürzt.') : status(message.status)}
-          action={shortened && message === newestAnswer && <Action label={t('Continue', 'Fortsetzen')} disabled={!available}
+          action={shortened && message === newestAnswer && <Action label={t('Continue', 'Fortsetzen')} disabled={!canContinue({ active, busy, pending })}
             onPress={() => void send(continueRequest(german ? 'de' : 'en'))}>{t('Continue', 'Fortsetzen')}</Action>}>
           {messageText(message.content)}
         </Message>;

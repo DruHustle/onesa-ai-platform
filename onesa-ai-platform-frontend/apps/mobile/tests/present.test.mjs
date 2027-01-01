@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { germanMessages, prefersGerman, serviceMessage } from '../src/locale.ts';
 import { blocks, inline } from '../src/markdown.ts';
-import { amount, days, fileType, runStatus, runStep, searchMethod, toolName } from '../src/present.ts';
+import { amount, answerFailure, days, fileType, refreshFirst, runStatus, runStep, searchMethod, toolName } from '../src/present.ts';
 
 const en = value => value, de = (_, value) => value;
 
@@ -21,6 +21,20 @@ test('every translated service message still exists in the client source', async
   assert.equal(serviceMessage('Sign in to continue.', en), 'Sign in to continue.');
   assert.equal(serviceMessage('Sign in to continue.', de), 'Bitte melden Sie sich an, um fortzufahren.');
   assert.equal(serviceMessage('Something new', de), 'Something new');
+});
+
+test('a failed Continue never speaks of a message that could be sent again', () => {
+  for (const code of ['model_capacity', 'inference_timeout', 'generation_failed']) {
+    assert.equal(answerFailure(code, true, en), 'The answer could not be continued.');
+    assert.equal(answerFailure(code, true, de), 'Die Antwort konnte nicht fortgesetzt werden.');
+  }
+  assert.equal(refreshFirst(true, en), 'Refresh the conversation before pressing Continue again; the answer may already be saved.');
+  assert.equal(refreshFirst(true, de), 'Aktualisieren Sie das Gespräch, bevor Sie erneut auf Fortsetzen tippen. Die Antwort ist möglicherweise schon gespeichert.');
+  // A question of one's own keeps its wording, and a used-up allowance reads the same either way.
+  assert.match(answerFailure('model_capacity', false, en), /Wait a few seconds, then send again\.$/);
+  assert.match(answerFailure('generation_failed', false, de), /^Die Antwort konnte nicht abgeschlossen werden\./);
+  assert.match(refreshFirst(false, en), /before sending again; your message may already be saved\.$/);
+  for (const continuing of [true, false]) assert.match(answerFailure('model_budget', continuing, de), /^Das kostenlose KI-Kontingent für heute ist aufgebraucht\./);
 });
 
 test('saved run steps read as plain lines and keep unknown values visible', () => {

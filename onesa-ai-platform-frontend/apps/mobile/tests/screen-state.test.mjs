@@ -173,7 +173,15 @@ test('explicit Knowledge refresh recovers a failed read and later observes a web
   assert.deepEqual(requests, Array.from({ length: 3 }, () => ['/api/v1/knowledge/documents', 'GET']));
 });
 
-import { composerAction, followsLatest, nearLatest } from '../src/screen-state.ts';
+import { canContinue, composerAction, followsLatest, nearLatest } from '../src/screen-state.ts';
+
+test('a shortened answer can be continued only while nothing is under way or unconfirmed', () => {
+  const ready = { active: true, busy: false, pending: '' };
+  assert.equal(canContinue(ready), true);
+  assert.equal(canContinue({ ...ready, busy: true }), false);
+  assert.equal(canContinue({ ...ready, active: false }), false);
+  assert.equal(canContinue({ ...ready, pending: 'Please continue' }), false, 'the saved conversation could not be read again');
+});
 
 test('a guest draft requests sign-in and sending requires a new authenticated action', () => {
   const draft = { guest: true, value: 'Hello', disabled: false, busy: false, stopping: false };
