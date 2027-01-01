@@ -159,7 +159,7 @@ export default function GuestChat() {
           <Link href="/explore" prefetch={false}><TourIcon />{t("What Onesa AI can do", "Das kann Onesa AI")}</Link>
         </nav>
         <section className="guest-offer" aria-labelledby="guest-offer-title">
-          <h2 id="guest-offer-title">{t("Pick up where you left off", "Dort weitermachen, wo Sie aufgehört haben")}</h2>
+          <h2 id="guest-offer-title">{t("More with an account", "Mehr mit einem Konto")}</h2>
           <p>{t("Sign in to save your chats and get answers from your own documents.", "Melden Sie sich an, um Chats zu speichern und Antworten aus Ihren eigenen Dokumenten zu erhalten.")}</p>
           <a className="guest-primary" href={signIn}>{copy.signIn}</a>
         </section>

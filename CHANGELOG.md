@@ -19,6 +19,9 @@
   own description and one fixed address. Every other page stays hidden, and so does the
   first page for anyone with a session, because it is then their private chat.
 
+- Say what an account adds in the chat without an account: the heading promised to pick up
+  where the visitor left off, but only a question that was not sent yet is carried over.
+
 - Put settings, language, documentation, Onesa applications, administration and
   signing out into one account menu. It opens from the person's initials, at the end of
   the chat sidebar and at the top right of every other page, so people can now sign out
