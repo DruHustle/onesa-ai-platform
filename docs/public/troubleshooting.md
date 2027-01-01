@@ -17,7 +17,7 @@ Use the configured application Origin, valid session and matching CSRF header. R
 Use owned document IDs and an indexed embedding version. The current lexical baseline is sensitive to terminology.
 
 ## Stream interrupted
-Treat missing message_end as incomplete. Retry after release of the active generation; partial answers are not saved as successful messages.
+Treat missing message_end as incomplete. Retry after release of the active generation; interrupted answers are not saved. An answer that only reached its length limit is saved and marked as shortened; choose Continue below it, or ask a follow-up question, to read on.
 
 ## Travel provider unavailable
 Live provider integrations are absent. A model itinerary is not verified live inventory.

@@ -41,7 +41,8 @@ Sources persist with assistant messages. Documents/model outputs are untrusted d
 
 A chat transaction commits a user turn and generation lease before streaming. One
 active run is allowed per conversation. A successful response commits assistant text
-before `message_end`; cancellation/failure saves no successful partial assistant.
+before `message_end`; cancellation/failure saves no successful partial assistant. An
+answer cut off at the model's output limit is committed with a mark that says so.
 Leases expire after the generation deadline plus 10 seconds, allowing restart recovery.
 Trips use typed JSONB itineraries and optimistic revisions. Sessions are opaque,
 hashed in storage, expiring/revocable, and CSRF protected. Agents have bounded planning

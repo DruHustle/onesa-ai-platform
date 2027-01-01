@@ -14,7 +14,8 @@ a row lock; logout revokes and clears cookies. GET me returns safe user fields o
 Chat: authenticated request → ownership and row lock → lease/busy check → optional
 owned-document retrieval → commit user/run → stream deltas → commit complete assistant
 and source metadata → message_end. Failure/timeout/disconnect records failed/cancelled
-run and clears lease; partial assistant text is not successful history. Expired leases
+run and clears lease; partial assistant text is not successful history. Text that only
+reached the model's output limit is committed and marked as shortened. Expired leases
 allow recovery after process death. No transaction is held throughout generation.
 
 Knowledge: bounded multipart upload → UTF-8/PDF validation → extracted text/checksum →
