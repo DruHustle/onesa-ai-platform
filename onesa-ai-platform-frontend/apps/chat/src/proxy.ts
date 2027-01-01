@@ -32,6 +32,11 @@ export function proxy(request: NextRequest) {
   if (showOverview || path === "/explore" || path === "/start") {
     headers.set("x-onesa-product-overview", "1");
   }
+  // Search engines may list exactly these two public pages, and only at the product's own address.
+  // "/" never qualifies with a session: it is then the private chat.
+  const listed = showOverview ? "/" : path === "/explore" ? path : null;
+  headers.delete("x-onesa-listed-page");
+  if (listed && request.headers.get("host") === "platform.onesa.eu") headers.set("x-onesa-listed-page", listed);
   const response = showOverview
     ? NextResponse.rewrite(new URL(guestChat ? "/start" : "/explore", request.url), { request: { headers } })
     : NextResponse.next({ request: { headers } });

@@ -15,6 +15,10 @@
 - Show the passages behind an answer. Below an answer the website now has one line per
   document, such as "Handbook.pdf, 3 passages", and opens the passages right there.
 
+- Let search engines list the open first page and "What Onesa AI can do". Both have their
+  own description and one fixed address. Every other page stays hidden, and so does the
+  first page for anyone with a session, because it is then their private chat.
+
 - Put settings, language, documentation, Onesa applications, administration and
   signing out into one account menu. It opens from the person's initials, at the end of
   the chat sidebar and at the top right of every other page, so people can now sign out
