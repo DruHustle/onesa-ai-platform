@@ -15,15 +15,21 @@ async function read(request: APIRequestContext, path: string, headers: Record<st
   };
 }
 
-test("search engines may list the first page and the tour, each under one address", async ({ request }) => {
-  const pages = [["/explore", "https://platform.onesa.eu/explore", "What Onesa AI can do"], ["/explore?chat=off", "https://platform.onesa.eu/explore", "What Onesa AI can do"]];
-  // Only a server set up for the public address shows visitors the open first page; src/lib/proxy.test.mjs covers the rule itself.
-  if ((await read(request, "/")).title === "Onesa AI")
-    pages.push(["/", "https://platform.onesa.eu/", "Onesa AI"], ["/?utm_source=news", "https://platform.onesa.eu/", "Onesa AI"]);
-  for (const [path, canonical, title] of pages) {
+test("search engines may list the first page under one address", async ({ request }) => {
+  // src/lib/server/public-page.test.mjs checks the same settings without a server, on every run.
+  test.skip((await read(request, "/")).title !== "Onesa AI", "Only a server set up for the public address shows visitors the open first page");
+  for (const path of ["/", "/?utm_source=news"]) {
     const page = await read(request, path);
-    expect(page, path).toMatchObject({ status: 200, header: null, robots: ["index, follow"], canonical, title });
+    expect(page, path).toMatchObject({ status: 200, header: null, robots: ["index, follow"], canonical: "https://platform.onesa.eu/", title: "Onesa AI" });
     expect(page.description, path).toMatch(/^(Ask Onesa AI anything|See what Onesa AI can do)/);
+  }
+});
+
+test("search engines may list the tour under one address", async ({ request }) => {
+  for (const path of ["/explore", "/explore?chat=off"]) {
+    const page = await read(request, path);
+    expect(page, path).toMatchObject({ status: 200, header: null, robots: ["index, follow"], canonical: "https://platform.onesa.eu/explore", title: "What Onesa AI can do" });
+    expect(page.description, path).toMatch(/^See what Onesa AI can do/);
   }
   const german = await read(request, "/explore", { cookie: "onesa_ui_locale=de" });
   expect(german.title).toBe("Das kann Onesa AI");
