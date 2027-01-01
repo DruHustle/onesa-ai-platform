@@ -5,9 +5,9 @@
   "dependencies": {
     "ms": "^2.1.2",
     "ini": "^7.0.0",
-    "tar": "8.2.2",
+    "tar": "8.2.4",
     "diff": "^8.0.2",
-    "glob": "15.0.14",
+    "glob": "15.0.21",
     "nopt": "^10.0.1",
     "read": "^6.0.0",
     "ssri": "^14.0.0",
@@ -25,9 +25,10 @@
     "node-gyp": "file:vendor/onesa-node-gyp-13.1.0-tar8.2.tgz",
     "proc-log": "^7.0.0",
     "promzard": "file:vendor/onesa-promzard-4.0.1-onesa.1.tgz",
+    "ignore-walk": "file:vendor/onesa-ignore-walk-9.0.1-onesa.1.tgz",
     "bin-links": "^7.0.0",
     "libnpmorg": "^9.0.0",
-    "minimatch": "11.0.28",
+    "minimatch": "11.0.33",
     "treeverse": "^3.0.0",
     "@npmcli/fs": "^6.0.0",
     "libnpmdiff": "file:vendor/onesa-libnpmdiff-9.0.4-tar8.2.tgz",
@@ -85,6 +86,6 @@
     "libnpmdiff": "$libnpmdiff",
     "tar": "$tar",
     "npm-packlist": "11.3.2",
-    "ignore-walk": "9.0.1"
+    "ignore-walk": "$ignore-walk"
   }
 }

@@ -61,7 +61,7 @@
       "minimatch": "$minimatch"
     },
     "@swagger-api/apidom-reference": {
-      "minimatch": "11.0.28"
+      "minimatch": "11.0.33"
     },
     "swagger-ui-react": {
       "js-yaml": "4.3.3"

@@ -13,7 +13,8 @@ Every html-minifier-terser release up to and including 8.0.0 is affected by
 <https://github.com/advisories/GHSA-rhj3-8v7v-9x9v>,
 <https://github.com/advisories/GHSA-64vc-xmc6-68xc> and
 <https://github.com/advisories/GHSA-w94h-pxwq-2r67>. No fixed release exists, and
-html-minifier-next shares most of these advisories.
+html-minifier-next, up to its
+newest release 9.1.4, is affected by all of them too.
 
 `@docusaurus/bundler@3.10.2` calls `minify` while it writes the static pages, and
 `html-webpack-plugin@5.6.8` can call it for the development server. Docusaurus offers

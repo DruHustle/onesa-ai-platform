@@ -88,24 +88,24 @@
     }
   },
   "minimatch-callable": {
-    "upstream_version": "11.0.28",
+    "upstream_version": "11.0.33",
     "advisory": "GHSA-g3hv-75wg-m249",
     "archive": "onesa-ai-platform-frontend/apps/docs/vendor/onesa-minimatch-callable-1.0.3.tgz",
-    "archive_sha256": "02801b93ad8c0dcc06e3fe2b60da1a6f89b9ad74a7b6c5d88631da62c4f7c784",
-    "npm_integrity": "sha512-rpFdoXET76M2AOq2A7V1rW2tCiDC6JsYK3rI9GP9L4W5a4UOilqbneIhEmTU6BiCQIttKvvQqTENGJe306yNTQ==",
+    "archive_sha256": "c431391beb6a1fe943e525bd6ae0770cb7355142b5a728a794dd8c5d1744fc67",
+    "npm_integrity": "sha512-dNWkhroliUkIeBI0iVl1yTASYHz9eolOIznQ0wI22QahmxjKMPnJ7yMVJH4cY+31qU5YxVneZV5TaiPtvvYhRg==",
     "source_files": {
-      "README.md": "5da282d119c2f0dbd5614a3f44743ceec4ba0467ab68639ff74c2d1f212b31f2",
-      "UPSTREAM.json": "dd6812a1a0d681321798cb088368bb3f91213290cb8a64563efc162e2d3beb62",
+      "README.md": "defe9c9abc2316e8a28f924c39a49d73c8d73096176ca925d89bf8d516aa802a",
+      "UPSTREAM.json": "ef1673a579e4004843ff5f726179ed6d1385129f1897b74ba7024a84b65da076",
       "UPSTREAM_LICENSE.md": "2c7c5d22ed5a8ee968c64757710979afcd77438c48b4a265b94e615babd8a901",
       "index.cjs": "dbe311ba6bbeefa23684e3cce8965eafeca1c63ae9a974cd111552b4eb138ae9",
-      "package.json": "ec291dcc4304cd21630213da981c175101f1f7b5fed3ff53c34c7231a4a7836d"
+      "package.json": "c1d1c687d06466d06c108c535596ab3987d79158abfbfbd92c23bd97d5a24711"
     },
     "shipped_files": {
-      "README.md": "5da282d119c2f0dbd5614a3f44743ceec4ba0467ab68639ff74c2d1f212b31f2",
+      "README.md": "defe9c9abc2316e8a28f924c39a49d73c8d73096176ca925d89bf8d516aa802a",
       "UPSTREAM_LICENSE.md": "2c7c5d22ed5a8ee968c64757710979afcd77438c48b4a265b94e615babd8a901",
-      "UPSTREAM.json": "dd6812a1a0d681321798cb088368bb3f91213290cb8a64563efc162e2d3beb62",
+      "UPSTREAM.json": "ef1673a579e4004843ff5f726179ed6d1385129f1897b74ba7024a84b65da076",
       "index.cjs": "dbe311ba6bbeefa23684e3cce8965eafeca1c63ae9a974cd111552b4eb138ae9",
-      "package.json": "ec291dcc4304cd21630213da981c175101f1f7b5fed3ff53c34c7231a4a7836d"
+      "package.json": "c1d1c687d06466d06c108c535596ab3987d79158abfbfbd92c23bd97d5a24711"
     },
     "additional_archives": [
       "infra/oracle/vercel-tools/vendor/onesa-minimatch-callable-1.0.3.tgz",
@@ -137,15 +137,15 @@
     "replaces": "html-minifier-terser",
     "advisory": "GHSA-fqqw-8w82-9whr",
     "archive": "onesa-ai-platform-frontend/apps/docs/vendor/onesa-html-minifier-passthrough-1.0.0.tgz",
-    "archive_sha256": "dbba176f1a70a6084b61def05483bdbc9cb60df49456487a7549c5902735c4e5",
-    "npm_integrity": "sha512-6qiRnCRgPPazrXzaIYHgeZzsk+NVDCxGRyVjijdrHSLW3rpd7hpa9WB53QhIyf63Ixlvkxmmjr/zbnTUqdmpKw==",
+    "archive_sha256": "6b375142fea748bdb932a891c0d9dacfb97a8a5310c858152d29c43d1782eda2",
+    "npm_integrity": "sha512-Oy6E5i1IX06PQbL3cIj7q7sCCdm66cf+ouSN41cvigoFg8p0oebKj0vpokcj9CVLwpP+oeC7vQ766OM5lQh5AQ==",
     "source_files": {
-      "README.md": "bdfd6b2366787310f6497fdc50ea7dff6a1ff45c47d6811d1db6069c3a04c775",
+      "README.md": "bc45aef8c5d62a89c3bb90bbc553f08cb18d065fd5b3b6a19a080ed105d55de4",
       "index.cjs": "2e9c0a2be0d3388f4b7c19bee5b833c8a2ed8f233c6dcc5bf0549380a604fed7",
       "package.json": "dab613aca8651300b0da83f57e92e8e83307895265013476c266a707a72b0e78"
     },
     "shipped_files": {
-      "README.md": "bdfd6b2366787310f6497fdc50ea7dff6a1ff45c47d6811d1db6069c3a04c775",
+      "README.md": "bc45aef8c5d62a89c3bb90bbc553f08cb18d065fd5b3b6a19a080ed105d55de4",
       "index.cjs": "2e9c0a2be0d3388f4b7c19bee5b833c8a2ed8f233c6dcc5bf0549380a604fed7",
       "package.json": "dab613aca8651300b0da83f57e92e8e83307895265013476c266a707a72b0e78"
     }

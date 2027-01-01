@@ -18,19 +18,19 @@
     },
     "@vercel/nft": {
       "glob": {
-        ".": "15.0.14",
-        "minimatch": "11.0.28"
+        ".": "15.0.21",
+        "minimatch": "11.0.33"
       }
     },
     "@vercel/python-analysis": {
-      "minimatch": "11.0.28"
+      "minimatch": "11.0.33"
     },
     "path-to-regexp@8.3.0": "8.4.2",
     "path-to-regexp@6.1.0": "6.3.0",
     "semver@6.3.1": "6.3.2",
     "semver@7.5.4": "7.8.6",
     "smol-toml": "1.9.1",
-    "tar": "8.2.2",
+    "tar": "8.2.4",
     "undici@5.28.4": "6.29.1",
     "undici@5.29.0": "6.29.1",
     "zod": "4.6.7",

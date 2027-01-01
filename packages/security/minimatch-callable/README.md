@@ -1,7 +1,7 @@
 # Scoped minimatch callable adapter
 
 This private adapter exports the callable `minimatch` function from the exact
-upstream `minimatch@11.0.28` package. It contains no legacy matcher implementation
+upstream `minimatch@11.0.33` package. It contains no legacy matcher implementation
 and does not claim to be an upstream release or a complete minimatch 3 API shim.
 Only `serve-handler@6.1.7`, `@ts-morph/common@0.11.1` and
 `@redocly/openapi-core@1.34.25`, whose installed code calls
@@ -17,8 +17,10 @@ The upstream release addresses
 <https://github.com/advisories/GHSA-2mvf-44v5-7m6v>,
 <https://github.com/advisories/GHSA-49wm-jrhm-7jr8>,
 <https://github.com/advisories/GHSA-x3pc-7mcg-p4r2>,
-<https://github.com/advisories/GHSA-69rp-mmxg-f33g> and
-<https://github.com/advisories/GHSA-p9q2-3w37-w9wr>.
+<https://github.com/advisories/GHSA-69rp-mmxg-f33g>,
+<https://github.com/advisories/GHSA-p9q2-3w37-w9wr>,
+<https://github.com/isaacs/minimatch/security/advisories/GHSA-j45f-28x4-x885> and
+<https://github.com/isaacs/minimatch/security/advisories/GHSA-58cg-cf7x-xrp8>.
 Its nonrecursive matcher and bounded pattern preprocessing are retained unchanged.
 The dependency alias avoids self-resolution when this adapter is installed under
 the legacy `minimatch` dependency name. All three lockfiles record the real upstream

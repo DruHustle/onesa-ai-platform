@@ -24,7 +24,7 @@ function callableConsumer(requireFrom, parent) {
   }
   const adapter = createRequire(entry);
   // The adapter's minimatch-fixed alias selects the patched upstream release (GHSA-69rp-mmxg-f33g).
-  assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.28');
+  assert.equal(adapter('minimatch-fixed/package.json').version, '11.0.33');
   assert.equal(consumer('minimatch'), adapter('minimatch-fixed').minimatch);
   return entry;
 }

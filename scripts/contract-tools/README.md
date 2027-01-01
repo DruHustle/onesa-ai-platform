@@ -5,7 +5,7 @@ These locked development tools generate the versioned client from the repository
 Use Node 24 and install with `npm ci --ignore-scripts --prefix scripts/contract-tools`.
 
 The exact `@redocly/openapi-core@1.34.25` dependency of `openapi-typescript@7.13.0`
-receives a scoped callable adapter for upstream `minimatch@11.0.28`, which addresses
+receives a scoped callable adapter for upstream `minimatch@11.0.33`, which addresses
 [globparts amplification](https://github.com/advisories/GHSA-g3hv-75wg-m249),
 [quadratic compilation](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
 [literal escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4),

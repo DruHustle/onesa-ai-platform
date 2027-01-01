@@ -8,16 +8,17 @@ changed and no finding is excluded. The locks now select:
 
 | Package | Before | Now | Where |
 | --- | --- | --- | --- |
-| tar | 8.0.5 | 8.2.2 | owner Vercel and npm tools |
-| glob | 14.0.7 | 15.0.14 | owner tools, native build tools |
-| minimatch | 11.0.10 and 11.0.12 | 11.0.28 | all matcher consumers and the callable adapter 1.0.3 |
+| tar | 8.0.5 | 8.2.4 | owner Vercel and npm tools |
+| glob | 14.0.7 | 15.0.21 | owner tools, native build tools |
+| minimatch | 11.0.10 and 11.0.12 | 11.0.33 | all matcher consumers and the callable adapter 1.0.3 |
 | @isaacs/nonrecursive-glob-match | 1.1.0 | 1.1.15 | dependency of minimatch |
 | ws | 7.5.14 and 8.23.1 | 7.5.16 and 8.23.4 | Docs, owner tools, native build tools |
 | js-yaml | 4.3.2 | 4.3.3 | Docs, owner tools, contract generator, native build tools |
-| node-forge | 1.4.4 | 1.5.0 | native build tools |
+| node-forge | 1.4.4 | 1.7.0 | native build tools |
 | semver | 6.3.1 and 7.8.5 | 6.3.2 and 7.8.6 | Chat, twin authoring tools |
 | @redocly/openapi-core | 1.34.20 | 1.34.25 | contract generator |
-| transformers | 5.19.0 | 5.25.0 | training candidate list, not installed or tested |
+| filelock | 4.3.0 | 4.4.2 | backend development lock |
+| transformers | 5.19.0 | 5.25.0 | local embedding service; training candidate list, not installed or tested |
 | html-minifier-terser | 6.1.0 and 7.2.0 | removed | Docs |
 
 Every html-minifier-terser release up to and including 8.0.0 is affected by
@@ -36,24 +37,19 @@ glob 15 removed its streaming functions. No owner tool calls them, and the
 cancellation test now covers the promise and the async iterator. In the native build
 tools only an unused helper of `@expo/cli` refers to them.
 
-Keep minimatch below 11.0.29 in the owner npm runtime. Later releases let a pattern
-without slashes match every folder in a partial match. ignore-walk 9.0.1 relies on the
-earlier behavior, so `npm pack` would include an excluded folder such as `secrets/`
-when a later line re-includes a file, for example `!.env.example`. The packlist test
-covers this case.
+The tar, glob, minimatch, node-forge and filelock releases also fix advisories that their
+maintainers had published by 1 January 2027 but GitHub's database did not list yet.
 
-The maintainers have published four newer advisories that GitHub's database did not list
-on 1 January 2027. GHSA-58cg-cf7x-xrp8 (medium) and GHSA-j45f-28x4-x885 (low) are fixed in
-minimatch 11.0.33 and 11.0.31. GHSA-c239-qjhw-c3qg and GHSA-wrmj-w8jm-xw4g (both low) are
-fixed in glob 15.0.20 and 15.0.21. The selected versions are affected. The patterns these
-tools process come from this repository. Move every consumer except the owner npm runtime
-to minimatch 11.0.33 and glob 15.0.21 next, before the audits start to report them.
+minimatch 11.0.29 and later change how a partial match treats a pattern without slashes.
+ignore-walk 9.0.1 relies on the earlier behavior, so `npm pack` in the owner runtime would
+include an excluded folder. The runtime therefore installs a reviewed patch of ignore-walk;
+see `infra/oracle/security-patches/README.md`.
 
-The separate lock for the local macOS embedding service,
-`embedding_service/requirements-macos.lock`, was not changed. It still selects
-transformers 5.19.0, filelock 4.1.0, opentelemetry-api 1.45.1 and setuptools 84.0.0,
-which have published advisories. The service listens only on 127.0.0.1 and does not use
-`transformers serve`. Its README requires a new local qualification before the lock changes.
+The separate lock for the local macOS embedding service also changed: transformers 5.25.0,
+filelock 4.4.2, opentelemetry-api 1.45.2 and setuptools 84.1.0. transformers 5.25.0 needs
+huggingface-hub 2, which sentence-transformers accepts from 6.2.0 on. The new set passed the
+fixed retrieval test on the Mac with unchanged results; see
+[the qualification report](../development/SEMANTIC_RETRIEVAL_QUALIFICATION.md).
 
 ## 24 December 2026 DOM, parser and release-tool updates
 

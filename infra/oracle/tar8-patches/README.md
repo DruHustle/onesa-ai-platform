@@ -1,6 +1,6 @@
 # Owner tool archive consumers
 
-The isolated Vercel and npm tools use the genuine upstream `tar@8.2.2` package.
+The isolated Vercel and npm tools use the genuine upstream `tar@8.2.4` package.
 Their six existing tar consumers need API changes because tar 8 replaces the
 old Node writable/Minipass APIs with promise, Web Stream, and explicit synchronous
 operations. Replacing the dependency version alone does not provide compatibility.
@@ -36,13 +36,13 @@ owner tools; no package is published to npm.
   original file hashes must match before either replacement is written. npm's
   original license and source-patch provenance accompany the overlay.
 
-Revision `tar8.2` changes only the declared tar version, from 8.0.5 to 8.2.2. That is
-the first release outside every tar advisory published in December 2026. The source
+Revision `tar8.2` changes only the declared tar version, from 8.0.5 to 8.2.4. That is
+the first release outside every tar advisory published up to 1 January 2027. The source
 changes are the same as in `tar8.1`, which the npm overlay keeps as its revision.
 
 The pinned Vercel/npm tool versions, credential custody, provider protocols,
-deployment authority and existing security thresholds are unchanged. Existing
-`npm-packlist` and `ignore-walk` versions are pinned to avoid incidental updates.
+deployment authority and existing security thresholds are unchanged. The
+`npm-packlist` version is pinned, and `ignore-walk` is installed from `../security-patches`.
 All owner Docker recipes copy the local vendor inputs before `npm ci`.
 
 ## Reproduce and verify
