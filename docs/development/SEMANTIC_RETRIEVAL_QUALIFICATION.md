@@ -82,6 +82,24 @@ package downloads; the installed-graph metadata generator avoids untested re-res
 
 The optional service has a separate macOS hash lock and [run instructions](../../onesa-ai-platform-backend/embedding_service/README.md).
 
+## Dependency update, 1 January 2027
+
+The macOS lock now selects transformers 5.25.0, sentence-transformers 6.2.0,
+huggingface-hub 2.5.0, filelock 4.4.2, opentelemetry-api 1.45.2 and setuptools 84.1.0.
+torch, tokenizers and the model revision are unchanged. The update clears the published
+advisories; an OSV query of all 52 locked packages reported none.
+
+The same pinned weights were downloaded again and their SHA-256 matched. The unchanged
+fixture and thresholds passed on the same Apple M3 with MPS. Every rank and every top-3 list
+at 256 and 1024 dimensions is identical to the 10 October baseline, so the tables above
+still apply. The service again refused requests without a key, other models, blank input,
+oversized batches, bodies and token counts, and answered overlapping calls with 429.
+
+Batch times were compared on the same busy computer, alternating old and new packages
+without the web layer: median 0.45 to 0.51 s before and 0.42 to 0.43 s after. They cannot be
+compared with the October times. The PostgreSQL, chat-model and browser tests from October
+were not repeated.
+
 ## Remaining acceptance
 
 This completes local M3.2 software/owned-document qualification on the stated synthetic

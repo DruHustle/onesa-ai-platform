@@ -11,7 +11,7 @@ const corePackage = contractRequire.resolve('@redocly/openapi-core/package.json'
 const {readFileFromUrl} = contractRequire(path.join(path.dirname(corePackage), 'lib/utils.js'));
 
 test('the actual Redocly consumer uses the provenance-bound fixed callable matcher', () => {
-  assert.equal(contractRequire('@redocly/openapi-core/package.json').version, '1.34.20');
+  assert.equal(contractRequire('@redocly/openapi-core/package.json').version, '1.34.25');
   callableConsumer(contractRequire, '@redocly/openapi-core');
 });
 
