@@ -309,6 +309,60 @@ for (const [locale, words] of Object.entries({
       expect(sent).toBe(saved ? 1 : 2);
     });
 
+for (const action of ["Continue", "the same question"] as const)
+  for (const saved of [true, false])
+    test(`after an interrupted answer ${action} ${saved ? "shows the answer that was saved late" : "is sent again when nothing was saved"}`, async ({ page }) => {
+      const messages = [...shortenedChat] as unknown[], sent: string[] = [];
+      const save = (id: string, text: string) => messages.push({ id, role: "assistant", content: { text } });
+      await page.route("**/conversations/saved-conversation", route => json(route, { messages }));
+      await page.route("**/api/v1/chat/completions", route => {
+        const content = route.request().postDataJSON().content, id = `answer-${sent.push(content)}`, body = secondHalf.replace("second-half", id);
+        messages.push({ id: `to-${id}`, role: "user", content: { text: content } });
+        // The line breaks while the first answer arrives. The service does not notice and goes on with it.
+        if (sent.length === 1) return route.fulfill({ contentType: "text/event-stream", body: body.slice(0, body.indexOf("event: message_end")) });
+        save(id, "2. Invitations");
+        return route.fulfill({ contentType: "text/event-stream", body });
+      });
+      await page.goto("/?conversation=saved-conversation");
+      const box = page.getByLabel("Message Onesa AI"), failure = page.locator(".composer [role=alert]");
+      const press = () => page.getByRole("button", { name: action === "Continue" ? "Continue" : "Send message", exact: true }).click();
+      if (action !== "Continue") await box.fill("And the costs?");
+      await press();
+      await expect(failure).toContainText("The answer was interrupted.");
+      await expect(box).toHaveValue(action === "Continue" ? "" : "And the costs?");
+      await expect(page.locator(".message.user")).toHaveCount(2);
+      if (saved) save("late", "Saved late");
+      await press();
+      await expect(page.locator(".message.assistant").last()).toContainText(saved ? "Saved late" : "Invitations");
+      await expect(page.locator(".message.assistant")).toHaveCount(2);
+      await expect(page.getByText("Interrupted")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
+      await expect(failure).toHaveCount(0);
+      await expect(box).toHaveValue("");
+      expect(sent).toHaveLength(saved ? 1 : 2);
+      // Once it is answered, the same words are a new question.
+      await box.fill(sent[0]);
+      await box.press("Enter");
+      await expect(page.locator(".message.assistant")).toHaveCount(3);
+      expect(sent).toHaveLength(saved ? 2 : 3);
+    });
+
+test("an answer that was saved although its end got lost leaves nothing to send again", async ({ page }) => {
+  const messages = [...shortenedChat] as unknown[];
+  await page.route("**/conversations/saved-conversation", route => json(route, { messages }));
+  await page.route("**/api/v1/chat/completions", route => {
+    messages.push({ id: "costs", role: "user", content: { text: "And the costs?" } }, { id: "second-half", role: "assistant", content: { text: "2. Invitations" } });
+    return route.fulfill({ contentType: "text/event-stream", body: secondHalf.slice(0, secondHalf.indexOf("event: message_end")) });
+  });
+  await page.goto("/?conversation=saved-conversation");
+  const box = page.getByLabel("Message Onesa AI");
+  await box.fill("And the costs?");
+  await box.press("Enter");
+  await expect(page.locator(".message")).toHaveCount(4);
+  await expect(page.locator(".composer [role=alert]")).toHaveCount(0);
+  await expect(box).toHaveValue("");
+});
+
 for (const [locale, words] of Object.entries({
   en: { three: "Handbook.pdf, 3 passages", one: "Notes.txt, 1 passage" },
   de: { three: "Handbook.pdf, 3 Textstellen", one: "Notes.txt, 1 Textstelle" },

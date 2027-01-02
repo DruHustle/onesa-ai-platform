@@ -13,6 +13,24 @@ export const continueRequest = (locale: "en" | "de"): string => locale === "de"
   ? "Bitte genau dort weitermachen, wo die letzte Antwort aufgehört hat, in derselben Sprache."
   : "Please continue exactly where your last answer stopped, in the same language.";
 
+type Turn = { id: string; role: string; content: Content };
+const newest = (role: string, messages: readonly Turn[]) => messages.findLast(message => message.role === role);
+const asks = (message: Turn | undefined, question: string) => String(message?.content.text).trim() === question.trim();
+
+/**
+ * The last question on the screen has no answer yet, and it is sent again or "Continue" is pressed.
+ * The service may have answered since, for example after a lost connection, so read the chat first.
+ */
+export const askedAgain = (shown: readonly Turn[], question: string, continuing: boolean): boolean =>
+  shown.at(-1)?.role === "user" && (continuing || asks(shown.at(-1), question));
+
+/** The saved chat has an answer that the screen did not show, so there is nothing to send again. */
+export function answeredSince(saved: readonly Turn[], shown: readonly Turn[], question: string, continuing: boolean): boolean {
+  const answer = newest("assistant", saved);
+  if (answer?.id === newest("assistant", shown)?.id) return false;
+  return continuing || (answer === saved.at(-1) && asks(newest("user", saved), question));
+}
+
 export type CitedDocument = { id: string; title: string; passages: { chunk: number; text: string }[] };
 
 /** One entry per document, the closest match first, with its passages in reading order. */

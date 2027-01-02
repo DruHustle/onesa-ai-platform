@@ -18,7 +18,7 @@ type Message = {
   content: { text: string; sources?: unknown; truncated?: unknown };
 };
 import { chatEvents } from "../../../../packages/api-client/sse";
-import { continueRequest, isShortened } from "../../../../packages/api-client/saved-answer";
+import { answeredSince, askedAgain, continueRequest, isShortened } from "../../../../packages/api-client/saved-answer";
 import { call, csrf, api, ApiError, serviceUnavailable, type Allowance } from "../lib/api";
 import Link from "next/link";
 import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
@@ -28,7 +28,6 @@ import { AuthShell } from "../components/opening";
 import AnswerSources from "../components/answer-sources";
 import { SendIcon, StopIcon, useGrowingBox } from "../components/chat-box";
 import { forgetGuestChat, readDraft, writeDraft } from "../lib/guest-chat";
-const newest = (messages: Message[]) => messages.findLast(message => message.role === "assistant");
 export default function Chat() {
   const { copy, locale } = useLocale();
   const t = useText();
@@ -294,26 +293,27 @@ export default function Chat() {
   }
   /** Goes on from a shortened answer. A draft in the message box is neither sent nor replaced. */
   function continueAnswer() {
-    if (!busy) void ask(continueRequest(locale), [], newestAnswer?.id);
+    if (!busy) void ask(continueRequest(locale), [], true);
   }
-  /** Sends a question, or the request to go on from the answer named by `continued`. */
-  async function ask(content: string, documents: string[], continued?: string) {
+  /** Sends a question, or with `continuing` the request to go on from the newest answer. */
+  async function ask(content: string, documents: string[], continuing = false) {
     const epoch = identityEpoch.current, request = ++detailRequest.current;
-    const unconfirmed = messages.at(-1)?.id === "pending";
+    const answered = (saved: Message[]) => answeredSince(saved, messages, content, continuing);
     followLatest.current = true;
     setBusy(true);
     setError("");
     let id = selected;
-    let accepted = false;
+    let accepted = false, restored = false;
     try {
       if (!id) id = await create(content);
       if (epoch !== identityEpoch.current) return;
-      if (continued && unconfirmed) {
-        // The chat could not be read again after the last attempt, so an answer may be saved already.
-        // Look before asking; the saved chat is shown below either way.
-        const r = await call(`/conversations/${id}`, "GET", undefined, AbortSignal.timeout(8000));
+      if (askedAgain(messages, content, continuing)) {
+        setPartial(previous => previous ?? "");
+        // A slow line gets longer than elsewhere: without this reading the question could never be sent again.
+        const r = await call(`/conversations/${id}`, "GET", undefined, AbortSignal.timeout(30000));
         const saved = await r.json();
-        if (epoch !== identityEpoch.current || newest(saved.messages)?.id !== continued) return;
+        if (epoch !== identityEpoch.current) return;
+        if (answered(saved.messages)) { setMessages(saved.messages); setPartial(null); return; }
       }
       setMessages((previous) => [
         ...previous.filter(message => message.id !== "pending"),
@@ -363,14 +363,14 @@ export default function Chat() {
         accepted,
         stopped: (e as Error).name === "AbortError",
         network: e instanceof TypeError && !accepted,
-        continuing: !!continued,
+        continuing,
       }, new Date(), undefined, locale);
       // An empty "Interrupted" bubble says nothing; keep only text that actually arrived.
       setPartial(previous => (previous ? previous : null));
       // Never overwrite a newer draft the user started typing while waiting.
-      const restore = !continued && failure.restoreDraft && !entry.current?.value.trim();
-      if (restore) setInput(content);
-      setError(failure.message + (restore ? draftRestoredNote(locale) : ""));
+      restored = !continuing && failure.restoreDraft && !entry.current?.value.trim();
+      if (restored) setInput(content);
+      setError(failure.message + (restored ? draftRestoredNote(locale) : ""));
     } finally {
       if (epoch === identityEpoch.current) {
       abort.current = null;
@@ -385,7 +385,10 @@ export default function Chat() {
           if (epoch === identityEpoch.current && request === detailRequest.current) {
             setMessages(saved.messages);
             // The answer was saved after all, so there is nothing to try again.
-            if (continued && newest(saved.messages)?.id !== continued) { setError(""); setPartial(null); }
+            if (answered(saved.messages)) {
+              setError(""); setPartial(null);
+              if (restored) setInput(text => text === content ? "" : text);
+            }
           }
         } catch {
           /* Keep the existing generation error visible if history reload fails. */
@@ -537,7 +540,7 @@ export default function Chat() {
           <LanguageSelect />
       </AuthShell>
     );
-  const newestAnswer = newest(messages);
+  const newestAnswer = messages.findLast(message => message.role === "assistant");
   const shortenedNote = t("This answer was shortened.", "Diese Antwort wurde gekürzt.");
   const endsShortened = !!newestAnswer && newestAnswer === messages.at(-1) && isShortened(newestAnswer.content);
   // A new chat puts the question box in the middle of the page; it moves down once a chat starts.

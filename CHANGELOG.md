@@ -9,9 +9,12 @@
 - Keep long answers. An answer that reaches its length limit is saved with the text that
   arrived instead of being thrown away. The website and the phone app say that it was
   shortened and offer Continue below the newest answer. Continue is an ordinary question in
-  the same chat and looks in the same documents again. It asks once: after a lost connection
-  it waits for the saved chat before it asks again. Installed phone apps show the kept text
-  without the note until their next update. No database change is needed.
+  the same chat and looks in the same documents again. Installed phone apps show the kept
+  text without the note until their next update. No database change is needed.
+
+- Ask once after a lost connection. While the last question has no answer, the website and
+  the phone app read the saved chat before they send the same question or Continue again. If
+  the answer was saved meanwhile, they show it and send nothing.
 
 - Show the passages behind an answer. Below an answer the website now has one line per
   document, such as "Handbook.pdf, 3 passages", and opens the passages right there.
