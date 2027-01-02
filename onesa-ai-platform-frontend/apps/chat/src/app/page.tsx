@@ -66,6 +66,8 @@ export default function Chat() {
     entry = useRef<HTMLTextAreaElement | null>(null);
   const credentialDraft = useRef<HTMLInputElement | null>(null);
   const detailRequest = useRef(0);
+  // The question that is under way. It goes back into the message box when the session ends first.
+  const underWay = useRef("");
   const identityEpoch = useRef(0), draftOwner = useRef<string | null>(null);
   const refreshList = history.reload;
   const acceptUser = useCallback((current: User) => {
@@ -97,6 +99,9 @@ export default function Chat() {
       abort.current?.abort();
       setUser(null); setBusy(false); setMessages([]); setSelected(null);
       setLinkedDocument(null); setDocumentIds([]); setKnowledgeReady(false); setPartial(null);
+      const question = underWay.current;
+      underWay.current = "";
+      setInput(text => text.trim() ? text : question || text);
       setError(pageText("Your session expired. Sign in with the same account to continue your draft.", "Ihre Sitzung ist abgelaufen. Melden Sie sich mit demselben Konto an, um Ihren Entwurf fortzusetzen."));
     };
     window.addEventListener("onesa-session-expired", expired);
@@ -300,6 +305,7 @@ export default function Chat() {
     const epoch = identityEpoch.current, request = ++detailRequest.current;
     const answered = (saved: Message[]) => answeredSince(saved, messages, content, continuing);
     followLatest.current = true;
+    underWay.current = continuing ? "" : content;
     setBusy(true);
     setError("");
     let id = selected;
@@ -347,6 +353,7 @@ export default function Chat() {
         if (event.kind === "message_end") {
           setModel(event.model);
           // The answer is saved, so it takes its place at once, also when the chat cannot be read again below.
+          underWay.current = "";
           setPartial(null);
           setMessages(previous => [
             ...previous.map(message => message.id === "pending" ? { ...message, id: `question-${event.message_id}` } : message),
@@ -374,6 +381,7 @@ export default function Chat() {
     } finally {
       if (epoch === identityEpoch.current) {
       abort.current = null;
+      underWay.current = "";
       activeRun.current = null;
       setCanStop(false);
       setBusy(false);
@@ -442,6 +450,7 @@ export default function Chat() {
       setHasWorkspace(false);
       setError(notice);
       setInput("");
+      underWay.current = "";
       forgetGuestChat();
       draftOwner.current = null;
       setLinkedDocument(null);

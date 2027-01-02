@@ -326,6 +326,7 @@ for (const action of ["Continue", "the same question"] as const)
       await page.goto("/?conversation=saved-conversation");
       const box = page.getByLabel("Message Onesa AI"), failure = page.locator(".composer [role=alert]");
       const press = () => page.getByRole("button", { name: action === "Continue" ? "Continue" : "Send message", exact: true }).click();
+      await expect(page.locator(".message")).toHaveCount(2);
       if (action !== "Continue") await box.fill("And the costs?");
       await press();
       await expect(failure).toContainText("The answer was interrupted.");
@@ -347,6 +348,54 @@ for (const action of ["Continue", "the same question"] as const)
       expect(sent).toHaveLength(saved ? 2 : 3);
     });
 
+for (const place of ["a saved chat", "a new chat", "a chat that is being answered"] as const)
+  for (const account of ["the same", "another"] as const)
+    test(`a session that ends in ${place} ${account === "the same" ? "keeps the question for the same account" : "leaves no question for another account"}`, async ({ page }) => {
+      const messages = [...shortenedChat] as unknown[], question = "And the costs?";
+      const ended = (route: Route) => json(route, { error: { code: "unauthorized", message: "Sign in to continue" } }, 401);
+      let signedIn = true, sent = 0;
+      await page.route("**/api/v1/auth/onesa/config", route => json(route, { enabled: false, account_url: null }));
+      await page.route("**/api/v1/auth/login", route => { signedIn = true; return json(route, account === "the same" ? user : { ...user, id: "another-user" }); });
+      await page.route("**/api/v1/conversations", route => signedIn ? route.fallback() : ended(route));
+      await page.route("**/conversations/saved-conversation", route => signedIn ? json(route, { messages }) : ended(route));
+      await page.route("**/api/v1/chat/completions", route => {
+        sent++;
+        if (place === "a chat that is being answered") return;
+        messages.push({ id: "costs", role: "user", content: { text: question } });
+        return route.fulfill({ contentType: "text/event-stream", body: secondHalf.slice(0, secondHalf.indexOf("event: message_end")) });
+      });
+      await page.goto(place === "a new chat" ? "/" : "/?conversation=saved-conversation");
+      const box = page.getByLabel("Message Onesa AI"), press = () => page.getByRole("button", { name: "Send message", exact: true }).click();
+      await expect(box).toBeVisible();
+      await expect(page.locator(".message")).toHaveCount(place === "a new chat" ? 0 : 2);
+      await box.fill(question);
+      if (place === "a saved chat") {
+        const readAgain = page.waitForResponse("**/conversations/saved-conversation");
+        await press();
+        await expect(page.locator(".composer [role=alert]")).toContainText("Your message is back in the box.");
+        await readAgain;
+      }
+      signedIn = false;
+      await press();
+      const end = () => page.evaluate(() => window.dispatchEvent(new Event("onesa-session-expired")));
+      if (place === "a chat that is being answered") {
+        await expect.poll(() => sent).toBe(1);
+        await end();
+      }
+      // A second time as well: nothing of the first account waits in the background.
+      for (const time of [1, 2]) {
+        if (time === 2) await end();
+        await expect(page.getByText("Sign in with the same account to continue your draft.", { exact: false })).toBeVisible();
+        await expect(box).toHaveCount(0);
+        await page.getByLabel("Email", { exact: true }).fill("synthetic@example.test");
+        await page.getByLabel("Password", { exact: true }).fill("Synthetic-only-password");
+        await page.getByRole("button", { name: "Sign in", exact: true }).click();
+        await expect(box).toHaveValue(account === "the same" ? question : "");
+      }
+      // Nothing is sent by itself.
+      expect(sent).toBe(place === "a new chat" ? 0 : 1);
+    });
+
 test("an answer that was saved although its end got lost leaves nothing to send again", async ({ page }) => {
   const messages = [...shortenedChat] as unknown[];
   await page.route("**/conversations/saved-conversation", route => json(route, { messages }));
@@ -356,6 +405,7 @@ test("an answer that was saved although its end got lost leaves nothing to send 
   });
   await page.goto("/?conversation=saved-conversation");
   const box = page.getByLabel("Message Onesa AI");
+  await expect(page.locator(".message")).toHaveCount(2);
   await box.fill("And the costs?");
   await box.press("Enter");
   await expect(page.locator(".message")).toHaveCount(4);

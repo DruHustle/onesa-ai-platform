@@ -16,6 +16,9 @@
   the phone app read the saved chat before they send the same question or Continue again. If
   the answer was saved meanwhile, they show it and send nothing.
 
+- Keep the question when the session ends while it is on its way. After signing in again with
+  the same account it is back in the website's message box. Another account does not see it.
+
 - Show the passages behind an answer. Below an answer the website now has one line per
   document, such as "Handbook.pdf, 3 passages", and opens the passages right there.
 
