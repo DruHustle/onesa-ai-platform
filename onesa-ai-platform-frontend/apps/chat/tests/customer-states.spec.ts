@@ -363,6 +363,30 @@ test("an answer that was saved although its end got lost leaves nothing to send 
   await expect(box).toHaveValue("");
 });
 
+test("a deleted chat stays away when a reading of it arrives late", async ({ page }) => {
+  const messages = [...shortenedChat] as unknown[], reading = Promise.withResolvers<void>();
+  let sent = false, held = false;
+  await page.route("**/conversations/saved-conversation", async route => {
+    if (route.request().method() === "DELETE") return route.fulfill({ status: 204 });
+    if (sent) { held = true; await reading.promise; }
+    return json(route, { messages });
+  });
+  await page.route("**/api/v1/chat/completions", route => { sent = true; return route.fulfill({ contentType: "text/event-stream", body: secondHalf }); });
+  page.on("dialog", dialog => dialog.accept());
+  await page.goto("/?conversation=saved-conversation");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.locator(".message")).toHaveCount(4);
+  await expect.poll(() => held).toBe(true);
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.locator(".message")).toHaveCount(0);
+  const late = page.waitForResponse("**/conversations/saved-conversation");
+  reading.resolve();
+  await (await late).finished();
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(page.locator(".message")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Great ideas start with questions." })).toBeVisible();
+});
+
 for (const [locale, words] of Object.entries({
   en: { three: "Handbook.pdf, 3 passages", one: "Notes.txt, 1 passage" },
   de: { three: "Handbook.pdf, 3 Textstellen", one: "Notes.txt, 1 Textstelle" },

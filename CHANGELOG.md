@@ -28,7 +28,8 @@
   Chat card on "What Onesa AI can do" no longer promises it either.
 
 - Keep a new answer on the website's screen as soon as it is complete, also when the saved
-  chat cannot be read again at that moment.
+  chat cannot be read again at that moment. A deleted chat no longer comes back on the
+  screen when a slow reading of it ends after the deletion.
 
 - Put settings, language, documentation, Onesa applications, administration and
   signing out into one account menu. It opens from the person's initials, at the end of

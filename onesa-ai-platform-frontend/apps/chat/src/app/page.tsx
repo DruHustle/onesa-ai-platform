@@ -421,6 +421,8 @@ export default function Chat() {
       return;
     try {
       await call(`/conversations/${selected}`, "DELETE");
+      // A reading of this chat that is still under way must not bring it back.
+      detailRequest.current += 1;
       setSelectedLocation(null);
       setSelected(null);
       setMessages([]);
