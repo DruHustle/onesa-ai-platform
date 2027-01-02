@@ -6,6 +6,40 @@
 
 ## Unreleased
 
+- Keep long answers. An answer that reaches its length limit is saved with the text that
+  arrived instead of being thrown away. The website and the phone app say that it was
+  shortened and offer Continue below the newest answer. Continue is an ordinary question in
+  the same chat and looks in the same documents again. Installed phone apps show the kept
+  text without the note until their next update. No database change is needed.
+
+- Ask once after a lost connection. While the last question has no answer, the website and
+  the phone app read the saved chat before they send the same question or Continue again. If
+  the answer was saved meanwhile, they show it and send nothing. On the website the same
+  question with another selection of documents is a new question and is sent at once.
+
+- Keep the question when the session ends while it is on its way. After signing in again with
+  the same account it is back in the website's message box. Another account does not see it.
+
+- Show the passages behind an answer. Below an answer the website now has one line per
+  document, such as "Handbook.pdf, 3 passages", and opens the passages right there.
+
+- Let search engines list the open first page and "What Onesa AI can do". Both have their
+  own description and one fixed address. Every other page stays hidden, and so does the
+  first page for anyone with a session, because it is then their private chat.
+
+- Say what an account adds in the chat without an account: the heading promised to pick up
+  where the visitor left off, but only a question that was not sent yet is carried over. The
+  Chat card on "What Onesa AI can do" no longer promises it either.
+
+- Keep a new answer on the website's screen as soon as it is complete, also when the saved
+  chat cannot be read again at that moment. A deleted chat no longer comes back on the
+  screen when a slow reading of it ends after the deletion.
+
+- Keep the keyboard in the header while a page checks the session. Outside the chat the
+  header is drawn again once the person is known. The link or account button that had the
+  keyboard lost it at that moment, and a menu opened just then could close again. After
+  "Try again", the page no longer takes the keyboard from someone already in the header.
+
 - Put settings, language, documentation, Onesa applications, administration and
   signing out into one account menu. It opens from the person's initials, at the end of
   the chat sidebar and at the top right of every other page, so people can now sign out

@@ -12,6 +12,8 @@ export type ChatFailureInput = {
   stopped?: boolean;
   /** The request never reached the API (offline, DNS, connection reset). */
   network?: boolean;
+  /** "Continue" was pressed: the message box holds nothing to send again, but the button still does. */
+  continuing?: boolean;
 };
 
 export type ChatFailure = {
@@ -46,18 +48,25 @@ export function describeChatFailure(
 ): ChatFailure {
   const t = (en: string, de: string) => (locale === "de" ? de : en);
   const renews = localResetTime(now, timeZone);
+  const { continuing } = input;
+  const sendAgain = continuing
+    ? t("press Continue again", "klicken Sie dann erneut auf Fortsetzen")
+    : t("send again", "senden Sie dann erneut");
   if (input.stopped) return { message: t("Generation stopped.", "Antwort angehalten."), restoreDraft: false };
   if (input.network)
     return {
       message: t(
-        "Onesa AI could not be reached. Check your connection, then send your message again.",
-        "Onesa AI ist nicht erreichbar. Prüfen Sie Ihre Verbindung und senden Sie Ihre Nachricht dann erneut.",
+        `Onesa AI could not be reached. Check your connection, then ${continuing ? sendAgain : "send your message again"}.`,
+        `Onesa AI ist nicht erreichbar. Prüfen Sie Ihre Verbindung und ${continuing ? sendAgain : "senden Sie Ihre Nachricht dann erneut"}.`,
       ),
       restoreDraft: true,
     };
   if (input.code === "session_expired" || input.status === 401)
     return {
-      message: t(
+      message: continuing ? t(
+        "Your session ended. Sign in with the same account, then press Continue again.",
+        "Ihre Sitzung ist beendet. Melden Sie sich mit demselben Konto an und klicken Sie dann erneut auf Fortsetzen.",
+      ) : t(
         "Your session ended. Sign in with the same account to continue your draft.",
         "Ihre Sitzung ist beendet. Melden Sie sich mit demselben Konto an, um Ihren Entwurf fortzusetzen.",
       ),
@@ -68,22 +77,25 @@ export function describeChatFailure(
   if (input.code === "model_budget")
     return {
       message: t(
-        "You are sending messages faster than the free plan allows. Wait about a minute, then send again.",
-        "Sie senden Nachrichten schneller, als der kostenlose Tarif erlaubt. Warten Sie etwa eine Minute und senden Sie dann erneut.",
+        `You are sending messages faster than the free plan allows. Wait about a minute, then ${sendAgain}.`,
+        `Sie senden Nachrichten schneller, als der kostenlose Tarif erlaubt. Warten Sie etwa eine Minute und ${sendAgain}.`,
       ),
       restoreDraft: true,
     };
   if (input.code === "model_capacity")
     return {
       message: t(
-        "Onesa AI is busy with other requests. Wait a few seconds, then send again.",
-        "Onesa AI ist gerade mit anderen Anfragen ausgelastet. Warten Sie einige Sekunden und senden Sie dann erneut.",
+        `Onesa AI is busy with other requests. Wait a few seconds, then ${sendAgain}.`,
+        `Onesa AI ist gerade mit anderen Anfragen ausgelastet. Warten Sie einige Sekunden und ${sendAgain}.`,
       ),
       restoreDraft: true,
     };
   if (input.code === "inference_timeout")
     return {
-      message: t(
+      message: continuing ? t(
+        "The answer took too long and was stopped. Press Continue to try again.",
+        "Die Antwort hat zu lange gedauert und wurde abgebrochen. Klicken Sie erneut auf Fortsetzen.",
+      ) : t(
         "The answer took too long and was stopped. Send your message again, or ask a shorter question.",
         "Die Antwort hat zu lange gedauert und wurde abgebrochen. Senden Sie Ihre Nachricht erneut oder stellen Sie eine kürzere Frage.",
       ),
@@ -98,7 +110,10 @@ export function describeChatFailure(
       restoreDraft: true,
     };
   return {
-    message: t(
+    message: continuing ? t(
+      "The answer was interrupted. Press Continue to try again.",
+      "Die Antwort wurde unterbrochen. Klicken Sie erneut auf Fortsetzen.",
+    ) : t(
       "The answer was interrupted. Send your message again to retry.",
       "Die Antwort wurde unterbrochen. Senden Sie Ihre Nachricht erneut.",
     ),

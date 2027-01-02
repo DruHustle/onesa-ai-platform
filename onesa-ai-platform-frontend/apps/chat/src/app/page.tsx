@@ -15,15 +15,17 @@ type Conversation = { id: string; title: string };
 type Message = {
   id: string;
   role: string;
-  content: { text: string; sources?: { document_id: string; title: string }[] };
+  content: { text: string; sources?: unknown; truncated?: unknown };
 };
 import { chatEvents } from "../../../../packages/api-client/sse";
+import { answeredSince, askedAgain, continueRequest, isShortened } from "../../../../packages/api-client/saved-answer";
 import { call, csrf, api, ApiError, serviceUnavailable, type Allowance } from "../lib/api";
 import Link from "next/link";
 import { LanguageSelect, pageText, useLocale, useText } from "../lib/i18n";
 import {SpeechDictation, SpeechReader} from "../components/speech-controls";
 import OnesaLockup from "../components/onesa-lockup";
 import { AuthShell } from "../components/opening";
+import AnswerSources from "../components/answer-sources";
 import { SendIcon, StopIcon, useGrowingBox } from "../components/chat-box";
 import { forgetGuestChat, readDraft, writeDraft } from "../lib/guest-chat";
 export default function Chat() {
@@ -64,6 +66,11 @@ export default function Chat() {
     entry = useRef<HTMLTextAreaElement | null>(null);
   const credentialDraft = useRef<HTMLInputElement | null>(null);
   const detailRequest = useRef(0);
+  // The question that is under way. It goes back into the message box when the session ends first.
+  const underWay = useRef("");
+  // The newest question and the documents it was asked with. Saved chats do not keep the selection,
+  // so a question from before a reload counts as asked without documents.
+  const lastAsked = useRef({ question: "", documents: "" });
   const identityEpoch = useRef(0), draftOwner = useRef<string | null>(null);
   const refreshList = history.reload;
   const acceptUser = useCallback((current: User) => {
@@ -95,6 +102,9 @@ export default function Chat() {
       abort.current?.abort();
       setUser(null); setBusy(false); setMessages([]); setSelected(null);
       setLinkedDocument(null); setDocumentIds([]); setKnowledgeReady(false); setPartial(null);
+      const question = underWay.current;
+      underWay.current = "";
+      setInput(text => text.trim() ? text : question || text);
       setError(pageText("Your session expired. Sign in with the same account to continue your draft.", "Ihre Sitzung ist abgelaufen. Melden Sie sich mit demselben Konto an, um Ihren Entwurf fortzusetzen."));
     };
     window.addEventListener("onesa-session-expired", expired);
@@ -257,10 +267,10 @@ export default function Chat() {
       setError((e as Error).message);
     }
   }
-  async function create(): Promise<string> {
+  async function create(question: string): Promise<string> {
     const epoch = identityEpoch.current;
     const r = await call("/conversations", "POST", {
-      title: input.trim().slice(0, 70) || t("New conversation", "Neues Gespräch"),
+      title: question.trim().slice(0, 70) || t("New conversation", "Neues Gespräch"),
     });
     const row = await r.json();
     if (epoch !== identityEpoch.current) return row.id;
@@ -283,22 +293,46 @@ export default function Chat() {
       setError(t("Unable to confirm cancellation; retry Stop.", "Der Abbruch konnte nicht bestätigt werden; klicken Sie erneut auf Stopp."));
     }
   }
-  async function send(event: React.FormEvent) {
+  function send(event: React.FormEvent) {
     event.preventDefault();
     if (!input.trim() || busy || !knowledgeReady) return;
-    const content = input, epoch = identityEpoch.current;
-    detailRequest.current += 1;
+    setInput("");
+    void ask(input, documentIds);
+  }
+  /** Goes on from a shortened answer. A draft in the message box is neither sent nor replaced. */
+  function continueAnswer() {
+    if (!busy) void ask(continueRequest(locale), [], true);
+  }
+  /** Sends a question, or with `continuing` the request to go on from the newest answer. */
+  async function ask(content: string, documents: string[], continuing = false) {
+    const epoch = identityEpoch.current, request = ++detailRequest.current;
+    // The same question with other documents is a new one, so an answer saved since may belong to the earlier one.
+    let otherDocuments = false, accepted = false, restored = false;
+    const answered = (saved: Message[]) => (accepted || !otherDocuments) && answeredSince(saved, messages, content, continuing);
     followLatest.current = true;
+    underWay.current = continuing ? "" : content;
     setBusy(true);
     setError("");
-    setInput("");
     let id = selected;
-    let accepted = false;
     try {
-      if (!id) id = await create();
+      if (!id) id = await create(content);
       if (epoch !== identityEpoch.current) return;
+      const sending = { question: `${id} ${content.trim()}`, documents: [...documents].sort().join() };
+      const again = askedAgain(messages, content, continuing);
+      otherDocuments = again && !continuing &&
+        sending.documents !== (lastAsked.current.question === sending.question ? lastAsked.current.documents : "");
+      if (again && !otherDocuments) {
+        setPartial(previous => previous ?? "");
+        // A slow line gets longer than elsewhere: without this reading the question could never be sent again.
+        const r = await call(`/conversations/${id}`, "GET", undefined, AbortSignal.timeout(30000));
+        const saved = await r.json();
+        if (epoch !== identityEpoch.current) return;
+        if (answered(saved.messages)) { setMessages(saved.messages); setPartial(null); return; }
+      }
+      // With other documents it counts only once the service has it; until then the earlier question is the newest.
+      if (!otherDocuments) lastAsked.current = sending;
       setMessages((previous) => [
-        ...previous,
+        ...previous.filter(message => message.id !== "pending"),
         { id: "pending", role: "user", content: { text: content } },
       ]);
       setPartial("");
@@ -312,7 +346,7 @@ export default function Chat() {
           conversation_id: id,
           content,
           stream: true,
-          document_ids: documentIds,
+          document_ids: documents,
         }),
       });
       if (!response.ok) {
@@ -320,12 +354,22 @@ export default function Chat() {
         throw new ApiError(data.error?.message || t("Unable to generate response", "Es konnte keine Antwort erstellt werden"), response.status, data.error?.code || "request_failed");
       }
       if (!response.body) throw new Error("Streaming unavailable");
+      let text = "";
       for await (const event of chatEvents(response.body)) {
         if (epoch !== identityEpoch.current) break;
-        if (event.kind === "message_start") { accepted = true; activeRun.current = event; setCanStop(true); }
-        if (event.kind === "content_delta") setPartial(p => (p || "") + event.text);
+        if (event.kind === "message_start") { accepted = true; lastAsked.current = sending; activeRun.current = event; setCanStop(true); }
+        if (event.kind === "content_delta") { text += event.text; setPartial(text); }
         if (event.kind === "error") throw new ApiError(event.message, 0, event.code);
-        if (event.kind === "message_end") setModel(event.model);
+        if (event.kind === "message_end") {
+          setModel(event.model);
+          // The answer is saved, so it takes its place at once, also when the chat cannot be read again below.
+          underWay.current = "";
+          setPartial(null);
+          setMessages(previous => [
+            ...previous.map(message => message.id === "pending" ? { ...message, id: `question-${event.message_id}` } : message),
+            { id: event.message_id, role: "assistant", content: { text, truncated: event.truncated } },
+          ]);
+        }
       }
       setPartial(null);
     } catch (e) {
@@ -336,16 +380,18 @@ export default function Chat() {
         accepted,
         stopped: (e as Error).name === "AbortError",
         network: e instanceof TypeError && !accepted,
+        continuing,
       }, new Date(), undefined, locale);
       // An empty "Interrupted" bubble says nothing; keep only text that actually arrived.
       setPartial(previous => (previous ? previous : null));
       // Never overwrite a newer draft the user started typing while waiting.
-      const restore = failure.restoreDraft && !entry.current?.value.trim();
-      if (restore) setInput(content);
-      setError(failure.message + (restore ? draftRestoredNote(locale) : ""));
+      restored = !continuing && failure.restoreDraft && !entry.current?.value.trim();
+      if (restored) setInput(content);
+      setError(failure.message + (restored ? draftRestoredNote(locale) : ""));
     } finally {
       if (epoch === identityEpoch.current) {
       abort.current = null;
+      underWay.current = "";
       activeRun.current = null;
       setCanStop(false);
       setBusy(false);
@@ -353,7 +399,15 @@ export default function Chat() {
         try {
           const r = await call(`/conversations/${id}`);
           const saved = await r.json();
-          if (epoch === identityEpoch.current) setMessages(saved.messages);
+          // Something else may have been sent or opened meanwhile.
+          if (epoch === identityEpoch.current && request === detailRequest.current) {
+            setMessages(saved.messages);
+            // The answer was saved after all, so there is nothing to try again.
+            if (answered(saved.messages)) {
+              setError(""); setPartial(null);
+              if (restored) setInput(text => text === content ? "" : text);
+            }
+          }
         } catch {
           /* Keep the existing generation error visible if history reload fails. */
         }
@@ -385,6 +439,8 @@ export default function Chat() {
       return;
     try {
       await call(`/conversations/${selected}`, "DELETE");
+      // A reading of this chat that is still under way must not bring it back.
+      detailRequest.current += 1;
       setSelectedLocation(null);
       setSelected(null);
       setMessages([]);
@@ -404,6 +460,7 @@ export default function Chat() {
       setHasWorkspace(false);
       setError(notice);
       setInput("");
+      underWay.current = "";
       forgetGuestChat();
       draftOwner.current = null;
       setLinkedDocument(null);
@@ -504,6 +561,9 @@ export default function Chat() {
           <LanguageSelect />
       </AuthShell>
     );
+  const newestAnswer = messages.findLast(message => message.role === "assistant");
+  const shortenedNote = t("This answer was shortened.", "Diese Antwort wurde gekürzt.");
+  const endsShortened = !!newestAnswer && newestAnswer === messages.at(-1) && isShortened(newestAnswer.content);
   // A new chat puts the question box in the middle of the page; it moves down once a chat starts.
   const empty = !messages.length && partial === null && !selected && !selectedLocation;
   return (
@@ -606,7 +666,7 @@ export default function Chat() {
             </>
           )}
         </header>
-        <p className="conversation-status visually-hidden" role="status">{announcement || (busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : ""))}</p>
+        <p className="conversation-status visually-hidden" role="status">{announcement || (busy ? (locale === "de" ? "Antwort wird erstellt" : "Generating response") : endsShortened ? shortenedNote : (messages.length ? (locale === "de" ? "Unterhaltung geladen" : "Conversation loaded") : ""))}</p>
         <div ref={messageViewport} className="messages" aria-busy={busy} onScroll={event => {
           const element = event.currentTarget;
           followLatest.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
@@ -629,16 +689,17 @@ export default function Chat() {
               <Suspense fallback={<div style={{whiteSpace: "pre-wrap"}}>{m.content.text}</div>}>
                 <MessageContent text={m.content.text}/>
               </Suspense>
-              {!!m.content.sources?.length && (
-                <div className="sources">
-                  {t("Sources:", "Quellen:")}{" "}
-                  {m.content.sources.map((source, i) => (
-                    <Link key={i} href="/knowledge">
-                      {source.title}
-                    </Link>
-                  ))}
+              {isShortened(m.content) && (
+                <div className="answer-shortened">
+                  <span>{shortenedNote}</span>
+                  {m === newestAnswer && (
+                    <button type="button" disabled={busy} onClick={continueAnswer}>
+                      {t("Continue", "Fortsetzen")}
+                    </button>
+                  )}
                 </div>
               )}
+              <AnswerSources sources={m.content.sources}/>
               <div className="message-actions">
                 <button
                   type="button"

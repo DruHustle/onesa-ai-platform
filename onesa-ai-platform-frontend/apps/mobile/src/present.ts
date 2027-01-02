@@ -1,3 +1,4 @@
+import { describeGuestFailure } from '../../../packages/api-client/guest-chat.ts';
 import type { Text } from './locale.ts';
 
 const germanTools: Record<string, string> = {
@@ -17,6 +18,21 @@ export function runStatus(status: string, t: Text): string {
     running: t('Running', 'Läuft'), cancelled: t('Cancelled', 'Abgebrochen'),
   };
   return states[status] ?? status;
+}
+
+/** Why an answer stopped while it arrived. After "Continue" there is no message that could be sent again. */
+export function answerFailure(code: string, continuing: boolean, t: Text): string {
+  if (code === 'model_budget' || (!continuing && ['model_capacity', 'inference_timeout'].includes(code)))
+    return describeGuestFailure({ status: 0, code }, t('en', 'de') as 'en' | 'de').text;
+  return continuing ? t('The answer could not be continued.', 'Die Antwort konnte nicht fortgesetzt werden.')
+    : t('The response could not finish. Refresh to see its saved status before trying again.', 'Die Antwort konnte nicht abgeschlossen werden. Aktualisieren Sie, um den gespeicherten Stand zu sehen, bevor Sie es erneut versuchen.');
+}
+
+/** What helps after a failure: the outcome is known only once the conversation was read again. */
+export function refreshFirst(continuing: boolean, t: Text): string {
+  return continuing
+    ? t('Refresh the conversation before pressing Continue again; the answer may already be saved.', 'Aktualisieren Sie das Gespräch, bevor Sie erneut auf Fortsetzen tippen. Die Antwort ist möglicherweise schon gespeichert.')
+    : t('Refresh the conversation before sending again; your message may already be saved.', 'Aktualisieren Sie das Gespräch, bevor Sie erneut senden. Ihre Nachricht ist möglicherweise schon gespeichert.');
 }
 
 const fieldName = (name: string, t: Text) => {

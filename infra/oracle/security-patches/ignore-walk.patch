@@ -1,0 +1,29 @@
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -113 +113,7 @@
+-        return new Minimatch(rule.trim(), mmopt)
++        const matcher = new Minimatch(rule.trim(), mmopt)
++        // minimatch 11.0.29 and later let a pattern without slashes match every
++        // folder in a partial match when matchBase is set, because a file with
++        // that name can be inside. Ignore files do not work like that: an excluded
++        // folder stays excluded. So partial matches use the rule without matchBase.
++        matcher.folderRule = new Minimatch(rule.trim(), { ...mmopt, matchBase: false })
++        return matcher
+@@ -248,2 +254,2 @@
+-                  rule.match('/' + entry, true) ||
+-                  rule.match(entry, true)) ||
++                  rule.folderRule.match('/' + entry, true) ||
++                  rule.folderRule.match(entry, true)) ||
+@@ -254,2 +260,2 @@
+-                    rule.match('/' + entryBasename, true) ||
+-                    rule.match(entryBasename, true))))
++                    rule.folderRule.match('/' + entryBasename, true) ||
++                    rule.folderRule.match(entryBasename, true))))
+--- a/package.json
++++ b/package.json
+@@ -3 +3 @@
+-  "version": "9.0.1",
++  "version": "9.0.1+onesa.1",
+@@ -42 +42 @@
+-    "minimatch": "^11.0.2"
++    "minimatch": "^11.0.33"

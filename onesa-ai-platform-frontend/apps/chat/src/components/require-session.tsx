@@ -4,7 +4,7 @@ import Link from "next/link";
 import { api, call, ApiError, serviceUnavailable } from "../lib/api";
 import { useLocale } from "../lib/i18n";
 import { AccountContext, AccountMenuOpen, type Account } from "./account-menu";
-import FeatureShell from "./feature-shell";
+import FeatureShell, { HeaderFocus } from "./feature-shell";
 import OnesaSignIn, { IdentityEntryStatus, ServiceUnreachable, useOnesaIdentity } from "./onesa-sign-in";
 type Identity = Account & { id: string };
 /** The original task stays mounted during same-user reauthentication. */
@@ -39,6 +39,7 @@ export default function RequireSession({
   const [busy, setBusy] = useState(false),
     [loginEpoch, setLoginEpoch] = useState(0),
     pending = useRef(false),
+    headerFocus = useRef<Element | null>(null),
     workspace = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -81,7 +82,8 @@ export default function RequireSession({
   useEffect(() => {
     if (!loginEpoch || expired) return;
     const heading = workspace.current?.querySelector("h1");
-    if (heading) {
+    // Someone who went on to the header in the meantime stays there.
+    if (heading && !document.activeElement?.closest("header")) {
       heading.tabIndex = -1;
       heading.focus();
     }
@@ -124,6 +126,7 @@ export default function RequireSession({
   }
   const blocked = !identity || expired;
   return (
+    <HeaderFocus.Provider value={headerFocus}>
     <AccountMenuOpen.Provider value={[menuOpen, setMenuOpen]}>
       {blocked && (
         <FeatureShell title={title}>
@@ -218,5 +221,6 @@ export default function RequireSession({
         </div>
       )}
     </AccountMenuOpen.Provider>
+    </HeaderFocus.Provider>
   );
 }

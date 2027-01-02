@@ -1,0 +1,10 @@
+{
+  "name": "@onesa/html-minifier-passthrough",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Returns documentation HTML unchanged in place of html-minifier-terser, which has no fixed release",
+  "license": "UNLICENSED",
+  "main": "index.cjs",
+  "files": ["index.cjs", "README.md"],
+  "engines": {"node": ">=24 <25"}
+}

@@ -106,6 +106,14 @@ export function composerAction({ value, guest, disabled, busy, stopping }: Compo
   return guest ? 'authenticate' : 'send';
 }
 
+/**
+ * "Continue" waits until the saved conversation shows what became of the last question,
+ * so one answer is never continued twice. `pending` holds that question until then.
+ */
+export function canContinue({ active, busy, pending }: { active: boolean; busy: boolean; pending: string }) {
+  return active && !busy && !pending;
+}
+
 export function nearLatest(offset: number, viewport: number, content: number) {
   return offset + viewport >= content - 64;
 }

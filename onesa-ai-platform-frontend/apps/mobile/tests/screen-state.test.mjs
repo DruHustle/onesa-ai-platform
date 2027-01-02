@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from '../src/client.ts';
-import { documentsSchema, KNOWLEDGE_DOCUMENTS } from '../src/protocol.ts';
+import { detailSchema, documentsSchema, KNOWLEDGE_DOCUMENTS, messageText } from '../src/protocol.ts';
 import { ChatActivity, LatestRead } from '../src/screen-state.ts';
+import { isShortened } from '../../../packages/api-client/saved-answer.ts';
 
 const deferred = () => Promise.withResolvers();
 const aborted = signal => signal.aborted ? Promise.resolve() : new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
@@ -19,6 +20,15 @@ function readView() {
     },
   };
 }
+
+test('a saved conversation keeps the text and the mark of a shortened answer', () => {
+  const at = '2027-01-01T08:00:00Z', message = (sequence, role, content) => ({ id, role, content, status: 'completed', sequence });
+  const { messages } = detailSchema.parse({
+    conversation: { id, title: 'Plan', selected_model_id: 'default', created_at: at, updated_at: at },
+    messages: [message(1, 'user', { text: 'Plan' }), message(2, 'assistant', { text: 'Half', truncated: true }), message(3, 'assistant', { text: 'Whole' })],
+  });
+  assert.deepEqual(messages.map(({ content }) => [messageText(content), isShortened(content)]), [['Plan', false], ['Half', true], ['Whole', false]]);
+});
 
 test('new conversation settles loading and ignores a late previous history response', async () => {
   const reader = new LatestRead(), pending = deferred(), view = readView();
@@ -163,7 +173,15 @@ test('explicit Knowledge refresh recovers a failed read and later observes a web
   assert.deepEqual(requests, Array.from({ length: 3 }, () => ['/api/v1/knowledge/documents', 'GET']));
 });
 
-import { composerAction, followsLatest, nearLatest } from '../src/screen-state.ts';
+import { canContinue, composerAction, followsLatest, nearLatest } from '../src/screen-state.ts';
+
+test('a shortened answer can be continued only while nothing is under way or unconfirmed', () => {
+  const ready = { active: true, busy: false, pending: '' };
+  assert.equal(canContinue(ready), true);
+  assert.equal(canContinue({ ...ready, busy: true }), false);
+  assert.equal(canContinue({ ...ready, active: false }), false);
+  assert.equal(canContinue({ ...ready, pending: 'Please continue' }), false, 'the saved conversation could not be read again');
+});
 
 test('a guest draft requests sign-in and sending requires a new authenticated action', () => {
   const draft = { guest: true, value: 'Hello', disabled: false, busy: false, stopping: false };

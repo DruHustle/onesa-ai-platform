@@ -29,8 +29,12 @@ test("the product overview requires no workspace API and opens the chosen featur
     await expect(card.locator("svg[aria-hidden=true]")).toHaveCount(1);
     expect((await card.locator("p").innerText()).split(/\s+/).length).toBeLessThanOrEqual(12);
   }
+  // The chat opens without an account, where nothing is saved, so its card promises no return to earlier chats.
+  const chat = page.locator("main li").filter({ has: page.getByRole("heading", { name: "Chat", exact: true }) }).locator("p");
+  await expect(chat).toHaveText("Ask, draft and think things through.");
   await page.getByLabel("Interface language").selectOption("de");
   await expect(page.getByRole("heading", { name: "Alles, um größer zu denken" })).toBeVisible();
+  await expect(chat).toHaveText("Fragen, entwerfen und Gedanken ordnen.");
   await expect(page.getByRole("link", { name: "Chat öffnen" })).toHaveAttribute("href", guest ? "/start" : "/?sign-in=1");
   expect(initialApiCalls).toEqual([]);
   await page.unroute("**/api/**");

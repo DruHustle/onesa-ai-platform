@@ -28,7 +28,7 @@ from app.inference import (
     observe_generation,
 )
 from app.knowledge import Search, retrieve
-from app.models import AuthSession, Conversation, InferenceRun, Message, User, now
+from app.models import AuthSession, Conversation, Document, InferenceRun, Message, User, now
 from app.responses import Allowance, ModelList, ModelOut
 from app.schemas import ChatRequest
 
@@ -56,6 +56,13 @@ TRUNCATED_CONVERSATION_NOTICE = (
 
 TRUNCATED_HISTORY_PREFIX = "[Earlier part of this saved message omitted from model context.]\n"
 
+# What "Continue" under a shortened answer sends, as an ordinary question in the same
+# conversation. The website and the app hold them in packages/api-client/saved-answer.ts.
+CONTINUE_REQUESTS = (
+    "Please continue exactly where your last answer stopped, in the same language.",
+    "Bitte genau dort weitermachen, wo die letzte Antwort aufgehört hat, in derselben Sprache.",
+)
+
 
 def history_content(message: Message) -> str:
     text = message.content.get("text")
@@ -65,6 +72,41 @@ def history_content(message: Message) -> str:
         return text
     suffix_length = MAX_MODEL_MESSAGE_CHARS - len(TRUNCATED_HISTORY_PREFIX)
     return TRUNCATED_HISTORY_PREFIX + text[-suffix_length:]
+
+
+def document_search(
+    db: Session, conversation_id: UUID, user_id: UUID, body: ChatRequest
+) -> Search | None:
+    """What to look up in the documents for this question, if anything.
+
+    "Continue" names neither a subject nor documents. It goes on from a shortened answer, so it
+    repeats the search behind that answer: its question, in those of its documents that still
+    exist. Saved passages are never sent again; a deleted document stays deleted."""
+    query, documents = body.content, body.document_ids
+    if query in CONTINUE_REQUESTS:
+        newest = (
+            select(Message)
+            .where(Message.conversation_id == conversation_id)
+            .order_by(Message.sequence.desc())
+            .limit(1)
+        )
+        answer = db.scalar(newest.where(Message.role == "assistant"))
+        if answer and answer.content.get("truncated"):
+            question = db.scalar(
+                newest.where(
+                    Message.role == "user",
+                    Message.sequence < answer.sequence,
+                    Message.content["text"].astext.not_in(CONTINUE_REQUESTS),
+                )
+            )
+            query = question.content["text"] if question else query
+            used = {UUID(source["document_id"]) for source in answer.content["sources"]}
+            documents = documents or list(
+                db.scalars(
+                    select(Document.id).where(Document.user_id == user_id, Document.id.in_(used))
+                )
+            )
+    return Search(query=query[:4000], document_ids=documents) if documents else None
 
 
 def event(name: str, data: dict[str, Any]) -> str:
@@ -86,6 +128,7 @@ def release(
     stats: GenerationStats | None = None,
     inference: dict[str, Any] | None = None,
     authorization: tuple[UUID, UUID] | None = None,
+    truncated: bool = False,
 ) -> UUID | None:
     with Session(request.app.state.engine) as db:
         if authorization is not None:
@@ -124,7 +167,13 @@ def release(
                     id=message_id,
                     conversation_id=row.id,
                     role="assistant",
-                    content={"text": text, "sources": sources or [], "inference": inference},
+                    content={
+                        "text": text,
+                        "sources": sources or [],
+                        "inference": inference,
+                        # Only a shortened answer carries the mark; older answers have none.
+                        **({"truncated": True} if truncated else {}),
+                    },
                     sequence=seq + 1,
                     model_id="default",
                 )
@@ -164,15 +213,9 @@ async def complete(body: ChatRequest, request: Request, db: DB, auth: Auth) -> A
         fail(422, "empty_message", "Enter a message")
     row = owned(db, body.conversation_id, auth[0].id, lock=True)
     idle(row)
+    lookup = document_search(db, row.id, auth[0].id, body)
     sources = (
-        retrieve(
-            Search(query=body.content[:4000], document_ids=body.document_ids),
-            request.app.state.settings,
-            db,
-            auth[0].id,
-        )
-        if body.document_ids
-        else []
+        retrieve(lookup, request.app.state.settings, db, auth[0].id) if lookup is not None else []
     )
     if row.active_run_id:
         previous = db.get(InferenceRun, row.active_run_id)
@@ -351,11 +394,13 @@ async def complete(body: ChatRequest, request: Request, db: DB, auth: Auth) -> A
                             chunks.append(chunk)
                             yield event("content_delta", {"text": chunk})
             text = "".join(chunks)
-            if not text:
+            truncated = stats.finish_reason == "length"
+            if not text or (truncated and not text.strip()):
                 raise InferenceError("generation_failed", reason="empty_model_response")
-            # Provider length, filtering and tool handoff can produce partial
-            # output. Do not persist it as a completed assistant response.
-            if stats.finish_reason not in {None, "stop"}:
+            # Filtering and tool handoff can produce partial output. Do not persist it
+            # as a completed assistant response. An answer that reached its length limit
+            # is useful as far as it goes: keep it, and say plainly that it was shortened.
+            if stats.finish_reason not in {None, "stop", "length"}:
                 raise InferenceError("generation_failed", reason="incomplete_response")
             stats.total_seconds = time.monotonic() - started
             telemetry.update(
@@ -385,13 +430,19 @@ async def complete(body: ChatRequest, request: Request, db: DB, auth: Auth) -> A
                 stats,
                 {"model": metadata, "metrics": telemetry},
                 (auth[0].id, auth[1].id),
+                truncated,
             )
             if identifier is None:
                 raise InferenceError("generation_failed", reason="generation_lease_lost")
             status = "completed"
             yield event(
                 "message_end",
-                {"message_id": str(identifier), "model": metadata, "metrics": telemetry},
+                {
+                    "message_id": str(identifier),
+                    "model": metadata,
+                    "metrics": telemetry,
+                    "truncated": truncated,
+                },
             )
         except GenerationCancelled:
             return
@@ -446,6 +497,7 @@ async def complete(body: ChatRequest, request: Request, db: DB, auth: Auth) -> A
         )
     text = ""
     message_id = None
+    shortened = False
     # An HTTP error raised while consuming an error frame must await generator
     # cleanup before returning; garbage-collection finalization is too late.
     async with aclosing(generate()) as frames:
@@ -461,6 +513,7 @@ async def complete(body: ChatRequest, request: Request, db: DB, auth: Auth) -> A
                 text += payload["text"]
             if frame.startswith("event: message_end"):
                 message_id = payload["message_id"]
+                shortened = payload["truncated"]
     return {
         "message_id": message_id,
         "content": text,
@@ -468,4 +521,5 @@ async def complete(body: ChatRequest, request: Request, db: DB, auth: Auth) -> A
         "sources": sources,
         "model": metadata,
         "metrics": telemetry,
+        "truncated": shortened,
     }

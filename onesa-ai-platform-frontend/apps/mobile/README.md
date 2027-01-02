@@ -29,6 +29,8 @@ German (`src/locale.ts`). Service content, model names and saved text stay as se
   keeps drafts in memory across tabs, and offers Stop with truthful cancellation
   and persistence status. It uses the same versioned SSE parser as the web app.
   Answers show basic Markdown as formatted text; links stay plain text.
+  An answer that reached its length limit says so; the newest one offers Continue.
+  A question without an answer is sent again only after the saved conversation was read.
 - Knowledge lists and searches owned documents with source and retrieval metadata.
   Upload, document removal and full older-history browsing remain on the web.
 - Agents requires explicit selection and confirmation of the available local
@@ -54,8 +56,8 @@ npm run prebuild
 node scripts/check-native-projects.mjs
 ```
 
-The `overrides` entry in `package.json` holds Expo's build tooling at minimatch 11.0.12
-to address GHSA-2mvf-44v5-7m6v and GHSA-49wm-jrhm-7jr8.
+The `overrides` entry in `package.json` holds Expo's build tooling at minimatch 11.0.33,
+which is outside every minimatch advisory published up to 1 January 2027, including those that GitHub's database does not list yet.
 `@expo/fingerprint` still declares minimatch 10. Remove the override once Expo's own
 range reaches a patched release and `npm audit` stays clean without it.
 

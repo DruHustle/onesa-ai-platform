@@ -1,5 +1,56 @@
 # Documentation dependency security and compatibility
 
+## 1 January 2027 December advisories
+
+Advisories published in December affected the site's packages, the
+owner release tools, the contract generator and the native build tools. No threshold
+changed and no finding is excluded. The locks now select:
+
+| Package | Before | Now | Where |
+| --- | --- | --- | --- |
+| tar | 8.0.5 | 8.2.4 | owner Vercel and npm tools |
+| glob | 14.0.7 | 15.0.21 | owner tools, native build tools |
+| minimatch | 11.0.10 and 11.0.12 | 11.0.33 | all matcher consumers and the callable adapter 1.0.3 |
+| @isaacs/nonrecursive-glob-match | 1.1.0 | 1.1.15 | dependency of minimatch |
+| ws | 7.5.14 and 8.23.1 | 7.5.16 and 8.23.4 | Docs, owner tools, native build tools |
+| js-yaml | 4.3.2 | 4.3.3 | Docs, owner tools, contract generator, native build tools |
+| node-forge | 1.4.4 | 1.7.0 | native build tools |
+| semver | 6.3.1 and 7.8.5 | 6.3.2 and 7.8.6 | Chat, twin authoring tools |
+| @redocly/openapi-core | 1.34.20 | 1.34.25 | contract generator |
+| filelock | 4.3.0 | 4.4.2 | backend development lock |
+| transformers | 5.19.0 | 5.25.0 | local embedding service; training candidate list, not installed or tested |
+| html-minifier-terser | 6.1.0 and 7.2.0 | removed | Docs |
+
+Every html-minifier-terser release up to and including 8.0.0 is affected by
+[GHSA-fqqw-8w82-9whr](https://github.com/advisories/GHSA-fqqw-8w82-9whr) and seven related
+advisories, and no fixed release exists. The private package
+`@onesa/html-minifier-passthrough` 1.0.0 takes its place and returns the HTML
+unchanged, which Docusaurus also does with `SKIP_HTML_MINIFICATION=true`. Pages are
+slightly larger. npm audit cannot evaluate a removed package, so a Docs security test
+fails if a real copy of the minifier returns to the lock if either
+consumer resolves another package, or if the Docusaurus minifier changes the markup.
+
+swagger-ui-react 5.33.1 pins js-yaml 4.3.2 exactly, as does its newest release 5.36.0.
+A scoped override selects 4.3.3. Remove it once Swagger UI accepts the fixed release.
+
+glob 15 removed its streaming functions. No owner tool calls them, and the
+cancellation test now covers the promise and the async iterator. In the native build
+tools only an unused helper of `@expo/cli` refers to them.
+
+The tar, glob, minimatch, node-forge and filelock releases also fix advisories that their
+maintainers had published by 1 January 2027 but GitHub's database did not list yet.
+
+minimatch 11.0.29 and later change how a partial match treats a pattern without slashes.
+ignore-walk 9.0.1 relies on the earlier behavior, so `npm pack` in the owner runtime would
+include an excluded folder. The runtime therefore installs a reviewed patch of ignore-walk;
+see `infra/oracle/security-patches/README.md`.
+
+The separate lock for the local macOS embedding service also changed: transformers 5.25.0,
+filelock 4.4.2, opentelemetry-api 1.45.2 and setuptools 84.1.0. transformers 5.25.0 needs
+huggingface-hub 2, which sentence-transformers accepts from 6.2.0 on. The new set passed the
+fixed retrieval test on the Mac with unchanged results; see
+[the qualification report](../development/SEMANTIC_RETRIEVAL_QUALIFICATION.md).
+
 ## 24 December 2026 DOM, parser and release-tool updates
 
 The Docs audit reported new advisories in packages the site already used. No

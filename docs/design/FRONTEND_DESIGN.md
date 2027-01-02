@@ -9,8 +9,12 @@ same-origin requests; credentials are never stored in localStorage.
 
 SSE parsing incrementally decodes UTF-8, buffers complete event frames and requires
 message_end for success. Interrupted output is labelled, and persisted history is
-reloaded to reconcile state. Responses use ReactMarkdown/GFM, highlighted code blocks
-and no raw HTML plugin. Copy uses the browser clipboard with a visible failure path.
+reloaded to reconcile state. A question without an answer is sent again only after the saved
+chat was read and still has none; with another selection of documents it is a new question.
+An answer that reached its length limit says so and, as the newest answer, offers Continue.
+The documents behind an answer open their passages in place, as plain text. Responses use
+ReactMarkdown/GFM, highlighted code blocks and no raw HTML plugin. Copy uses the browser clipboard
+with a visible failure path.
 
 Global design tokens control color/type/spacing. Responsive navigation supports a
 close button, backdrop, Escape, focus containment and inert background. Message entry

@@ -41,6 +41,35 @@ test("unknown and generic failures never leak raw backend wording", () => {
   assert.match(describeChatFailure({ status: 401, code: "unauthorized", accepted: false }).message, /session ended/);
 });
 
+test("a failed Continue names the button, because there is no message to send again", () => {
+  const failures = {
+    network: { status: 0, code: "interrupted", accepted: false, network: true }, session: { status: 401, code: "unauthorized", accepted: false },
+    faster: { status: 429, code: "model_budget", accepted: false }, busy: { status: 429, code: "model_capacity", accepted: false },
+    timeout: { status: 0, code: "inference_timeout", accepted: true }, other: { status: 0, code: "generation_failed", accepted: true },
+  };
+  const said = locale => Object.fromEntries(Object.entries(failures).map(([name, input]) =>
+    [name, describeChatFailure({ ...input, continuing: true }, evening, undefined, locale).message]));
+  assert.deepEqual(said("en"), {
+    network: "Onesa AI could not be reached. Check your connection, then press Continue again.",
+    session: "Your session ended. Sign in with the same account, then press Continue again.",
+    faster: "You are sending messages faster than the free plan allows. Wait about a minute, then press Continue again.",
+    busy: "Onesa AI is busy with other requests. Wait a few seconds, then press Continue again.",
+    timeout: "The answer took too long and was stopped. Press Continue to try again.",
+    other: "The answer was interrupted. Press Continue to try again.",
+  });
+  assert.deepEqual(said("de"), {
+    network: "Onesa AI ist nicht erreichbar. Prüfen Sie Ihre Verbindung und klicken Sie dann erneut auf Fortsetzen.",
+    session: "Ihre Sitzung ist beendet. Melden Sie sich mit demselben Konto an und klicken Sie dann erneut auf Fortsetzen.",
+    faster: "Sie senden Nachrichten schneller, als der kostenlose Tarif erlaubt. Warten Sie etwa eine Minute und klicken Sie dann erneut auf Fortsetzen.",
+    busy: "Onesa AI ist gerade mit anderen Anfragen ausgelastet. Warten Sie einige Sekunden und klicken Sie dann erneut auf Fortsetzen.",
+    timeout: "Die Antwort hat zu lange gedauert und wurde abgebrochen. Klicken Sie erneut auf Fortsetzen.",
+    other: "Die Antwort wurde unterbrochen. Klicken Sie erneut auf Fortsetzen.",
+  });
+  // A used-up allowance and Stop read the same either way: pressing again at once would not help.
+  for (const input of [{ status: 0, code: "model_budget", accepted: true }, { status: 0, code: "aborted", accepted: true, stopped: true }])
+    assert.deepEqual(describeChatFailure({ ...input, continuing: true }, evening), describeChatFailure(input, evening));
+});
+
 test("the allowance wording follows the API's coarse state and renews at local time", () => {
   const resets_at = "2026-12-11T00:00:00Z";
   assert.equal(describeAllowance({ state: "unmetered", resets_at: null }), null);

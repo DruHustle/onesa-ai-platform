@@ -32,6 +32,38 @@
       "output_sha256": "78361e99168d11e163264185bf324c68fdab9da35f28a06b4e2a873d5871b939",
       "output_integrity": "sha512-VDbh8eLZB96FG4eKGqqDaGUYplgmFxEWoM9fiJEMoWFIsrPT9RgPHJyuzJFiL2Ns+TxwD71ArD+u0/71CUIm5w==",
       "output_bytes": 5102
+    },
+    {
+      "name": "ignore-walk",
+      "folder": "npm-runtime",
+      "version": "9.0.1",
+      "url": "https://registry.npmjs.org/ignore-walk/-/ignore-walk-9.0.1.tgz",
+      "integrity": "sha512-2SvJvF/GIOPrVy3wT7w4PXWUI9sSk4naOTlO3f0Dblf/UM51ISAKz4FIvtj3Um9WhvcKy1MySJN+sGjpE2AznQ==",
+      "license": "ISC",
+      "slug": "ignore-walk",
+      "archive_sha256": "0f7cb38bcdbf4093f5bf3423cce3971852d082d8bf5249c04d3fb5e656c4af6c",
+      "archive_bytes": 4819,
+      "files": 4,
+      "expanded_bytes": 13249,
+      "version_patched": "9.0.1+onesa.1",
+      "advisory": "GHSA-58cg-cf7x-xrp8",
+      "change": "Match folders without matchBase, so that the fixed minimatch releases do not re-include an excluded folder.",
+      "patch": "infra/oracle/security-patches/ignore-walk.patch",
+      "patch_sha256": "8c96deecb7bc9325c206f6d1b81f97b9246583f96d8ba98e3fc4f758f503a1d8",
+      "changed_files": [
+        "lib/index.js",
+        "package.json"
+      ],
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
+        }
+      ],
+      "output": "infra/oracle/npm-runtime/vendor/onesa-ignore-walk-9.0.1-onesa.1.tgz",
+      "output_sha256": "2205520111e063c289be3ca4a65635668b0e09d54579c57dc2ec3e469648ab70",
+      "output_integrity": "sha512-CLG9MtNQ8XLOUmWMFcoewQQJRFyqOTfQGpIxF89lm/l7rEFgh7aa2rewLkpI9Oc1dRWcDH75gmxNSqmix836Aw==",
+      "output_bytes": 4964
     }
   ]
 }

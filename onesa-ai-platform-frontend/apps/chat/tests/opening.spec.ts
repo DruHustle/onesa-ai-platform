@@ -84,7 +84,7 @@ test("a returning customer waits on a calm screen instead of the sign-in page", 
 
 test("every page names itself in the browser tab", async ({ page }) => {
   await signedOut(page);
-  for (const [path, title] of [["/explore", /^Onesa AI$/], ["/work", /^Work\b/], ["/plugins", /^Plugins\b/]] as const) {
+  for (const [path, title] of [["/explore", /^What Onesa AI can do$/], ["/work", /^Work\b/], ["/plugins", /^Plugins\b/]] as const) {
     await page.goto(path);
     await expect(page).toHaveTitle(title);
   }

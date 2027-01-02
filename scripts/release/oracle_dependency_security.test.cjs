@@ -35,7 +35,7 @@ test('scoped legacy and modern owner consumers execute the exact reviewed matche
   const glob = createRequire(nft.resolve('glob'));
   for (const consumer of [python, glob, runtime]) {
     assert.equal(consumer('minimatch/package.json').name, 'minimatch');
-    assert.equal(consumer('minimatch/package.json').version, '11.0.10');
+    assert.equal(consumer('minimatch/package.json').version, '11.0.33');
   }
   for (const entry of [legacy, python.resolve('minimatch'), glob.resolve('minimatch'), runtime.resolve('minimatch')]) {
     compatiblePatterns(entry);
@@ -80,9 +80,9 @@ for (const [name, requireFrom] of [['Vercel NFT', nft], ['owner npm', runtime]])
       {encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024});
     assert.equal(output, 'bounded ignore refused');
   });
-  for (const mode of ['promise', 'stream']) {
+  for (const mode of ['promise', 'iterate']) {
     test(`GHSA-3g3m-2fjr-6pw4: ${name} ${mode} stops filesystem work after cancellation`, async t => {
-      assert.equal(requireFrom('glob/package.json').version, '14.0.7');
+      assert.equal(requireFrom('glob/package.json').version, '15.0.21');
       // Use the package's actual public entry, including any bundled matcher.
       const glob = requireFrom('glob');
       const directory = fixture(t);
@@ -99,9 +99,8 @@ for (const [name, requireFrom] of [['Vercel NFT', nft], ['owner npm', runtime]])
         });
       }};
       const options = {cwd: directory, signal: abort.signal, fs: trackedFs};
-      const result = mode === 'promise' ? glob.glob('**/*', options) : new Promise((resolve, reject) => {
-        glob.globStream('**/*', options).on('data', () => {}).once('error', reject).once('end', resolve);
-      });
+      // glob 15 removed its streams; the async iterator is the other incremental entry point.
+      const result = mode === 'promise' ? glob.glob('**/*', options) : Array.fromAsync(glob.globIterate('**/*', options));
       await assert.rejects(result, error => error === reason);
       const rejectedAt = reads;
       await delay(50);
@@ -132,6 +131,42 @@ test('npm packlist keeps private and ignored files out while retaining explicit 
   const files = await packlist(tree);
   assert.ok(files.includes('package.json'));assert.ok(files.includes('index.js'));assert.ok(files.includes('keep.log'));
   for (const excluded of ['private/secret.txt', 'debug.log', '.git/config', '.npmignore']) assert.equal(files.includes(excluded), false, excluded);
+});
+
+test('npm packlist keeps an excluded folder out when a later line re-includes a file name', async t => {
+  // ignore-walk probes folders with a partial match. minimatch 11.0.29 and later answer yes for
+  // every folder there, which would pack the excluded ones without the reviewed patch.
+  const Arborist = runtime('@npmcli/arborist');
+  const packlist = createRequire(runtime.resolve('pacote/package.json'))('npm-packlist');
+  for (const [rules, folder] of [['secrets/\n.env\n!.env.example\n', 'secrets'], ['private\n!keep.log\n', 'private'], ['drafts/\n!*.md\n', 'drafts']]) {
+    const directory = fixture(t);
+    write(directory, 'package.json', JSON.stringify({name: 'onesa-synthetic-pack', version: '1.0.0'}));
+    write(directory, '.npmignore', rules);
+    for (const file of ['index.js', '.env.example', 'keep.log', 'guide.md', `${folder}/key.pem`, `${folder}/keep.log`, `${folder}/note.md`]) write(directory, file, 'synthetic only');
+    const files = await packlist(await new Arborist({path: directory}).loadActual());
+    for (const included of ['index.js', '.env.example', 'keep.log', 'guide.md']) assert.ok(files.includes(included), included);
+    assert.deepEqual(files.filter(file => file.startsWith(folder + '/')), [], rules);
+  }
+});
+
+test('the npm runtime installs the reviewed ignore-walk source with the fixed matcher', async () => {
+  const spec = JSON.parse(fs.readFileSync(path.join(root, 'infra/oracle/security-patches/UPSTREAM.json'))).packages.find(({name}) => name === 'ignore-walk');
+  const sha = data => crypto.createHash('sha256').update(data).digest('hex');
+  assert.equal(sha(fs.readFileSync(path.join(root, spec.output))), spec.output_sha256);
+  assert.equal(sha(fs.readFileSync(path.join(root, spec.patch))), spec.patch_sha256);
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'infra/oracle/npm-runtime/package-lock.json')));
+  const copies = Object.entries(lock.packages).filter(([name]) => /(^|\/)node_modules\/ignore-walk$/.test(name));
+  assert.deepEqual(copies.map(([name, entry]) => [name, entry.version, entry.integrity]), [['node_modules/ignore-walk', spec.version_patched, spec.output_integrity]]);
+  const consumer = createRequire(createRequire(runtime.resolve('pacote/package.json')).resolve('npm-packlist'));
+  const installed = path.dirname(consumer.resolve('ignore-walk/package.json'));
+  assert.equal(createRequire(path.join(installed, 'package.json'))('minimatch/package.json').version, '11.0.33');
+  const packed = [];
+  await runtime('tar').list({file: path.join(root, spec.output), onEntry: async entry => {
+    const name = entry.path.replace(/^package\//, '');
+    packed.push(name);
+    assert.deepEqual(fs.readFileSync(path.join(installed, name)), Buffer.from(await entry.bytes()), name);
+  }});
+  assert.deepEqual(packed.sort(), ['LICENSE', 'README.md', 'lib/index.js', 'package.json']);
 });
 
 test('GHSA-fc4x-77cm-c82f: every npm runtime consumer installs the reviewed promzard source', async () => {

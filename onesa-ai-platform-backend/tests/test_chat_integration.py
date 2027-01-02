@@ -7,7 +7,7 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.chat import CONVERSATION_INSTRUCTION, TRUNCATED_CONVERSATION_NOTICE
+from app.chat import CONTINUE_REQUESTS, CONVERSATION_INSTRUCTION, TRUNCATED_CONVERSATION_NOTICE
 from app.inference import InferenceError, MockModelClient
 from app.models import AuthSession, Conversation, InferenceRun, Message, User, now
 from tests.conftest import signup
@@ -152,10 +152,8 @@ def test_failed_chat_reports_safe_reason_and_releases_lease(api, pg, empty):
         assert db.get(Conversation, UUID(identifier)).active_run_id is None
 
 
-@pytest.mark.parametrize("reason", ["length", "content_filter", "tool_calls", "function_call"])
-@pytest.mark.parametrize("stream", [False, True])
-def test_provider_incomplete_finish_is_not_saved_and_can_retry(api, pg, reason, stream):
-    """A terminal SSE frame with incomplete finish must not commit partial history."""
+def answering(*replies):
+    """A provider that sends each (text, finish reason) pair in turn and keeps its requests."""
     import json
 
     import httpx
@@ -163,16 +161,137 @@ def test_provider_incomplete_finish_is_not_saved_and_can_retry(api, pg, reason, 
     from app.config import Settings
     from app.inference import VLLMModelClient
 
-    signup(api)
-    identifier = new(api)
+    asked, remaining = [], list(replies)
 
     def provider(request):
         assert request.url.path == "/v1/chat/completions"
-        frame = {"choices": [{"delta": {"content": "partial"}, "finish_reason": reason}]}
+        asked.append(json.loads(request.content)["messages"])
+        text, reason = remaining.pop(0)
+        frame = {"choices": [{"delta": {"content": text}, "finish_reason": reason}]}
         return httpx.Response(200, text="data: " + json.dumps(frame) + "\n\ndata: [DONE]\n\n")
 
     settings = Settings(model_backend="vllm", model_base_url="https://provider.example.test/v1")
-    api.app.state.model_client = VLLMModelClient(settings, httpx.MockTransport(provider))
+    return VLLMModelClient(settings, httpx.MockTransport(provider)), asked
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_an_answer_at_its_length_limit_is_kept_marked_and_can_be_continued(api, pg, stream):
+    import json
+
+    signup(api)
+    identifier = new(api)
+    api.app.state.model_client, asked = answering(
+        ("The first half of a long", "length"), (" answer, now complete.", "stop")
+    )
+    body = {"conversation_id": identifier, "content": "Write a long answer", "stream": stream}
+
+    def send(content):
+        response = api.post("/api/v1/chat/completions", json=body | {"content": content})
+        assert response.status_code == 200 and "event: error" not in response.text
+        if not stream:
+            return response.json()
+        last = response.text.strip().split("\n\n")[-1]
+        assert last.startswith("event: message_end")
+        return json.loads(last.split("data: ", 1)[1])
+
+    shortened = send("Write a long answer")
+    assert shortened["truncated"] is True and shortened["message_id"]
+    saved = api.get(f"/api/v1/conversations/{identifier}").json()["messages"][-1]
+    assert (saved["role"], saved["status"]) == ("assistant", "completed")
+    assert saved["id"] == shortened["message_id"]
+    assert saved["content"]["text"] == "The first half of a long"
+    assert saved["content"]["truncated"] is True
+    with Session(pg) as db:
+        assert db.scalar(select(InferenceRun)).status == "completed"
+        assert db.get(Conversation, UUID(identifier)).active_run_id is None
+    exported = api.post("/api/v1/account/export", json={"current_password": "correct-horse-123!"})
+    assert exported.json()["conversations"][0]["messages"][-1]["content"]["truncated"] is True
+
+    # Continuing is an ordinary question: the model receives the kept text and goes on.
+    assert send(CONTINUE_REQUESTS[0])["truncated"] is False
+    assert [item["content"] for item in asked[1][1:]] == [
+        "Write a long answer",
+        "The first half of a long",
+        CONTINUE_REQUESTS[0],
+    ]
+    history = api.get(f"/api/v1/conversations/{identifier}").json()["messages"]
+    assert [item["role"] for item in history] == ["user", "assistant", "user", "assistant"]
+    assert "truncated" not in history[-1]["content"]
+
+
+@pytest.mark.parametrize("text", ["", " \n"])
+def test_a_length_limit_without_text_still_fails(api, pg, text):
+    signup(api)
+    identifier = new(api)
+    api.app.state.model_client, _ = answering((text, "length"))
+    response = api.post(
+        "/api/v1/chat/completions", json={"conversation_id": identifier, "content": "Synthetic"}
+    )
+    assert "empty_model_response" in response.text and "event: message_end" not in response.text
+    with Session(pg) as db:
+        assert [m.role for m in db.scalars(select(Message))] == ["user"]
+        assert db.scalar(select(InferenceRun)).status == "failed"
+
+
+def test_continuing_repeats_the_document_search_of_the_shortened_answer(api, monkeypatch):
+    from app import chat
+
+    def upload(name, text):
+        files = {"file": (name, text.encode(), "text/plain")}
+        return api.post("/api/v1/knowledge/documents", files=files).json()["id"]
+
+    searches = []
+    retrieve = chat.retrieve
+
+    def watched(body, *rest):
+        searches.append((body.query, {str(identifier) for identifier in body.document_ids}))
+        return retrieve(body, *rest)
+
+    def send(content, *documents):
+        response = api.post(
+            "/api/v1/chat/completions",
+            json={
+                "conversation_id": identifier,
+                "content": content,
+                "document_ids": documents,
+                "stream": False,
+            },
+        )
+        assert response.status_code == 200, response.text
+        return {source["title"] for source in response.json()["sources"]}
+
+    monkeypatch.setattr(chat, "retrieve", watched)
+    signup(api)
+    identifier = new(api)
+    guide = upload("guide.txt", "Harare is the capital of Zimbabwe.")
+    atlas = upload("atlas.txt", "Harare lies in Zimbabwe, a country in Africa.")
+    api.app.state.model_client, asked = answering(
+        *[("Part", "length")] * 3, ("Last part", "stop"), *[("Done", "stop")] * 2
+    )
+    question = "Tell me about Harare, Zimbabwe"
+    assert send(question, guide, atlas) == {"guide.txt", "atlas.txt"}
+    # The question is searched again, also after another "Continue", and not the word itself.
+    assert send(CONTINUE_REQUESTS[1]) == {"guide.txt", "atlas.txt"}
+    assert send(CONTINUE_REQUESTS[0]) == {"guide.txt", "atlas.txt"}
+    # A document deleted in between is left out: neither an error nor its saved text.
+    assert api.delete(f"/api/v1/knowledge/documents/{atlas}").status_code == 204
+    assert send(CONTINUE_REQUESTS[0]) == {"guide.txt"}
+    assert "a country in Africa" not in str(asked[-1])
+    assert searches == [(question, {guide, atlas})] * 3 + [(question, {guide})]
+    # After a complete answer these words, like all others, search only chosen documents.
+    assert send(CONTINUE_REQUESTS[0]) == set() and len(searches) == 4
+    send(CONTINUE_REQUESTS[0], guide)
+    assert searches[-1] == (CONTINUE_REQUESTS[0], {guide})
+
+
+@pytest.mark.parametrize("reason", ["content_filter", "tool_calls", "function_call"])
+@pytest.mark.parametrize("stream", [False, True])
+def test_provider_incomplete_finish_is_not_saved_and_can_retry(api, pg, reason, stream):
+    """A terminal SSE frame with incomplete finish must not commit partial history."""
+    signup(api)
+    identifier = new(api)
+
+    api.app.state.model_client, _ = answering(("partial", reason))
     response = api.post(
         "/api/v1/chat/completions",
         json={"conversation_id": identifier, "content": "Synthetic prompt", "stream": stream},
