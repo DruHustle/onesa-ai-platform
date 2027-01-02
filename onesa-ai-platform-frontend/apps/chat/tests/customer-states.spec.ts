@@ -410,6 +410,17 @@ for (const [locale, words] of Object.entries({
       await expect(sources.locator("summary")).toHaveText([words.three, words.one]);
       await expect(sources.getByText("First passage")).toBeHidden();
       expect((await line.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // The keyboard opens and closes it. Checked before the mouse is used: afterwards Firefox shows no focus frame.
+      await line.focus();
+      await page.keyboard.press("Enter");
+      await expect(sources.getByText("First passage")).toBeVisible();
+      // The focus frame stays inside the line, clear of the texts above and below it.
+      expect(await line.evaluate(element => {
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(element);
+        return outlineStyle !== "none" && parseFloat(outlineWidth) >= 2 && parseFloat(outlineOffset) + parseFloat(outlineWidth) <= 0;
+      })).toBe(true);
+      await page.keyboard.press("Space");
+      await expect(sources.getByText("First passage")).toBeHidden();
       await line.click();
       const passages = sources.locator("details").first().locator("p");
       await expect(passages).toHaveText(["First passage", hostile, "Last passage"]);
@@ -419,17 +430,6 @@ for (const [locale, words] of Object.entries({
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await page.locator(".messages").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
       expect(await accessibilityViolations(page)).toEqual([]);
-      // The keyboard closes and opens it too.
-      await line.focus();
-      await page.keyboard.press("Enter");
-      await expect(sources.getByText("First passage")).toBeHidden();
-      await page.keyboard.press("Space");
-      await expect(sources.getByText("First passage")).toBeVisible();
-      // The focus frame stays inside the line, clear of the texts above and below it.
-      expect(await line.evaluate(element => {
-        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(element);
-        return outlineStyle !== "none" && parseFloat(outlineWidth) >= 2 && parseFloat(outlineOffset) + parseFloat(outlineWidth) <= 0;
-      })).toBe(true);
     });
 
 test("account settings ask a signed-out visitor to sign in", async ({ page }) => {
