@@ -348,6 +348,77 @@ for (const action of ["Continue", "the same question"] as const)
       expect(sent).toHaveLength(saved ? 2 : 3);
     });
 
+for (const second of ["is answered", "is refused", "does not arrive"] as const)
+  test(`the same question with another document selection is a new question, also when it ${second}`, async ({ page }) => {
+    const messages = [...shortenedChat] as unknown[], sent: string[][] = [];
+    let online = true;
+    const turn = (id: string, role: string, text: string) => messages.push({ id, role, content: { text } });
+    await page.route("**/api/v1/knowledge/documents{,?*}", route => json(route, { items: [{ id: "handbook", title: "Handbook.txt" }], total: 1, limit: 50, offset: 0 }));
+    await page.route("**/conversations/saved-conversation", route => online ? json(route, { messages }) : route.abort("connectionreset"));
+    await page.route("**/api/v1/chat/completions", route => {
+      const count = sent.push(route.request().postDataJSON().document_ids), id = `answer-${count}`, body = secondHalf.replace("second-half", id);
+      if (count === 2 && second === "is refused") return json(route, { error: { code: "model_capacity", message: "Capacity exceeded" } }, 429);
+      if (count === 2 && second === "does not arrive") { online = false; return route.abort("connectionreset"); }
+      turn(`to-${id}`, "user", "And the costs?");
+      if (count === 1) return route.fulfill({ contentType: "text/event-stream", body: body.slice(0, body.indexOf("event: message_end")) });
+      turn(id, "assistant", "From the handbook");
+      return route.fulfill({ contentType: "text/event-stream", body });
+    });
+    await page.goto("/?conversation=saved-conversation");
+    const box = page.getByLabel("Message Onesa AI"), failure = page.locator(".composer [role=alert]"), answers = page.locator(".message.assistant");
+    const press = () => page.getByRole("button", { name: "Send message", exact: true }).click();
+    await expect(answers).toHaveCount(1);
+    await box.fill("And the costs?");
+    await press();
+    await expect(failure).toContainText("The answer was interrupted.");
+    // The service saves the first answer late. It was made without the document that is selected now.
+    turn("late", "assistant", "Without the handbook");
+    await page.getByText("Use documents (0 selected)").click();
+    await page.getByRole("checkbox", { name: "Handbook.txt" }).check();
+    await press();
+    if (second !== "is answered") {
+      await expect(failure).toContainText("Your message is back in the box.");
+      if (second === "is refused") await expect(answers.last()).toContainText("Without the handbook");
+      await expect(box).toHaveValue("And the costs?");
+      online = true;
+      await press();
+    }
+    await expect(answers.last()).toContainText("From the handbook");
+    await expect(answers).toHaveCount(3);
+    await expect(failure).toHaveCount(0);
+    await expect(box).toHaveValue("");
+    expect(sent).toEqual([[], ["handbook"], ["handbook"]].slice(0, second === "is answered" ? 2 : 3));
+  });
+
+test("the same question with the same documents is looked up first", async ({ page }) => {
+  const messages = [...shortenedChat] as unknown[];
+  let sent = 0;
+  await page.route("**/api/v1/knowledge/documents{,?*}", route => json(route, { items: [{ id: "handbook", title: "Handbook.txt" }, { id: "notes", title: "Notes.txt" }], total: 2, limit: 50, offset: 0 }));
+  await page.route("**/conversations/saved-conversation", route => json(route, { messages }));
+  await page.route("**/api/v1/chat/completions", route => {
+    sent++;
+    messages.push({ id: "costs", role: "user", content: { text: "And the costs?" } });
+    return route.fulfill({ contentType: "text/event-stream", body: secondHalf.slice(0, secondHalf.indexOf("event: message_end")) });
+  });
+  await page.goto("/?conversation=saved-conversation");
+  const box = page.getByLabel("Message Onesa AI"), handbook = page.getByRole("checkbox", { name: "Handbook.txt" });
+  await expect(page.locator(".message")).toHaveCount(2);
+  await page.getByText("Use documents (0 selected)").click();
+  await handbook.check();
+  await page.getByRole("checkbox", { name: "Notes.txt" }).check();
+  await box.fill("And the costs?");
+  await box.press("Enter");
+  await expect(page.locator(".composer [role=alert]")).toContainText("Your message is back in the box.");
+  messages.push({ id: "late", role: "assistant", content: { text: "From both documents" } });
+  // Taken out and put back, the selection is still the same one.
+  await handbook.uncheck();
+  await handbook.check();
+  await box.press("Enter");
+  await expect(page.locator(".message.assistant").last()).toContainText("From both documents");
+  await expect(box).toHaveValue("");
+  expect(sent).toBe(1);
+});
+
 for (const place of ["a saved chat", "a new chat", "a chat that is being answered"] as const)
   for (const account of ["the same", "another"] as const)
     test(`a session that ends in ${place} ${account === "the same" ? "keeps the question for the same account" : "leaves no question for another account"}`, async ({ page }) => {

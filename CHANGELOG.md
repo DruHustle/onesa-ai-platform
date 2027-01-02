@@ -14,7 +14,8 @@
 
 - Ask once after a lost connection. While the last question has no answer, the website and
   the phone app read the saved chat before they send the same question or Continue again. If
-  the answer was saved meanwhile, they show it and send nothing.
+  the answer was saved meanwhile, they show it and send nothing. On the website the same
+  question with another selection of documents is a new question and is sent at once.
 
 - Keep the question when the session ends while it is on its way. After signing in again with
   the same account it is back in the website's message box. Another account does not see it.

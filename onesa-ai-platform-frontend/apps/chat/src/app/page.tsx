@@ -68,6 +68,9 @@ export default function Chat() {
   const detailRequest = useRef(0);
   // The question that is under way. It goes back into the message box when the session ends first.
   const underWay = useRef("");
+  // The newest question and the documents it was asked with. Saved chats do not keep the selection,
+  // so a question from before a reload counts as asked without documents.
+  const lastAsked = useRef({ question: "", documents: "" });
   const identityEpoch = useRef(0), draftOwner = useRef<string | null>(null);
   const refreshList = history.reload;
   const acceptUser = useCallback((current: User) => {
@@ -303,17 +306,22 @@ export default function Chat() {
   /** Sends a question, or with `continuing` the request to go on from the newest answer. */
   async function ask(content: string, documents: string[], continuing = false) {
     const epoch = identityEpoch.current, request = ++detailRequest.current;
-    const answered = (saved: Message[]) => answeredSince(saved, messages, content, continuing);
+    // The same question with other documents is a new one, so an answer saved since may belong to the earlier one.
+    let otherDocuments = false, accepted = false, restored = false;
+    const answered = (saved: Message[]) => (accepted || !otherDocuments) && answeredSince(saved, messages, content, continuing);
     followLatest.current = true;
     underWay.current = continuing ? "" : content;
     setBusy(true);
     setError("");
     let id = selected;
-    let accepted = false, restored = false;
     try {
       if (!id) id = await create(content);
       if (epoch !== identityEpoch.current) return;
-      if (askedAgain(messages, content, continuing)) {
+      const sending = { question: `${id} ${content.trim()}`, documents: [...documents].sort().join() };
+      const again = askedAgain(messages, content, continuing);
+      otherDocuments = again && !continuing &&
+        sending.documents !== (lastAsked.current.question === sending.question ? lastAsked.current.documents : "");
+      if (again && !otherDocuments) {
         setPartial(previous => previous ?? "");
         // A slow line gets longer than elsewhere: without this reading the question could never be sent again.
         const r = await call(`/conversations/${id}`, "GET", undefined, AbortSignal.timeout(30000));
@@ -321,6 +329,8 @@ export default function Chat() {
         if (epoch !== identityEpoch.current) return;
         if (answered(saved.messages)) { setMessages(saved.messages); setPartial(null); return; }
       }
+      // With other documents it counts only once the service has it; until then the earlier question is the newest.
+      if (!otherDocuments) lastAsked.current = sending;
       setMessages((previous) => [
         ...previous.filter(message => message.id !== "pending"),
         { id: "pending", role: "user", content: { text: content } },
@@ -347,7 +357,7 @@ export default function Chat() {
       let text = "";
       for await (const event of chatEvents(response.body)) {
         if (epoch !== identityEpoch.current) break;
-        if (event.kind === "message_start") { accepted = true; activeRun.current = event; setCanStop(true); }
+        if (event.kind === "message_start") { accepted = true; lastAsked.current = sending; activeRun.current = event; setCanStop(true); }
         if (event.kind === "content_delta") { text += event.text; setPartial(text); }
         if (event.kind === "error") throw new ApiError(event.message, 0, event.code);
         if (event.kind === "message_end") {
