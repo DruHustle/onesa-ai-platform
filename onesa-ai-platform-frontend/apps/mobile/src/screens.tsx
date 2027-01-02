@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { Alert, ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { z } from 'zod';
-import { continueRequest, isShortened } from '../../../packages/api-client/saved-answer';
+import { answeredSince, askedAgain, continueRequest, isShortened } from '../../../packages/api-client/saved-answer';
 import { chatEvents } from '../../../packages/api-client/sse';
 import { Client } from './client.ts';
 import { german, t } from './locale.ts';
@@ -34,6 +34,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
   const [selected, setSelected] = useState<string | null>(null), [detail, setDetail] = useState<Detail | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({ new: initialDraft }), [partial, setPartial] = useState('');
   const [{ busy, stopping }, setActivity] = useState({ busy: false, stopping: false }), [loading, setLoading] = useState(true), [error, setError] = useState('');
+  const continued = useRef(false); // Whether the last thing sent was "Continue".
   const current = useRef(selected), mounted = useRef(true), historyRead = useRef(new LatestRead());
   const activityRef = useRef<ChatActivity | null>(null);
   if (!activityRef.current) activityRef.current = new ChatActivity(value => { if (mounted.current) setActivity(value); });
@@ -41,7 +42,7 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
   current.current = selected;
   const key = selected || 'new', draft = drafts[key] || '';
   // An interrupted answer exists only on this screen, so it stays until the person refreshes.
-  const problem = useProblem({ client, active }, () => partial ? setError(refreshFirst(false, t)) : reload());
+  const problem = useProblem({ client, active }, () => partial ? setError(refreshFirst(continued.current, t)) : reload());
   const refresh = async (signal?: AbortSignal) => {
     const [list, model] = await Promise.all([client.json(conversationListSchema, '/conversations?limit=100', 'GET', undefined, signal), client.json(modelsSchema, '/models', 'GET', undefined, signal)]);
     if (!signal?.aborted && mounted.current) { setConversations(list.items); setModels(model.items); }
@@ -64,10 +65,23 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
       historyRead.current.cancel(); setLoading(false); setError(''); setPartial('');
       const request = operation.controller;
       let id = selected;
+      const shown = pending ? [...messages, { id: '', role: 'user', content: { text: pending } }] : messages;
       follow.current = true;
+      continued.current = !!continuing;
       setPending(text);
       const owns = () => activity.owns(operation) && !request.signal.aborted && mounted.current;
+      const read = () => client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, request.signal);
+      const show = async (saved: Detail) => {
+        setDetail(saved); setPending(''); setPartial('');
+        if (!continuing) setDrafts(previous => ({ ...previous, [id!]: '' }));
+        await refresh(request.signal);
+      };
       try {
+        if (id && (!detail || askedAgain(shown, text, !!continuing))) {
+          const saved = await read();
+          if (!owns()) return;
+          if (answeredSince(saved.messages, shown, text, !!continuing)) return await show(saved);
+        }
         if (!id) {
           const created = await client.json(conversationSchema, '/conversations', 'POST', { title: [...text].slice(0, 80).join(''), selected_model_id: 'default' }, request.signal);
           if (!owns()) return;
@@ -83,11 +97,8 @@ export function Chat({ client, active, menu, initialDraft }: ScreenProps & {
           if (event.kind === 'error') throw new Error(answerFailure(event.code, !!continuing, t));
         }
         if (owns()) {
-          const saved = await client.json(detailSchema, `/conversations/${id}`, 'GET', undefined, request.signal);
-          if (!owns()) return;
-          setDetail(saved); setPending(''); setPartial('');
-          if (!continuing) setDrafts(previous => ({ ...previous, [id!]: '' }));
-          await refresh(request.signal);
+          const saved = await read();
+          if (owns()) await show(saved);
         }
       } catch (e) {
         if (owns()) setError(problem(e, refreshFirst(!!continuing, t)));
