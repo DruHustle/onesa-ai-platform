@@ -95,7 +95,7 @@ for (const [path, place] of pages) {
     await signIn(page);
     await page.goto(path);
     const button = accountMenu(page), settings = page.getByRole("link", { name: "Settings", exact: true });
-    // Until the person is known, the page may still replace this button between the focus and the key.
+    // The menu is complete only once the person is known. Two tests below cover the keys pressed before that.
     await expect(button).toHaveAccessibleName("Account menu: Synthetic Person");
     for (const key of ["Enter", "Space"]) {
       await button.focus();
@@ -292,6 +292,76 @@ test("another page shows a neutral button until the person is known, without mov
   await expect(page.getByRole("button", { name: "Sign out of Onesa" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(button).toHaveAttribute("aria-expanded", "false");
+});
+
+test("the header keeps the keyboard when the page behind it is replaced", async ({ page }) => {
+  await signIn(page);
+  const checks: Route[] = [];
+  await page.route("**/api/v1/auth/me", route => { checks.push(route); });
+  const link = (name: string) => page.getByRole("link", { name, exact: true }), button = accountMenu(page);
+  for (const control of [link("Onesa AI home"), link("Chat"), link("Agents"), button]) {
+    await page.goto("/knowledge");
+    await expect.poll(() => checks.length).toBe(1);
+    await control.focus();
+    await json(checks.pop()!, person);
+    await expect(button).toHaveAccessibleName("Account menu: Synthetic Person");
+    await expect(control).toBeFocused();
+  }
+  await page.keyboard.press("Enter");
+  await expect(link("Settings")).toBeVisible();
+});
+
+test("after Try again the page takes the keyboard, but not from someone already in the header", async ({ page }) => {
+  await signIn(page);
+  const checks: Route[] = [];
+  await page.route("**/api/v1/auth/me", route => { checks.push(route); });
+  const link = page.getByRole("link", { name: "Chat", exact: true }), heading = page.getByRole("heading", { level: 1 });
+  for (const goesOn of [false, true]) {
+    await page.goto("/knowledge");
+    await expect.poll(() => checks.length).toBe(1);
+    await json(checks.pop()!, { error: { code: "unavailable", message: "Try again shortly" } }, 503);
+    await page.getByRole("button", { name: "Try again", exact: true }).press("Enter");
+    await expect.poll(() => checks.length).toBe(1);
+    if (goesOn) await link.focus();
+    await json(checks.pop()!, person);
+    await expect(accountMenu(page)).toHaveAccessibleName("Account menu: Synthetic Person");
+    await expect(goesOn ? link : heading).toBeFocused();
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done))));
+    await expect(goesOn ? link : heading).toBeFocused(); // Still there once the page has settled.
+  }
+});
+
+test("a menu opened while the page is about to be replaced stays open", async ({ page }) => {
+  await signIn(page);
+  const checks: Route[] = [];
+  await page.route("**/api/v1/auth/me", route => { checks.push(route); });
+  // A busy device: the session answer has arrived, but the page has not drawn it yet.
+  await page.addInitScript(() => {
+    const send = MessagePort.prototype.postMessage, waiting: (() => void)[] = [];
+    let busy = false;
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...message: unknown[]) {
+      const draw = () => Reflect.apply(send, this, message);
+      if (busy) waiting.push(draw); else draw();
+    };
+    Object.assign(window, {
+      drawings: () => waiting.length,
+      setBusy: (value: boolean) => { busy = value; if (!busy) waiting.splice(0).forEach(draw => draw()); },
+    });
+  });
+  const device = (script: string) => page.evaluate<number>(script), button = accountMenu(page);
+  await page.goto("/knowledge");
+  await expect.poll(() => checks.length).toBe(1);
+  await button.focus();
+  await device("setBusy(true)");
+  await json(checks.pop()!, person);
+  await expect.poll(() => device("drawings()")).toBeGreaterThan(0);
+  await expect(button).toHaveAccessibleName("Account menu");
+  await page.keyboard.press("Enter");
+  await device("setBusy(false)");
+  await expect(button).toHaveAccessibleName("Account menu: Synthetic Person");
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(button).toBeFocused();
+  await expect(page.getByRole("button", { name: "Sign out of Onesa" })).toBeVisible();
 });
 
 test("a person without a name still gets the page and can sign out", async ({ page }) => {

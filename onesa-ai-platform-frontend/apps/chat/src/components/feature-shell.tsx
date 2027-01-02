@@ -5,11 +5,15 @@ import IndustrialNav from "./industrial-nav";
 import DocumentationHelp from "./documentation-help";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useContext, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { forgetGuestChat } from "../lib/guest-chat";
 import { useLocale, useText } from "../lib/i18n";
 import { endSession } from "../lib/sign-out";
 import OnesaLockup from "./onesa-lockup";
+
+/** What had the keyboard in the header, for a page that replaces its header once the session has been checked. */
+export const HeaderFocus = createContext<RefObject<Element | null> | null>(null);
+
 export default function FeatureShell({
   title,
   children,
@@ -36,6 +40,20 @@ export default function FeatureShell({
         ? "agents"
         : null;
   const sessionAccount = useContext(AccountContext);
+  const header = useRef<HTMLElement>(null), focusBefore = useContext(HeaderFocus);
+  useLayoutEffect(() => {
+    const shown = header.current, before = focusBefore?.current;
+    if (!shown || !focusBefore) return;
+    // This header took over from another one: the same link or button keeps the keyboard.
+    if (before) [...shown.querySelectorAll<HTMLElement>(".brand, nav a, .account-menu-button")]
+      .find(control => control.className === before.className && control.getAttribute("href") === before.getAttribute("href"))
+      ?.focus();
+    return () => {
+      if (!shown.contains(document.activeElement)) return;
+      focusBefore.current = document.activeElement;
+      queueMicrotask(() => { focusBefore.current = null; }); // Only for a header drawn in the same step.
+    };
+  }, [focusBefore]);
   const askAboutDrafts = useDraftNavigation(false, false, () => {});
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
@@ -55,7 +73,7 @@ export default function FeatureShell({
     <main
       className={wide ? "feature-shell feature-shell-wide" : "feature-shell"}
     >
-      <header>
+      <header ref={header}>
         <Link href="/" className="brand" aria-label={t("Onesa AI home", "Onesa AI Startseite")}>
           <OnesaLockup/>
         </Link>

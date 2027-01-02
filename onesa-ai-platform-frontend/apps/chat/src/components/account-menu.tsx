@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { accountInitials } from "../lib/account-initials";
 import { LanguageSelect, useLocale, useText } from "../lib/i18n";
 import ApplicationsNav from "./applications-nav";
@@ -31,14 +31,19 @@ export default function AccountMenu({ account, busy = false, onSignOut }: {
   const accountUrl = useOnesaIdentity()?.account_url;
   const name = account?.display_name;
   const [openBefore, reportOpen] = useContext(AccountMenuOpen);
-  const [open, setOpen] = useState(openBefore);
-  useEffect(() => reportOpen(open), [reportOpen, open]);
+  const [open, setOpenHere] = useState(openBefore);
+  // Reported with the key or click itself: the page may replace this header in the very next drawing.
+  const setOpen = useCallback((next: boolean) => {
+    setOpenHere(next);
+    reportOpen(next);
+  }, [reportOpen]);
   const menu = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
   const panelId = useId(), administrationId = useId();
   useEffect(() => {
     if (!open) return;
     const leave = (event: Event) => {
-      if (!menu.current?.contains(event.target as Node)) setOpen(false);
+      // A replaced menu hears the first focus after it once more; it has nothing to close then.
+      if (menu.current && !menu.current.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -55,7 +60,7 @@ export default function AccountMenu({ account, busy = false, onSignOut }: {
       document.removeEventListener("focusin", leave);
       document.removeEventListener("keydown", escape, true);
     };
-  }, [open]);
+  }, [open, setOpen]);
   const label = t("Account menu", "Kontomenü");
   return (
     <div ref={menu} className="account-menu">
@@ -68,7 +73,7 @@ export default function AccountMenu({ account, busy = false, onSignOut }: {
         aria-controls={panelId}
         aria-label={name ? `${label}: ${name}` : label}
         title={name}
-        onClick={() => setOpen(value => !value)}
+        onClick={() => setOpen(!open)}
       >
         <span className="account-avatar" aria-hidden="true">
           {name ? accountInitials(name)

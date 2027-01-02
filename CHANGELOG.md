@@ -35,6 +35,11 @@
   chat cannot be read again at that moment. A deleted chat no longer comes back on the
   screen when a slow reading of it ends after the deletion.
 
+- Keep the keyboard in the header while a page checks the session. Outside the chat the
+  header is drawn again once the person is known. The link or account button that had the
+  keyboard lost it at that moment, and a menu opened just then could close again. After
+  "Try again", the page no longer takes the keyboard from someone already in the header.
+
 - Put settings, language, documentation, Onesa applications, administration and
   signing out into one account menu. It opens from the person's initials, at the end of
   the chat sidebar and at the top right of every other page, so people can now sign out
